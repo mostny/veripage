@@ -5,7 +5,7 @@
 
 📖 **快速了解项目**：[项目介绍书（简明通俗版）](docs/项目介绍书.md)
 
-本部署分支基于远程 `d00605a`，新增**站内评测登录与 API 鉴权**，并集成已有的**本机案例、案例包导入导出与个人复核**实现；当前云主机状态、测试账号领取方式和边界见 [公网评测部署说明](docs/public-deployment.md)。仅供受邀评测，不开放注册。
+当前版本（国赛提交版）包含**站内评测登录与 API 鉴权**，以及**本机案例、案例包导入导出与个人复核**；线上评测站与仓库同源，当前云主机状态、测试账号领取方式和边界见 [公网评测部署说明](docs/public-deployment.md)。仅供受邀评测，不开放注册。
 
 **受邀评测入口**：[https://43.136.20.106/login](https://43.136.20.106/login) —— 直接 IP HTTPS，无需域名。登录、访问控制、真实链接检测及文本接口已通过本轮验证；测试边界与待交付材料见 [部署状态](docs/public-deployment.md)。
 
@@ -21,7 +21,7 @@
 | 直接问聊天 AI | 模型打不开链接、看不到页面，只能凭 URL 字面猜 | Playwright 沙箱代访 + 视觉 / 语义 / 技术三路取证 |
 | 传统网页取证工具 | 输出原始数据，不判断「在仿冒谁」，普通人看不懂 | 四问框架 + 证据三级标注 + 可解释报告 |
 
-## 检测线现状（区分主线历史与当前部署分支）
+## 检测线现状
 
 | 检测线 | 现状 | 合入记录 |
 |---|---|---|
@@ -32,7 +32,8 @@
 | 复核治理线（会话隔离截图产物 + 结论 ↔ 证据联动工作台） | ✅ main 已合并：ArtifactStore + 会话隔离端点 + 双向联动工作台 | PR #5 / #6 |
 | 部署配置与本文档 | ✅ 随本 PR 合并（Vercel + Docker 双方案已备，未绑定账号） | `yan/deploy-readme` · PR #10 |
 | 实验产物隔离（`--tag` / `--dir`）与主分析 `max_tokens` 可配置 | ✅ main 已合并 | PR #13 / #14 |
-| 本机案例与个人复核 | ✅ 本部署分支接入：IndexedDB 自动保存、历史回看、个人意见追加、单案例 JSON 包 | 从已有本机实现选择性集成，原工作区保持原状 |
+| 站内评测登录与 API 鉴权 | ✅ 已接入：受邀账号登录、会话 Cookie、接口签名校验 | 国赛评测准备 |
+| 本机案例与个人复核 | ✅ 已接入：IndexedDB 自动保存、历史回看、个人意见追加、单案例 JSON 包 | 国赛评测准备 |
 
 ### 本机案例与复核
 
@@ -58,7 +59,7 @@
 ```bash
 git clone https://github.com/mostny/veripage.git
 cd veripage
-git checkout deploy/public-prep-2026-11-14
+git checkout deploy/public-prep-2026-11-14   # 国赛提交版；main 为合并前的历史主线
 pnpm install
 pnpm exec playwright install chromium
 # 国内网络可换镜像：PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright/
@@ -229,3 +230,6 @@ docs/         大题框架 / 模型端点实测 / 技术文档
 | 演示视频（6 分 19 秒，1080p，普通话配音 + 字幕，19 MB） | 网盘下载：<!--VIDEOLINK-->（文件过大，随提交材料单独提供） |
 | 视频旁白分镜稿（含答辩 Q&A 预案） | [演示视频旁白分镜稿.md](参赛材料/演示视频旁白分镜稿.md) |
 | 在线演示部署检查单 | [部署检查单.md](参赛材料/部署检查单.md) |
+| 国赛准备：DeepSeek 复测清单 | [national-deepseek-retest.md](docs/national-deepseek-retest.md) |
+| 国赛准备：证据不足降级判定表 | [national-evidence-fallback.md](docs/national-evidence-fallback.md) |
+| 国赛准备：三个评审案例脚本 | [national-review-case-scripts.md](docs/national-review-case-scripts.md) |
