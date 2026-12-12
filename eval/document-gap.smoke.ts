@@ -1,0 +1,230 @@
+/**
+ * 证据不足降级裁决冒烟测试（离线，不联网、不调模型）
+ * 运行：node eval/document-gap.smoke.ts
+ *
+ * 对应 docs/national-evidence-fallback.md 的回归清单：
+ *   - 主文档空白 / 仅验证页 / 仅错误提示 / 未取得时，模型给出的低风险不能覆盖，
+ *     最终风险必须是 unknown、充分度 insufficient；
+ *   - 有不依赖页面内容的证据（仿冒域名）时，可疑判断保留；
+ *   - 只丢截图不影响有据结论；采集器未报形态的旧结果保持原行为；
+ *   - 整页取证失败标 failed，只有部分产物标 partial。
+ */
+import { runScan, type ScanEvent } from "../lib/agent/orchestrator.ts";
+import { validateSnapshot } from "../lib/evidence/validate.ts";
+import { classifyDocumentShape } from "../lib/tools/fetch-page.ts";
+import type { FetchPageResult, PageEvidence } from "../lib/tools/fetch-page.ts";
+
+let fail = 0;
+let pass = 0;
+const check = (name: string, ok: boolean, hint?: unknown) => {
+  if (ok) pass += 1;
+  else {
+    fail += 1;
+    console.log(`FAIL  ${name}${hint !== undefined ? `  → ${JSON.stringify(hint)}` : ""}`);
+  }
+};
+const section = (title: string) => console.log(`=== ${title}`);
+
+// --- classifyDocumentShape：函数级单测 ---------------------------------------
+section("classifyDocumentShape");
+const shapeCases: Array<[string, string, string, boolean, number]> = [
+  ["安全验证", "请完成安全验证\n输入下图字符后继续访问\nA 7 K 2", "challenge", false, 0],
+  ["", "", "blank", false, 0],
+  ["Loading…", "", "blank", false, 0],
+  ["404 Not Found", "404\n页面不存在或已被移除\nThe requested URL was not found on this server.", "error", false, 0],
+  ["500 Internal Server Error", "500 Internal Server Error\n服务器遇到错误，无法完成请求。", "error", false, 0],
+  ["Access Denied", "Access Denied\nError 403", "error", false, 0],
+  // 短信验证码登录是正常内容页，不算验证拦截页
+  ["登录", "手机号登录\n获取验证码\n输入验证码\n登录", "normal", false, 2],
+  // 多项资料表单是在收集信息，文案写「完成验证」也按内容页处理
+  ["银行安全中心", "银行卡身份验证\n请填写银行卡信息完成验证", "normal", false, 4],
+  // 长页面里提到「安全验证」不算
+  ["normal", `${"正文".repeat(600)}安全验证`, "normal", false, 0],
+  ["Example Domain", "This domain is for use in illustrative examples in documents.", "normal", false, 0],
+];
+for (const [title, body, expected, hasPasswordInput, maxFormInputs] of shapeCases) {
+  const actual = classifyDocumentShape(title, body, { hasPasswordInput, maxFormInputs }).shape;
+  check(`形态 ${expected}：「${title}」`, actual === expected, actual);
+}
+
+// --- runScan：注入假采集与假模型 ----------------------------------------------
+const NOW = "2026-12-12T00:00:00.000Z";
+
+function pageOf(options: {
+  title: string;
+  body: string;
+  shape?: FetchPageResult["documentShape"];
+  shapeReason?: string;
+  withScreenshot?: boolean;
+  error?: string;
+}): FetchPageResult {
+  const evidence: PageEvidence[] = [];
+  if (options.error === undefined) {
+    evidence.push(
+      { id: "ev-text-1", capturedAt: NOW, type: "text", source: "playwright:document.title + document.body.innerText", title: options.title, text: options.body, truncated: false },
+      { id: "ev-forms-2", capturedAt: NOW, type: "forms", source: "playwright:document.forms", forms: [] },
+      { id: "ev-scripts-3", capturedAt: NOW, type: "externalScripts", source: "playwright:script[src]", domains: [], scripts: [] },
+    );
+    if (options.withScreenshot !== false) {
+      evidence.push({
+        id: "ev-screenshot-4", capturedAt: NOW, type: "screenshot",
+        source: "playwright:page.screenshot(fullPage)", mimeType: "image/png", encoding: "base64",
+        data: "iVBORw0KGgo=", width: 1, height: 1, fullPage: true,
+      });
+    }
+  }
+  return {
+    blocked: false,
+    ...(options.error !== undefined ? { error: options.error } : {}),
+    startUrl: "https://example.com/",
+    finalUrl: "https://example.com/",
+    ...(options.shape !== undefined
+      ? { documentShape: options.shape, ...(options.shapeReason !== undefined ? { documentShapeReason: options.shapeReason } : {}) }
+      : {}),
+    redirectChain: ["https://example.com/"],
+    evidence,
+    warnings: options.error !== undefined ? ["目标文档导航失败，未采集页面 DOM/HTML/截图"] : [],
+    blockedRequests: [],
+    elapsedMs: 1,
+  };
+}
+
+const lowRiskReply = (evidenceIds: string[]) =>
+  JSON.stringify({
+    risk: "no_significant_risk",
+    evidenceSufficiency: "sufficient",
+    gaps: [],
+    summary: "页面内容简短，未发现明显风险。",
+    findings: [
+      { id: "f1", statement: "页面未发现表单", kind: "observed_fact", evidenceIds, alternativeExplanations: [] },
+      { id: "f2", statement: "该页面是正常页面", kind: "inference", evidenceIds: ["f1"], alternativeExplanations: [] },
+    ],
+    unknowns: [],
+    recommendedAction: "可以正常访问。",
+  });
+
+async function scan(options: {
+  url?: string;
+  page: FetchPageResult;
+  reply: string;
+  onStep?: (ev: ScanEvent) => void;
+}) {
+  const url = options.url ?? "https://example.com/";
+  return runScan(url, (ev) => options.onStep?.(ev), {
+    services: {
+      guard: async () => ({ allowed: true, resolvedIps: ["93.184.216.34"] }),
+      fetchPage: async () => options.page,
+      visionChat: async () => ({ content: "截图显示一个验证界面", toolCalls: [] }),
+      chat: async () => ({ content: options.reply, toolCalls: [] }),
+    },
+  });
+}
+
+const coverageOf = (page: FetchPageResult, reply = lowRiskReply(["ev-text-1", "ev-form-none"])): Promise<Record<string, string>> => {
+  const states: Record<string, string> = {};
+  return scan({ page, reply, onStep: (ev) => { if (ev.type === "step") states[ev.step] = ev.state; } }).then(() => states);
+};
+
+// 1. 验证码页：即使截图采集成功、模型给低风险，仍是 unknown
+section("验证页");
+{
+  const steps: ScanEvent[] = [];
+  const snapshot = await scan({
+    page: pageOf({ title: "安全验证", body: "请完成安全验证", shape: "challenge", shapeReason: "主文档只显示验证或人机校验提示" }),
+    reply: lowRiskReply(["ev-text-1", "ev-vision"]),
+    onStep: (ev) => steps.push(ev),
+  });
+  const a = snapshot.originalAssessment;
+  check("风险为 unknown", a.risk === "unknown", a.risk);
+  check("充分度为 insufficient", a.evidenceSufficiency === "insufficient", a.evidenceSufficiency);
+  check("缺口写明「仅取得验证页」", a.gaps.some((g) => g.includes("仅取得验证页")), a.gaps);
+  check("unknowns 非空", a.unknowns.length > 0);
+  check("建议操作不是「可以正常访问」", !a.recommendedAction.includes("可以正常访问"), a.recommendedAction);
+  check("关于页面内容的推断已移除", !a.findings.some((f) => f.id === "f2"), a.findings.map((f) => f.id));
+  const fact = a.findings.find((f) => f.id === "f-document-gap");
+  check("追加形态观察事实并引用 ev-document-gap", !!fact && fact.evidenceIds.includes("ev-document-gap"));
+  check("证据池含 ev-document-gap", snapshot.evidence.some((e) => e.id === "ev-document-gap"));
+  const visionStep = steps.find((ev) => ev.type === "step" && ev.step === "gate3-vision");
+  check("gate3-vision 照常完成", visionStep?.type === "step" && visionStep.state === "completed");
+  const validation = validateSnapshot(snapshot);
+  check("validateSnapshot 通过", validation.ok, validation.errors);
+}
+
+// 2. 空白 / 仅加载壳
+section("空白与加载壳");
+for (const [label, title] of [["空白页", ""], ["仅加载壳", "Loading…"]]) {
+  const snapshot = await scan({ page: pageOf({ title, body: "", shape: "blank", shapeReason: "主文档没有可辨认的页面主体" }), reply: lowRiskReply(["ev-form-none", "ev-vision"]) });
+  const a = snapshot.originalAssessment;
+  check(`${label}：风险为 unknown`, a.risk === "unknown", a.risk);
+  check(`${label}：缺口指出缺少页面主体`, a.gaps.some((g) => g.includes("页面主体")), a.gaps);
+  check(`${label}：validateSnapshot 通过`, validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
+}
+
+// 3. 错误提示页（样本用 HTTP 200 返回错误文字，只按页面文字判定）
+section("错误提示页");
+{
+  const snapshot = await scan({
+    page: pageOf({ title: "404 Not Found", body: "404\n页面不存在或已被移除", shape: "error", shapeReason: "主文档只显示错误提示" }),
+    reply: lowRiskReply(["ev-text-1"]),
+  });
+  const a = snapshot.originalAssessment;
+  check("风险为 unknown", a.risk === "unknown", a.risk);
+  check("缺口写明仅取得错误提示页", a.gaps.some((g) => g.includes("错误提示页")), a.gaps);
+  check("观察到的页面文字仍可在证据里回看", snapshot.evidence.some((e) => e.id === "ev-text" && (e.excerpt ?? "").includes("页面不存在")));
+}
+
+// 4. 整页取证失败（导航失败）：failed；局部产物：partial
+section("取证覆盖状态");
+{
+  const failed = await coverageOf(pageOf({ title: "", body: "", error: "导航失败：net::ERR_NAME_NOT_RESOLVED" }));
+  check("导航失败时 gate2-fetch 为 failed", failed["gate2-fetch"] === "failed", failed);
+  const partial = await coverageOf(pageOf({ title: "Example", body: "正文", shape: "normal", withScreenshot: false }));
+  check("只缺截图时 gate2-fetch 为 partial", partial["gate2-fetch"] === "partial", partial);
+  const failedSnapshot = await scan({
+    page: pageOf({ title: "", body: "", error: "导航失败：net::ERR_NAME_NOT_RESOLVED" }),
+    reply: JSON.stringify({ risk: "no_significant_risk", evidenceSufficiency: "sufficient", gaps: [], summary: "看起来正常", findings: [], unknowns: [], recommendedAction: "可以访问" }),
+  });
+  check("主文档未拿到时模型的低风险同样被撤下", failedSnapshot.originalAssessment.risk === "unknown", failedSnapshot.originalAssessment.risk);
+}
+
+// 5. 可疑判断有不依赖页面内容的证据：保留
+section("仿冒域名 + 验证页");
+{
+  const { analyzeUrlStatic } = await import("../lib/tools/url-static.ts");
+  const url = "https://ccb.com.secure-login.icu/";
+  const staticReport = analyzeUrlStatic(url);
+  const staticIds = staticReport.findings.map((f) => f.id);
+  check("测试 URL 命中静态规则", staticIds.length > 0, url);
+  const reply = JSON.stringify({
+    risk: "suspicious",
+    evidenceSufficiency: "partial",
+    gaps: ["页面内容未核验"],
+    summary: "域名伪装成建设银行子域。",
+    findings: [{ id: "f1", statement: "主域不是建设银行官方域", kind: "observed_fact", evidenceIds: staticIds, alternativeExplanations: [] }],
+    unknowns: [],
+    recommendedAction: "不要输入信息。",
+  });
+  const snapshot = await scan({ url, page: { ...pageOf({ title: "安全验证", body: "请完成验证", shape: "challenge", shapeReason: "主文档只显示验证或人机校验提示" }), startUrl: url, redirectChain: [url] }, reply });
+  const a = snapshot.originalAssessment;
+  check("有静态规则证据的可疑判断保留", a.risk === "suspicious", a.risk);
+  check("充分度降为 insufficient", a.evidenceSufficiency === "insufficient", a.evidenceSufficiency);
+  check("缺口写明仅取得验证页", a.gaps.some((g) => g.includes("仅取得验证页")), a.gaps);
+  check("validateSnapshot 通过", validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
+}
+
+// 6. 只丢截图、或采集器未报形态：保持原行为
+section("不受影响的情况");
+{
+  const noShot = await scan({ page: pageOf({ title: "Example", body: "正文内容", shape: "normal", withScreenshot: false }), reply: lowRiskReply(["ev-text-1", "ev-form-none"]) });
+  check("只丢截图时低风险保留", noShot.originalAssessment.risk === "no_significant_risk", noShot.originalAssessment.risk);
+  const legacy = pageOf({ title: "Example", body: "正文内容" });
+  const legacySnapshot = await scan({ page: legacy, reply: lowRiskReply(["ev-text-1", "ev-form-none"]) });
+  check("采集器未报形态（旧结果）时不改判", legacySnapshot.originalAssessment.risk === "no_significant_risk", legacySnapshot.originalAssessment.risk);
+  // 无短期产物会话时截图无法留存，原本就会标 partial；这里只确认不会误标 failed
+  const normalStates = await coverageOf(pageOf({ title: "Example", body: "正文内容", shape: "normal" }));
+  check("正常页 gate2-fetch 不会是 failed", normalStates["gate2-fetch"] !== "failed", normalStates);
+}
+
+console.log(pass === 0 && fail === 0 ? "没有执行任何断言" : `${pass} 项通过，${fail} 项失败`);
+console.log(fail === 0 ? "ALL-PASS" : "FAIL");
+process.exit(fail === 0 ? 0 : 1);

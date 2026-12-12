@@ -17,6 +17,7 @@
 
 import { chromium } from "playwright";
 import { getRegistrableDomain } from "../../lib/tools/url-static.ts";
+import { classifyDocumentShape } from "../../lib/tools/fetch-page.ts";
 import { mergeNavigationChain } from "./chain-utils.mjs";
 
 const VIEWPORT = { width: 1280, height: 800 };
@@ -98,6 +99,7 @@ export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true
 
     const evidence = [];
     const warnings = [];
+    let shape = null;
     const blockedRequests = [];
     let seq = 0;
     const nextId = (type) => `ev-${type}-${++seq}`;
@@ -204,6 +206,12 @@ export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true
           seen.add(domain);
           thirdParty.push({ src, domain });
         }
+        // 主文档形态：与 lib/tools/fetch-page.ts 同一判定函数，保证实验与线上行为一致
+        shape = classifyDocumentShape(dom.title, dom.bodyText, {
+          hasPasswordInput: dom.forms.some((f) => f.hasPasswordInput),
+          maxFormInputs: Math.max(0, ...dom.forms.map((f) => f.inputCount)),
+        });
+
         evidence.push({
           id: nextId("externalScripts"),
           capturedAt,
@@ -247,6 +255,10 @@ export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true
         startUrl: sample.url,
         finalUrl,
         redirectChain: publicObservedChain,
+        // fixture 服务器对全部页面返回 HTTP 200，主文档状态只作记录，不参与形态判定
+        mainDocumentStatus: response?.status(),
+        ...(shape ? { documentShape: shape.shape } : {}),
+        ...(shape && shape.shape !== "normal" ? { documentShapeReason: shape.reason } : {}),
         evidence,
         warnings,
         blockedRequests,

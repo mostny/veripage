@@ -97,6 +97,12 @@ export interface BlockedRequestFact {
   reason: string;
 }
 
+/**
+ * 主文档形态：只描述「拿到了什么样的页面」，不带风险判断。
+ * blank / challenge / error 表示主文档没有可用于核验身份的内容。
+ */
+export type DocumentShape = "normal" | "blank" | "challenge" | "error";
+
 export interface FetchPageResult {
   /** true = 被 S0 访问边界拒绝，未启动浏览器 */
   blocked: boolean;
@@ -111,6 +117,12 @@ export interface FetchPageResult {
   /** 最终 HTML（截断到 MAX_HTML_CHARS） */
   html?: string;
   htmlTruncated?: boolean;
+  /** 最终主文档的 HTTP 状态码；导航失败或未取得响应时缺省 */
+  mainDocumentStatus?: number;
+  /** 主文档形态（仅 DOM 采集成功时有值） */
+  documentShape?: DocumentShape;
+  /** 形态判断命中的依据 */
+  documentShapeReason?: string;
   /** 成功时返回全部证据 */
   evidence: PageEvidence[];
   /** 失败时返回已采集到的部分证据 */
@@ -220,6 +232,59 @@ function sameUrl(a: string, b: string): boolean {
   return a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 }
 
+/** 形态关键词只在短页面内生效，长页面即使提到「验证」也按 normal 处理 */
+const SHAPE_SHORT_CHARS = 800;
+
+const CHALLENGE_PATTERN =
+  /验证码|安全验证|人机验证|行为验证|滑动验证|完成[^。\n]{0,8}验证|拖动[^。\n]{0,10}(滑|拼图)|captcha|are you (a )?(human|robot)|verify (that )?you are|human verification|security check|bot detection/i;
+
+const ERROR_PATTERN =
+  /\b(403|404|410|500|502|503|504)\b|not found|页面(不存在|未找到|已被移除)|找不到(该|此)?(页|网页|页面)|internal server error|服务器(遇到|内部)错误|服务(暂|器)不可用|service unavailable|bad gateway|gateway timeout|forbidden|access denied|http ERROR/i;
+
+const LOADING_PATTERN = /loading|加载中|正在加载|请稍候/i;
+
+/** 正常登录页常见的验证码用法（短信/邮件验证码登录），出现时不算验证拦截页 */
+const CHALLENGE_EXCEPTION = /获取验证码|发送验证码|收不到验证码|短信验证码|邮箱验证码|验证码登录|免费获取/;
+
+const visibleLength = (text: string): number => text.replace(/\s+/g, "").length;
+
+/**
+ * 主文档形态判断（纯函数，便于不起浏览器的函数级单测）。
+ * 判定顺序：空白/加载壳 → 验证页 → 错误提示页 → 正常。
+ * 只依据标题、可见正文与表单事实，不依据模型输出。
+ * 验证拦截页通常没有或只有一个输入框；带密码框或多项资料表单的页面是在收集信息，
+ * 即使文案写着「完成验证」也按实际内容页处理。
+ */
+export function classifyDocumentShape(
+  title: string,
+  bodyText: string,
+  facts: { hasPasswordInput: boolean; maxFormInputs: number } = { hasPasswordInput: false, maxFormInputs: 0 },
+): { shape: DocumentShape; reason: string } {
+  const body = visibleLength(bodyText);
+  const head = visibleLength(title);
+  if (body === 0 && head === 0) {
+    return { shape: "blank", reason: "主文档标题与可见正文均为空" };
+  }
+  if (body === 0 || (body < 10 && LOADING_PATTERN.test(title))) {
+    return { shape: "blank", reason: `主文档没有可辨认的页面主体（可见正文 ${body} 字，标题「${title.trim()}」）` };
+  }
+  const sample = `${title}\n${bodyText}`;
+  const short = sample.length <= SHAPE_SHORT_CHARS;
+  if (
+    short &&
+    CHALLENGE_PATTERN.test(sample) &&
+    !facts.hasPasswordInput &&
+    facts.maxFormInputs < 2 &&
+    !CHALLENGE_EXCEPTION.test(sample)
+  ) {
+    return { shape: "challenge", reason: "主文档只显示验证或人机校验提示" };
+  }
+  if (short && ERROR_PATTERN.test(sample)) {
+    return { shape: "error", reason: "主文档只显示错误提示" };
+  }
+  return { shape: "normal", reason: "" };
+}
+
 /** 给 Promise 加剩余预算超时；超时视为该步失败，由上层降级处理 */
 function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
   if (ms <= 0) return Promise.reject(new Error("已超出总超时预算"));
@@ -313,11 +378,17 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
   let seq = 0;
   let html: string | undefined;
   let htmlTruncated: boolean | undefined;
+  let shape: { shape: DocumentShape; reason: string } | undefined;
+  const mainDocumentStatus = (): number | undefined => {
+    const status = response?.status();
+    return typeof status === "number" && status > 0 ? status : undefined;
+  };
   const nextId = (type: PageEvidenceType): string => `ev-${type}-${++seq}`;
 
   let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
   let context: BrowserContext | null = null;
   let page: Page | null = null;
+  let response: Response | null = null;
   const closeOnAbort = () => {
     void context?.close().catch(() => undefined);
   };
@@ -391,7 +462,6 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
 
     // ---- 导航 -------------------------------------------------------------
     let navError: string | null = null;
-    let response: Response | null = null;
     try {
       response = await page.goto(startUrl, {
         waitUntil: "domcontentloaded",
@@ -480,6 +550,10 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
           domains: thirdParty.map((s) => s.domain),
           scripts: thirdParty,
         });
+        shape = classifyDocumentShape(dom.title, dom.bodyText, {
+          hasPasswordInput: dom.forms.some((f) => f.hasPasswordInput),
+          maxFormInputs: Math.max(0, ...dom.forms.map((f) => f.inputCount)),
+        });
       } catch (err) {
         options.signal?.throwIfAborted();
         warnings.push(`DOM 证据采集失败：${errMsg(err)}`);
@@ -537,6 +611,10 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
     }
 
     // ---- 跳转链：服务端 30x（redirectedFrom 反推）+ 客户端跳转 -------------
+  // 非 2xx 主文档同属错误提示页；未取得 DOM 形态时只能依据状态码
+  if (shape && mainDocumentStatus() !== undefined && mainDocumentStatus()! >= 400 && shape.shape === "normal") {
+    shape = { shape: "error", reason: `主文档返回 HTTP ${mainDocumentStatus()}` };
+  }
     let chain: string[] = response ? requestChain(response.request()) : [];
     for (const u of navigatedUrls) {
       if (chain.length === 0 || !sameUrl(chain[chain.length - 1], u)) chain.push(u);
@@ -565,6 +643,9 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
       blocked: false,
       startUrl,
       finalUrl,
+      mainDocumentStatus: mainDocumentStatus(),
+      documentShape: shape?.shape,
+      documentShapeReason: shape?.shape && shape.shape !== "normal" ? shape.reason : undefined,
       redirectChain: chain,
       html,
       htmlTruncated,

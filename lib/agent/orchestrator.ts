@@ -196,6 +196,12 @@ interface KnowledgeEvidenceDraft extends KnowledgeEvidenceLine {
 // 证据上下文：evidence 数组与 analyzer 消息的唯一事实来源
 // ---------------------------------------------------------------------------
 
+/** 主文档没有可核验内容的事实（来自闸门②的形态判断，不带风险判断） */
+interface DocumentGap {
+  shape: "missing" | "blank" | "challenge" | "error";
+  reason: string;
+}
+
 interface ScanContext {
   /**
    * 展示用 URL（归一化 + 凭据样参数已最小化，审计 F01）。
@@ -226,6 +232,8 @@ interface ScanContext {
   warnings: string[];
   /** DOM 类证据的实际采集时间（title/text/forms/scripts 同一次 evaluate） */
   domCapturedAt?: string;
+  /** 主文档空白 / 仅验证页 / 仅错误提示：没有可用于核验页面身份与行为的内容 */
+  documentGap?: DocumentGap;
   /** 截图证据（base64 只在这里存活，不进快照） */
   screenshot?: { capturedAt: string; width: number; height: number; artifactId: string };
   /**
@@ -1005,6 +1013,121 @@ function fallbackAssessment(ctx: ScanContext, reason: string): Assessment {
 }
 
 // ---------------------------------------------------------------------------
+// 发送前的服务端裁决（docs/national-evidence-fallback.md 判定表）
+// ---------------------------------------------------------------------------
+
+/** 不依赖页面内容成立的证据：URL、静态规则、跳转链。主文档不可核验时仍站得住 */
+function documentIndependentEvidence(e: EvidenceItem): boolean {
+  return (
+    e.type === "url" ||
+    e.type === "redirect" ||
+    e.type === "reputation" ||
+    e.source === "user-input" ||
+    e.source === "url-static:rules" ||
+    e.source === "url-static:score" ||
+    e.source === "playwright:redirectChain"
+  );
+}
+
+const DOCUMENT_GAP_LABEL: Record<DocumentGap["shape"], string> = {
+  missing: "未取得主文档，目标页面内容未核验",
+  blank: "页面空白或仍在加载，未发现可辨认的页面主体",
+  challenge: "仅取得验证页，目标页面内容未核验",
+  error: "仅取得错误提示页，目标页面内容未核验",
+};
+
+/**
+ * 主文档空白 / 仅验证页 / 仅错误提示时的最终裁决：
+ *   - 模型给出的低风险不能覆盖这项结果，风险一律收到 unknown、充分度 insufficient；
+ *   - 唯一例外：可疑/高风险有独立于页面内容的证据支撑（仿冒域名、异常跳转链），
+ *     这类判断没有把未见到的页面当作依据，予以保留；
+ *   - 降级时移除关于页面内容的推断，保留观察事实，并追加一条形态事实作为可定位证据。
+ * 调用方负责把返回的 extraEvidence 并入证据池（在 finalizeSnapshot 之前）。
+ */
+function adjudicateDocumentGap(
+  assessment: Assessment,
+  ctx: ScanContext,
+  evidence: readonly EvidenceItem[],
+): { assessment: Assessment; extraEvidence: EvidenceItem[]; overridden: boolean } {
+  const gap = ctx.documentGap;
+  if (!gap) return { assessment, extraEvidence: [], overridden: false };
+  if (assessment.risk === "unknown") {
+    return {
+      assessment: {
+        ...assessment,
+        evidenceSufficiency: "insufficient",
+        gaps: [...new Set([...assessment.gaps, `${DOCUMENT_GAP_LABEL[gap.shape]}（${gap.reason}）`])],
+      },
+      extraEvidence: [],
+      overridden: false,
+    };
+  }
+
+  const independentIds = new Set(
+    evidence.filter(documentIndependentEvidence).map((e) => e.id),
+  );
+  const suspicionStandsAlone =
+    (assessment.risk === "high" || assessment.risk === "suspicious") &&
+    assessment.findings.some(
+      (f) =>
+        (f.kind === "observed_fact" || f.kind === "reference") &&
+        f.evidenceIds.some((id) => independentIds.has(id)),
+    );
+  if (suspicionStandsAlone) {
+    return {
+      assessment: {
+        ...assessment,
+        evidenceSufficiency: "insufficient",
+        gaps: [...new Set([...assessment.gaps, DOCUMENT_GAP_LABEL[gap.shape]])],
+        unknowns: [
+          ...new Set([...assessment.unknowns, "页面主体未能核验，该判断只依据域名与跳转链等不依赖页面内容的事实"]),
+        ],
+      },
+      extraEvidence: [],
+      overridden: false,
+    };
+  }
+
+  const gapEvidenceId = "ev-document-gap";
+  const capturedAt = ctx.domCapturedAt ?? new Date().toISOString();
+  const statement = `${DOCUMENT_GAP_LABEL[gap.shape]}：${gap.reason}`;
+  const kept = assessment.findings.filter((f) => f.kind !== "inference");
+  return {
+    assessment: {
+      risk: "unknown",
+      evidenceSufficiency: "insufficient",
+      gaps: [...new Set([...assessment.gaps, statement, "模型对未见到的页面内容给出的风险定级已由服务端撤下"])],
+      summary: `${DOCUMENT_GAP_LABEL[gap.shape]}，无法判断该链接的风险；以下只保留实际取得的事实。`,
+      findings: [
+        ...kept,
+        {
+          id: "f-document-gap",
+          statement,
+          kind: "observed_fact",
+          evidenceIds: [gapEvidenceId],
+          alternativeExplanations: [],
+        },
+      ],
+      unknowns: [
+        ...new Set([...assessment.unknowns, "目标页面的身份、内容与行为均未核验"]),
+      ],
+      recommendedAction: "证据不足：建议改从官方入口核实，或稍后重试；不要仅凭当前页面提示输入任何信息。",
+    },
+    extraEvidence: [
+      {
+        id: gapEvidenceId,
+        type: "text",
+        capturedAt,
+        source: "playwright:主文档形态判断（标题、可见正文、表单）",
+        locator: "document.body",
+        excerpt: statement,
+      },
+    ],
+    overridden: true,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // 快照组装与收尾校验
 // ---------------------------------------------------------------------------
 
@@ -1222,6 +1345,24 @@ export async function runScan(
     warnings.push("整页截图未采集；视觉核验未覆盖");
   }
 
+  // 主文档形态（闸门②只报事实）：空白 / 仅验证页 / 仅错误提示时没有可核验的页面主体。
+  // 先写进告警让主分析看到，最终是否压过模型结论由 adjudicateDocumentGap 统一裁决。
+  let documentGap: DocumentGap | undefined;
+  if (!page.blocked && page.documentShape && page.documentShape !== "normal" && !page.error) {
+    documentGap = {
+      shape: page.documentShape,
+      reason: page.documentShapeReason ?? "主文档没有可用于核验的内容",
+    };
+    warnings.push(`${DOCUMENT_GAP_LABEL[documentGap.shape]}：${documentGap.reason}`);
+  } else if (!page.blocked && !textEvidence) {
+    // 导航失败 / DOM 未采到：主文档本身没拿到，同样没有可核验的页面主体
+    documentGap = {
+      shape: "missing",
+      reason: page.error ?? "主文档 DOM 未采集",
+    };
+    warnings.push(`${DOCUMENT_GAP_LABEL.missing}：${documentGap.reason}`);
+  }
+
   const pageTitle = textEvidence && textEvidence.type === "text" ? textEvidence.title : undefined;
   const pageText = textEvidence && textEvidence.type === "text" ? textEvidence.text : undefined;
   const forms =
@@ -1289,9 +1430,10 @@ export async function runScan(
     );
     emitStep(
       STEP_FETCH,
-      incomplete ? "partial" : "completed",
+      // 导航失败且没有拿到主文档：整页取证失败，而不是「部分完成」
+      page.error && !textEvidence ? "failed" : incomplete ? "partial" : "completed",
       `跳转链 ${page.redirectChain.length} 跳，证据 ${pageEvidence.length} 项`,
-      incomplete ? page.error ?? warnings.join("；") : undefined,
+      page.error && !textEvidence ? page.error : incomplete ? page.error ?? warnings.join("；") : undefined,
     );
   }
 
@@ -1337,6 +1479,7 @@ export async function runScan(
     visionAnswer,
     warnings,
     domCapturedAt: textEvidence?.capturedAt,
+    documentGap,
     screenshot: shot && storedScreenshot
       ? {
           capturedAt: shot.capturedAt,
@@ -1512,6 +1655,19 @@ export async function runScan(
     emitStep(STEP_ANALYZER, "failed", undefined, failure);
     assessment = fallbackAssessment(ctx, failure ?? "主分析器未产出可用结论");
   }
+
+  // ---- 发送前的服务端裁决：主文档不可核验时，模型的低风险不能覆盖 ----------
+  const adjudicated = adjudicateDocumentGap(assessment, ctx, evidence);
+  evidence.push(...adjudicated.extraEvidence);
+  if (adjudicated.overridden) {
+    emitStep(
+      STEP_ANALYZER,
+      "partial",
+      undefined,
+      `模型给出 ${assessment.risk}，但主文档没有可核验内容，服务端已改判为 unknown`,
+    );
+  }
+  assessment = adjudicated.assessment;
 
   // ---- 组装快照 + 校验 ----------------------------------------------------
   const artifactIds = [
