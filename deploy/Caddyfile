@@ -9,18 +9,22 @@
 
 https://43.136.20.106 {
 	bind 0.0.0.0
+	# Optional management-project routes have their own upstream and IP policy.
+	import /etc/opencode-dashboard/*.caddy
 	tls {
 		issuer acme {
 			dir https://acme-v02.api.letsencrypt.org/directory
 			profile shortlived
-			# TLS-ALPN-01 validates on 443; the existing Nginx port 80 is untouched.
+			# TLS-ALPN-01 validates on 443; Nginx keeps management routes on 80.
 			disable_http_challenge
 		}
 	}
-	request_body {
-		max_size 128KiB
-	}
-	reverse_proxy 127.0.0.1:3080 {
-		flush_interval -1
+	handle {
+		request_body {
+			max_size 128KiB
+		}
+		reverse_proxy 127.0.0.1:3080 {
+			flush_interval -1
+		}
 	}
 }

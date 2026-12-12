@@ -11,7 +11,9 @@
 
 ## 12 月 13–14 日调试用 6 例
 
-这 6 例来自本地开发工作树的 `veripage/eval/experiments/paired-fixtures.mjs`，使用单独的调试结果表。该工作树的离线脚手架可共享一次采集与视觉结果，只比较开启和关闭补证的完整分析，保留格式及引用纠偏。本轮待试通的是参赛版真实 DeepSeek、按清单选样，以及主分析只调用一次的新 B 组。评测版 [现有 W3 运行器](../eval/experiments/run-group.mjs) 的 B 组只用正文和截图，`--limit` 取默认顺序的前 N 条。
+这一步已于 12 月 12 日提前完成。接口、余额、逐例配对与问题记录见 [DeepSeek 六例试跑记录](national-deepseek-pilot.md)。
+
+这 6 例来自本地开发工作树的 `veripage/eval/experiments/paired-fixtures.mjs`，使用单独的调试结果表。该工作树的离线脚手架可共享一次采集与视觉结果，只比较开启和关闭补证的完整分析，保留格式及引用纠偏。调试验收覆盖参赛版真实 DeepSeek、按清单选样，以及主分析只调用一次的新 B 组。评测版 [现有 W3 运行器](../eval/experiments/run-group.mjs) 的 B 组只用正文和截图，`--limit` 取默认顺序的前 N 条。
 
 | 调试 ID | 检查点 |
 | --- | --- |

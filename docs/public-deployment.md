@@ -38,13 +38,26 @@ node --experimental-strip-types scripts/create-reviewer.mjs reviewer https://43.
 实际采用 **Node 生产模式 + systemd + 独立 Caddy IP HTTPS 入口**。原先 Docker 构建受主机镜像源 DNS 故障阻塞，已改用项目支持的 Node 自托管方式上线登录入口；Docker 不是本次 IP 入口的前置条件。Vercel 基线未适配 Chromium，不作为本次部署目标。
 
 - 公网 IPv4 `43.136.20.106` 来自云主机元数据；外部请求已确认该 IP 的 HTTP 80 与 HTTPS 443 可达。没有把代理出口 IP 当作主机地址。
-- 现有 Nginx 1.8.1 未编译 TLS 模块。因此安装官方 Caddy **2.11.9** 至 `/opt/veripage-caddy/caddy`，独立承接 HTTPS；原 Nginx 配置与 80 端口既有路由保持原状。
+- 现有 Nginx 1.8.1 未编译 TLS 模块。因此安装官方 Caddy **2.11.9** 至 `/opt/veripage-caddy/caddy`，独立承接 HTTPS。按用户后续入口分离要求，Nginx 的 HTTP 根地址 `/` 跳转到评测登录页；仪表盘和其他项目的已有路径保留。
 - `veripage-app.service`：专用非登录系统用户 `veripage`，Next 生产模式，仅监听 **`127.0.0.1:3080`**，启用 `NoNewPrivileges` 与私有临时目录。
 - 浏览器运行程序位于 root 所有、应用账号不可修改的 `/opt/veripage-playwright`；私有中文字体位于 `/opt/veripage-fonts`，只通过本站 `FONTCONFIG_FILE` 配置使用，不安装全局字体。
 - `veripage-https.service`：独立非登录用户 `veripage-https`，仅授予绑定低端口能力，监听 TCP 443，关闭管理 API、HTTP 自动跳转与 HTTP/3；转发到应用回环端口，支持 SSE。
 - 两个服务均已启用开机自启并处于运行状态。主机 UFW 仅新增本站 **IPv4 TCP 443** 规则；未新增 UDP 或其他端口规则。
 - 当前 `.env` 中 `VERIPAGE_PUBLIC_ORIGIN=https://43.136.20.106`，权限 `0600`、归应用运行用户；明文评测账号文件仍为 `root:root`、`0600`，HTTPS 进程不能读取应用配置或明文账号文件。
 - 源配置：`deploy/Caddyfile`、`deploy/veripage-app.service`、`deploy/veripage-https.service`；实际安装位置分别为 `/etc/veripage/Caddyfile`、`/etc/systemd/system/`。
+
+### 与本机仪表盘分开
+
+| 项目 | 入口 | 服务与权限 |
+| --- | --- | --- |
+| VeriPage 评测站 | `https://43.136.20.106/login`；HTTP 根地址跳到这里 | Caddy 443 → `127.0.0.1:3080`，使用独立评测账号，不限制评委来源 IP |
+| OpenCode 用量仪表盘 | `https://43.136.20.106/dashboard/`；原 HTTP 地址继续兼容 | 独立管理路由 → `127.0.0.1:8787`，HTTP/HTTPS 均保留原 IP 白名单和拒绝规则 |
+
+仪表盘 HTTP 路由独立放在服务器 `/usr/local/nginx/conf/opencode-dashboard.conf`；HTTPS 路由放在 `/etc/opencode-dashboard/https-route.caddy`，由 Caddy 入口导入。HTTPS 先按真实连接来源检查与 HTTP 完全一致的 IP 白名单，再移除 `/dashboard` 前缀转发到仪表盘后端；非名单来源返回 403。管理路由不经过 VeriPage 的评测登录与应用后端，管理来源名单也不写入本项目公开部署模板。两个项目继续使用各自的源码目录和 systemd 服务，未新增公网端口。
+
+初次分离曾将 HTTPS 管理路径设为 404，导致用户看到 `Not found`；现已纠正为上述受限 HTTPS 路由。修复后，允许的本机来源可正常取得 HTTPS 仪表盘、四份静态资源及健康接口，数据库连接检查通过；`/dashboard` 跳转到 `/dashboard/`，保持 HTTPS。受测公网非白名单来源在 HTTP 和 HTTPS 均返回 403，评测登录页仍正常，四个相关服务均保持 active。HTTP 根地址继续跳转到评测登录页。
+
+用户已重新打开 HTTPS 仪表盘并确认正常。评测账号登录、首页与退出也已复测通过；评测会话不会绕过管理仪表盘的独立 IP 限制。
 
 ```bash
 cd /workspace/传智杯/veripage-public
@@ -62,7 +75,7 @@ node eval/reviewer-auth.http.mjs https://43.136.20.106
 - Caddy 已启用证书维护与自动续期，已获得 CA 的 ARI 续期窗口；尚未经历未来的实际续期周期，不将「已配置」表述为「已完成续期实测」。
 - ACME 账号、证书与私钥保存在 HTTPS 用户私有目录 `/var/lib/veripage-https/data/caddy`，不在 Git 或应用构建上下文中。保持 443 可达、该目录持久保留及 HTTPS 服务运行，续期才能持续工作。
 
-官方依据：[Let's Encrypt IP 证书](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)、[Caddy ACME profile 与 TLS 配置](https://caddyserver.com/docs/caddyfile/directives/tls)。公网访问必须使用上方 **`https://`** 链接；原 HTTP 80 默认页不改为本站跳转，以保留其他项目行为。
+官方依据：[Let's Encrypt IP 证书](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)、[Caddy ACME profile 与 TLS 配置](https://caddyserver.com/docs/caddyfile/directives/tls)。评审交付使用上方 **`https://`** 完整链接；HTTP 根地址仅作到评测登录页的跳转，不接管仪表盘等其他路径。
 
 Docker 配置仍保留，端口也仅映射 `127.0.0.1:3080`。当前 Node 服务已使用该端口，不能同时启动同端口的 Docker 实例；将来切换部署方式时先停止当前应用服务。
 
