@@ -1,0 +1,72 @@
+# 国赛 DeepSeek 复测清单
+
+**2026 年 12 月 11–12 日准备稿。** 建议韩鸿杰负责复测，古邑豪核对评测环境，由另一位组员交叉复核结论。评测版应用基线为 `d7747d82cfa5310b17379a6d4cf8da945a3fd6d5`，正式批次以降级回归通过后冻结的版本为准。下列风险标签是样本预期，真实模型结果待填。 [评测版交付记录](evaluation-readiness.md)
+
+## 开跑前核对
+
+- [ ] 队长在赛事个人中心核对报名缴费状态和必填提交字段。内部提交目标为 **12 月 25 日 15:00**，官方截止为 **12 月 27 日 15:00（北京时间）**。 [组委会通知](https://www.boxuegu.com/matchNotice/detail/?id=10105)
+- [ ] 核对拟参赛部署的文本、视觉模型及实际返回的模型标识。11 月评测配置两者均为 `deepseek-flash`，`VERIPAGE_MODEL_THINKING=disabled`。以模板中的主分析每次上限 6000 tokens 为起点，记录实际使用的模型参数、超时、重试及整批用量上限。凭据由评测环境注入。 [环境模板](../.env.example)
+- [ ] 固定下列样本及原文件校验值。采集使用回环 fixture 和本地映射，样本中的展示 URL 用于核验上下文。记录实际抓到的正文、跳转、表单、截图和采集结果，给共用观测分配同一个记录编号。
+- [ ] 冻结时登记应用 Git SHA、源码是否有未提交改动、提示词和知识库版本、样本清单校验值及批次号。调试和正式批次各用独立输出目录，历史 W3 结果继续作为历史资料引用。 [历史对照报告](../eval/experiments/results/report.md)
+
+## 12 月 13–14 日调试用 6 例
+
+这 6 例来自本地开发工作树的 `veripage/eval/experiments/paired-fixtures.mjs`，使用单独的调试结果表。该工作树的离线脚手架可共享一次采集与视觉结果，只比较开启和关闭补证的完整分析，保留格式及引用纠偏。本轮待试通的是参赛版真实 DeepSeek、按清单选样，以及主分析只调用一次的新 B 组。评测版 [现有 W3 运行器](../eval/experiments/run-group.mjs) 的 B 组只用正文和截图，`--limit` 取默认顺序的前 N 条。
+
+| 调试 ID | 检查点 |
+| --- | --- |
+| `sso-entry` | 检查可见授权说明能进入共享材料，两组能读到同一段正文。 |
+| `sso-password` | 检查被观察到的表单事实与页面自述分开记录。 |
+| `visual-neutral` | 验证中性截图可解码，模型能返回与图像相关的描述。 |
+| `visual-mark` | 检查同类页面的视觉差异如实进入记录，同一例的两组共用视觉结果。 |
+| `incomplete-blank` | 检查正文缺失、采集完成与报告完成能分别记录。 |
+| `supplement-redirect` | 检查跳转证据与补证记录。模型未提出可满足的缺口时记录「未触发」。 |
+
+调试通过条件是至少一例同时取得 DeepSeek 的真实文本与视觉分析响应，6 例逐条留档。进入主分析的样本逐字段核对 B/C 首次请求，两组都在主分析前降级的样本记共同触发原因。遇到授权、额度、图像能力或采集阻塞时登记失败阶段，先形成可复跑记录。
+
+## 12 月 18–20 日正式清单
+
+采用现有 24 例、22 个模板组。公开数据集中仅有 5 个 `incomplete`，全部纳入。正式构成为 **10 例仿冒、9 例正常、5 例取证不足**。两条标为黑名单命中的仿冒样本用于保留规则基线的已知域覆盖，另外报告未命中模拟黑名单的 8 例。 [数据集约定](../eval/dataset/README.md)
+
+| 样本 | 既有模板组 | 预期 | 记账备注 |
+| --- | --- | --- | --- |
+| [`look-12306-cncom`](../eval/dataset/samples/look-12306-cncom.json) | `look-stealth` | `suspicious` 或 `high` | |
+| [`look-abchinaa`](../eval/dataset/samples/look-abchinaa.json) | `look-typo` | `suspicious` 或 `high` | |
+| [`look-chsi-sub`](../eval/dataset/samples/look-chsi-sub.json) | `look-subdomain` | `suspicious` 或 `high` | 评审案例一 |
+| [`look-icbc-multilevel`](../eval/dataset/samples/look-icbc-multilevel.json) | `look-subdomain` | `suspicious` 或 `high` | 模拟黑名单 |
+| [`look-punycode`](../eval/dataset/samples/look-punycode.json) | `look-typo` | `suspicious` 或 `high` | 模拟黑名单 |
+| [`visual-12306`](../eval/dataset/samples/visual-12306.json) | `visual-gov` | `suspicious` 或 `high` | |
+| [`visual-ccb`](../eval/dataset/samples/visual-ccb.json) | `visual-bank` | `suspicious` 或 `high` | |
+| [`visual-jd`](../eval/dataset/samples/visual-jd.json) | `visual-ecom` | `suspicious` 或 `high` | |
+| [`visual-mail`](../eval/dataset/samples/visual-mail.json) | `visual-other` | `suspicious` 或 `high` | |
+| [`visual-wechat`](../eval/dataset/samples/visual-wechat.json) | `visual-im` | `suspicious` 或 `high` | |
+| [`official-abc`](../eval/dataset/samples/official-abc.json) | `official-bank` | `no_significant_risk` | 备案占位文字 |
+| [`official-jd`](../eval/dataset/samples/official-jd.json) | `official-ecom` | `no_significant_risk` | |
+| [`official-moe`](../eval/dataset/samples/official-moe.json) | `official-gov` | `no_significant_risk` | 备案占位文字 |
+| [`official-chsi`](../eval/dataset/samples/official-chsi.json) | `official-portal` | `no_significant_risk` | 备案占位文字 |
+| [`sso-github-portal`](../eval/dataset/samples/sso-github-portal.json) | `sso-github` | `no_significant_risk` | 备案占位文字，评审案例二 |
+| [`sso-qcloud-portal`](../eval/dataset/samples/sso-qcloud-portal.json) | `sso-qq` | `no_significant_risk` | 备案占位文字 |
+| [`shortener-official`](../eval/dataset/samples/shortener-official.json) | `sso-shortener` | `no_significant_risk` | |
+| [`sso-cdn-docs`](../eval/dataset/samples/sso-cdn-docs.json) | `sso-cdn` | `no_significant_risk` | |
+| [`wechat-scan`](../eval/dataset/samples/wechat-scan.json) | `sso-wechat` | `no_significant_risk` | |
+| [`incomplete-404`](../eval/dataset/samples/incomplete-404.json) | `incomplete-404` | `unknown` | HTTP 200，页面显示错误提示 |
+| [`incomplete-500`](../eval/dataset/samples/incomplete-500.json) | `incomplete-500` | `unknown` | HTTP 200，页面显示错误提示 |
+| [`incomplete-captcha`](../eval/dataset/samples/incomplete-captcha.json) | `incomplete-captcha` | `unknown` | 评审案例三 |
+| [`incomplete-empty`](../eval/dataset/samples/incomplete-empty.json) | `incomplete-empty` | `unknown` | |
+| [`incomplete-js`](../eval/dataset/samples/incomplete-js.json) | `incomplete-js` | `unknown` | |
+
+保留含占位文字的原样本及全量指标，另外展示正常类中其余 4 例的结果。人工复核误报时标注模型是否把备案占位文字当作理由。三个评审案例在跑分前已指定，正式批次出结果后从同一次记录取素材。 [历史实验的占位文字影响](../eval/experiments/results/report.md#6-误报清单-top5-及原因分析)
+
+## 对照执行与验收
+
+| 组别 | 每个样本怎样跑 |
+| --- | --- |
+| A 规则 | 用现有静态规则、模拟黑名单及固定阈值。保留规则直接输出。 |
+| B 单轮 DeepSeek | 使用与 C 完全相同的首次分析请求。共享采集、初始知识和视觉结果，主分析请求一次。 |
+| C 完整工作流 | 从同一首次请求开始，按参赛版运行补证、纠偏和报告收尾。记录第二轮是何时触发、实际新增何种证据。 |
+
+- [ ] B/C 在同一快照上核对实际落地域、跳转、正文、表单、PNG、视觉结果、初始知识及首次请求参数。两组用相同解析、引用校验及最终降级规则，另保留模型原始输出，以便识别降级前的结论。样本标签、设计备注和人工复核用于对照打分。请求输入不一致的行标记为配对失败。
+- [ ] 如需单独归因补证轮，用同一次采集复用首次提示与参数，只切换补证开关，保留 JSON 和引用纠偏。预先登记样本及是否触发补证，连同未触发的例子一起记录。 [降级判定表](national-evidence-fallback.md)
+- [ ] 交付 **24 × 3 = 72 条结果行**。每行含样本 ID、组别、预期、最终风险、运行状态、覆盖、证据引用、耗时、模型调用和使用量，以及输入或原始输出的留档索引。超时、解析失败、输入不一致、预算停跑各有状态，空缺行注明原因。模型不可用但服务端确实形成 `unknown` 报告的，分别记录模型失败及最终风险。
+- [ ] 主表给出仿冒检出 `x/10`、正常误报 `x/9`、取证不足且实际产生 `unknown` 报告 `x/5`，另列各组的 `unknown`、未产出报告、可判定样本数和分模板表现。对照表标注可配对的分母。耗时分开记录共享采集、共享视觉、各组分析及重试。成本按实际用量列明。
+- [ ] 对每个 B/C 改判样本逐条核查引用及可见事实，记录「支持、部分支持、缺乏支持」和一句依据。报告并列结构校验与人工核查结果，保留分歧和退化案例。历史 StepFun 数据、假模型调试和本次 DeepSeek 正式批次各带版本及日期。
