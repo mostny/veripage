@@ -11,7 +11,7 @@
  */
 import { runScan, type ScanEvent } from "../lib/agent/orchestrator.ts";
 import { validateSnapshot } from "../lib/evidence/validate.ts";
-import { classifyDocumentShape } from "../lib/tools/fetch-page.ts";
+import { applyMainDocumentStatus, classifyDocumentShape } from "../lib/tools/fetch-page.ts";
 import type { FetchPageResult, PageEvidence } from "../lib/tools/fetch-page.ts";
 
 let fail = 0;
@@ -118,6 +118,27 @@ async function scan(options: {
       chat: async () => ({ content: options.reply, toolCalls: [] }),
     },
   });
+}
+
+// --- applyMainDocumentStatus：真实 4xx/5xx 主文档 -----------------------------
+section("主文档 HTTP 状态");
+const normal = { shape: "normal" as const, reason: "" };
+const blank = { shape: "blank" as const, reason: "主文档标题与可见正文均为空" };
+check("200 不改变形态", applyMainDocumentStatus(normal, 200)?.shape === "normal");
+check("500 把正常页判为 error", applyMainDocumentStatus(normal, 500)?.shape === "error" && (applyMainDocumentStatus(normal, 500)?.reason ?? "").includes("HTTP 500"));
+check("404 把正常页判为 error", applyMainDocumentStatus(normal, 404)?.shape === "error");
+check("没拿到 DOM 时仅凭 500 判 error", applyMainDocumentStatus(undefined, 502)?.shape === "error");
+check("没拿到 DOM 且状态正常时不臆断", applyMainDocumentStatus(undefined, 200) === undefined, applyMainDocumentStatus(undefined, 200));
+check("页面文字已判空白时以文字为准", applyMainDocumentStatus(blank, 500)?.shape === "blank");
+check("状态未知时不改变形态", applyMainDocumentStatus(normal, undefined)?.shape === "normal");
+{
+  // 导航成功、主文档返回 500、页面只有错误提示：模型给低风险也要出 unknown
+  const snapshot = await scan({
+    page: pageOf({ title: "Service Unavailable", body: "503 Service Unavailable", shape: "error", shapeReason: "主文档返回 HTTP 503" }),
+    reply: lowRiskReply(["ev-text-1"]),
+  });
+  check("真实 503 主文档出 unknown", snapshot.originalAssessment.risk === "unknown", snapshot.originalAssessment.risk);
+  check("缺口写明 HTTP 503", snapshot.originalAssessment.gaps.some((g) => g.includes("HTTP 503")), snapshot.originalAssessment.gaps);
 }
 
 const coverageOf = (page: FetchPageResult, reply = lowRiskReply(["ev-text-1", "ev-form-none"])): Promise<Record<string, string>> => {

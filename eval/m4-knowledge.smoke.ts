@@ -225,7 +225,7 @@ async function withServer(html: string): Promise<string> {
   check("结论引用知识证据且通过校验", snapshot.originalAssessment.findings.some((f) => f.evidenceIds.includes("ev-knowledge-brand")));
   check("versions.knowledge 非 none-v1", snapshot.versions.knowledge !== "none-v1", snapshot.versions.knowledge);
   check("versions.knowledge = 真实知识库版本", snapshot.versions.knowledge === KNOWLEDGE_VERSION, snapshot.versions.knowledge);
-  check("提示词版本 1.1.0", PROMPT_VERSION === "1.1.0", PROMPT_VERSION);
+  check("提示词版本 1.2.0", PROMPT_VERSION === "1.2.0", PROMPT_VERSION);
   check("模型调用 1 次", calls.length === 1, String(calls.length));
   assertDiscipline(snapshot, "品牌矛盾 fixture");
   const hardErrors = validateSnapshot(snapshot).errors.filter((e) => !e.startsWith("[warn]"));

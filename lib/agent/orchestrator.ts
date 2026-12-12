@@ -35,6 +35,7 @@ import {
   type AnalyzerEvidenceInput,
   type KnowledgeEvidenceLine,
 } from "../prompts/analyzer.ts";
+import { crossCheckVision } from "./vision-crosscheck.ts";
 import { kbLookupDomain, type KbLookupResult } from "../tools/kb-lookup.ts";
 import { searchRelatedCases, type RagSearchResult } from "../tools/rag-search.ts";
 import { KNOWLEDGE_VERSION, type BrandLookup, type ThirdPartyLookup } from "../knowledge/index.ts";
@@ -1458,7 +1459,22 @@ export async function runScan(
       const answer = res.content.trim();
       if (answer.length > 0) {
         visionAnswer = answer;
-        emitStep(STEP_VISION, "completed", `视觉核验完成（答复 ${answer.length} 字）`);
+        // 视觉答复是模型看截图的描述，可能把推测写成观察；先和采集事实核对
+        const contradictions = crossCheckVision(answer, {
+          pageTitle,
+          pageText,
+          formsCaptured,
+          formCount: forms.length,
+        });
+        for (const item of contradictions) {
+          warnings.push(`视觉核验与页面采集不一致：${item}；视觉答复可能包含推测，引用前请对照截图与采集事实`);
+        }
+        emitStep(
+          STEP_VISION,
+          contradictions.length > 0 ? "partial" : "completed",
+          `视觉核验完成（答复 ${answer.length} 字）`,
+          contradictions.length > 0 ? contradictions.join("；") : undefined,
+        );
       } else {
         emitStep(STEP_VISION, "partial", undefined, "视觉模型返回空内容");
       }

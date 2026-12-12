@@ -285,6 +285,19 @@ export function classifyDocumentShape(
   return { shape: "normal", reason: "" };
 }
 
+/**
+ * 把主文档 HTTP 状态并入形态判断（纯函数，便于不起浏览器的函数级单测）。
+ * 页面文字已经判定为空白或验证页时以文字为准；正常页或没拿到 DOM 时，4xx/5xx 按 error 处理。
+ */
+export function applyMainDocumentStatus(
+  shape: { shape: DocumentShape; reason: string } | undefined,
+  status: number | undefined,
+): { shape: DocumentShape; reason: string } | undefined {
+  const isErrorStatus = typeof status === "number" && status >= 400;
+  if (!isErrorStatus || (shape && shape.shape !== "normal")) return shape;
+  return { shape: "error", reason: `主文档返回 HTTP ${status}` };
+}
+
 /** 给 Promise 加剩余预算超时；超时视为该步失败，由上层降级处理 */
 function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
   if (ms <= 0) return Promise.reject(new Error("已超出总超时预算"));
@@ -612,9 +625,7 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
 
     // ---- 跳转链：服务端 30x（redirectedFrom 反推）+ 客户端跳转 -------------
   // 非 2xx 主文档同属错误提示页；未取得 DOM 形态时只能依据状态码
-  if (shape && mainDocumentStatus() !== undefined && mainDocumentStatus()! >= 400 && shape.shape === "normal") {
-    shape = { shape: "error", reason: `主文档返回 HTTP ${mainDocumentStatus()}` };
-  }
+  shape = applyMainDocumentStatus(shape, mainDocumentStatus()) ?? undefined;
     let chain: string[] = response ? requestChain(response.request()) : [];
     for (const u of navigatedUrls) {
       if (chain.length === 0 || !sameUrl(chain[chain.length - 1], u)) chain.push(u);
