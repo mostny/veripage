@@ -147,6 +147,8 @@ export interface RunScanOptions {
   signal?: AbortSignal;
   artifactSession?: { taskId: string; token: string };
   services?: Partial<ScanServices>;
+  /** Evaluation ablation only: false disables supplementary knowledge, not initial lookup or JSON/evidence repair. Default true. */
+  knowledgeSupplement?: boolean;
 }
 
 const defaultScanServices: ScanServices = {
@@ -1419,7 +1421,7 @@ export async function runScan(
       continue;
     }
 
-    if (attempt === 1 && !supplementUsed) {
+    if (attempt === 1 && !supplementUsed && options.knowledgeSupplement !== false) {
       // 有界知识补证：gaps 指向知识核验且确有新证据可补时启动，占用第二次调用额度。
       // 若首次输出同时有无依据结论，补证与修复合并进同一次重分析。
       const supplement = buildKnowledgeSupplement(ctx, knowledge, services, parsed.assessment);

@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-11",
+  "workflowId": "wf_ec4e081d-107c-48bc-baae-d226bad918fb",
+  "round": 8,
+  "head": "dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7",
+  "stage": "D4 offline preparation, provenance slice only",
+  "delivery": "uncommitted worktree preserving D1-D3 results",
+  "checks": [
+    { "name": "provenance", "command": "TMPDIR=/tmp/opencode node eval/experiments/provenance.test.mjs", "exitCode": 0, "assertionGroups": 9 },
+    { "name": "experiment-guards", "command": "node eval/experiments/guards.test.mjs", "exitCode": 0, "assertionGroups": 59 },
+    { "name": "targeted-eslint", "exitCode": 0, "files": 7 },
+    { "name": "diff-check-and-preserved-history", "exitCode": 0 }
+  ],
+  "actualOutcomes": [
+    "real temporary Git checkout captures clean, staged, unstaged, deleted and untracked input state",
+    "native A runner writes actual provenance to two rows and matching summary, exit 0, zero model calls",
+    "native C budget stop writes provenance to two stopped rows and matching summary, exit 3, zero fetch/model calls",
+    "invalid batch exits 2 without creating outputs or changing prior data",
+    "run-all shares generated or supplied batch ids across stubbed child launches",
+    "modern report displays source; legacy report explicitly leaves source unknown",
+    "mixed or incomplete provenance exits 1 with the matching reason and observed zero writes"
+  ],
+  "review": {
+    "sessionId": "ses_e354ae764ffeabRWZDyCzGTO7n",
+    "finding": "opposite index/worktree changes cancelled in diff HEAD",
+    "regressionFailedBeforeFix": true,
+    "fixedBy": "separate cached and unstaged path queries plus untracked inputs",
+    "followup": "original finding resolved; no new regression found here; read-only, did not rerun tests"
+  },
+  "testFixtures": "temporary Git and exclusive results/provenance-test-UUID directories, cleaned after testing; in-memory provenance over read-only historical metrics is not new AI evidence",
+  "evidence": "evidence.txt",
+  "nativeRoundReport": { "accepted": false, "error": "A delivered goal round is required for a report", "resumeStatus": "resume_pending", "handoff": "complete delivery and next D4 action persisted; native nextAction is still stale D3" },
+  "limits": ["no source content snapshot", "dirty paths cannot prove unchanged content during a run", "no new AI effect or same-information causal conclusion"],
+  "notPerformed": ["real model calls", "untrusted target scan", "public deployment", "dependency installation", "product UI/build rerun", "main repository commit or push"],
+  "nextAction": "offline same-facts no-replenishment baseline and paired fixtures; real inference after endpoint/auth/price/budget confirmation"
+}

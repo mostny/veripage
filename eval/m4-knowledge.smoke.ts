@@ -21,6 +21,7 @@ import type { FetchPageResult, PageEvidence } from "../lib/tools/fetch-page.ts";
 import { getRegistrableDomain } from "../lib/tools/url-static.ts";
 import { analyzeUrlStatic } from "../lib/tools/url-static.ts";
 import { HIDDEN_URL_PARAM_VALUE } from "../lib/tools/url-display.ts";
+import { kbLookupDomain } from "../lib/tools/kb-lookup.ts";
 import type { StoredArtifact } from "../lib/artifacts/store.ts";
 
 let fail = 0;
@@ -94,7 +95,13 @@ async function fetchLocalPage(scannedUrl: string, fixtureUrl: string): Promise<F
         .filter((src) => src !== ""),
     ),
   ].map((src) => ({ src, domain: getRegistrableDomain(new URL(src).hostname.toLowerCase()) }));
-  const thirdPartyScripts = scripts.filter((s) => s.domain !== pageDomain);
+  const seenScriptHosts = new Set<string>();
+  const thirdPartyScripts = scripts.filter((s) => {
+    const host = new URL(s.src).hostname;
+    if (s.domain === pageDomain || seenScriptHosts.has(host)) return false;
+    seenScriptHosts.add(host);
+    return true;
+  });
   const scriptDomains = [...new Set(thirdPartyScripts.map((s) => s.domain))];
   const evidence: PageEvidence[] = [
     { id: "fx-text", capturedAt, type: "text", source: "fixture:http", title, text, truncated: false },
@@ -262,6 +269,45 @@ async function withServer(html: string): Promise<string> {
   check("ev-scripts 仍按可注册域展示第三方关系", scriptsEvidence?.excerpt?.includes("jsdelivr.net") === true, scriptsEvidence?.excerpt);
   assertDiscipline(snapshot, "SSO 命中 fixture");
   check("SSO 快照硬错误为 0", validateSnapshot(snapshot).errors.filter((e) => !e.startsWith("[warn]")).length === 0);
+}
+
+// ---------------------------------------------------------------------------
+// R06：同主域的不同脚本 hostname 均查询，重复 host 不重复查询（两种 DOM 顺序）
+// 这里验证 HTTP 采集桩 → 真编排器/知识库；真实浏览器采集另见 r06-script-hosts.offline.mjs。
+// ---------------------------------------------------------------------------
+for (const sources of [
+  ["https://static.qq.com/a.js", "https://res.wx.qq.com/b.js"],
+  ["https://res.wx.qq.com/b.js", "https://static.qq.com/a.js"],
+]) {
+  const scanUrl = "https://shop-signin.example/signin";
+  const fixtureUrl = await withServer(
+    `<html><head><title>普通页面</title></head><body>普通内容` +
+      [...sources, "https://static.qq.com/duplicate.js", "https://res.wx.qq.com/duplicate.js", "https://assets.shop-signin.example/own.js"]
+        .map((src) => `<script src="${src}"></script>`).join("") + `</body></html>`,
+  );
+  const page = await fetchLocalPage(scanUrl, fixtureUrl);
+  const scriptEvidence = page.evidence.find((e) => e.type === "externalScripts");
+  const label = `R06 ${new URL(sources[0]).hostname} 先行`;
+  check(`${label}：scripts 保留两个 host 的首个 src，排除同 host 重复及同站脚本`,
+    JSON.stringify(scriptEvidence?.scripts.map((s) => s.src)) === JSON.stringify(sources));
+  check(`${label}：domains 只保留一个 qq.com`, JSON.stringify(scriptEvidence?.domains) === '["qq.com"]');
+  const lookups: string[] = [];
+  const { snapshot, calls } = await runFixture({
+    scanUrl, fixtureUrl, fetchPage: async () => page, replies: [assessmentJson()],
+    services: { kbLookup: (domain) => { lookups.push(domain); return kbLookupDomain(domain); } },
+  });
+  snapshots.push(snapshot);
+  for (const host of ["static.qq.com", "res.wx.qq.com"]) {
+    check(`${label}：知识核验对 ${host} 恰好查询一次`, lookups.filter((domain) => domain === host).length === 1, lookups.join(", "));
+  }
+  check(`${label}：同站脚本及 qq.com 汇总主域不参与第三方查询`,
+    !lookups.includes("assets.shop-signin.example") && !lookups.includes("qq.com"));
+  const sso = snapshot.evidence.find((e) => e.id === "ev-knowledge-sso");
+  check(`${label}：两 host 的不同收录结果均保留`,
+    (sso?.excerpt ?? "").includes("static.qq.com：未在本库收录") && (sso?.excerpt ?? "").includes("res.wx.qq.com：已收录"), sso?.excerpt);
+  check(`${label}：首调输入带两个 hostname`, sources.every((src) => String(calls[0]?.[1]?.content ?? "").includes(new URL(src).hostname)));
+  check(`${label}：快照硬错误为 0`, validateSnapshot(snapshot).errors.filter((e) => !e.startsWith("[warn]")).length === 0);
+  assertDiscipline(snapshot, label);
 }
 
 // ---------------------------------------------------------------------------

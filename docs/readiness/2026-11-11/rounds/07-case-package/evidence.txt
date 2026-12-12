@@ -1,0 +1,266 @@
+VeriPage single-case package delivery
+HEAD dcd5fe7, uncommitted worktree; controlled local fixtures only
+
+=== review-package.log ===
+PASS export selects v1 format and preserved PNG/review history
+PASS export hides known URL parameters and removes sensitive active artifact references
+PASS export does not mutate original snapshot or machine assessment
+PASS duplicate case import does not replace local data or opinions
+PASS export-delete-import restores report and real image bytes
+PASS review array order survives import despite backward timestamps
+PASS re-export preserves intentional omission provenance
+PASS reject unknown version before persistent writes
+PASS reject invalid model risk before persistent writes
+PASS reject wrong text type before persistent writes
+PASS reject dangling evidence reference before persistent writes
+PASS reject unrooted finding cycle before persistent writes
+PASS reject foreign review owner before persistent writes
+PASS reject invalid review sequence before persistent writes
+PASS reject missing image payload before persistent writes
+PASS reject remote or SVG resource before persistent writes
+PASS reject forged PNG before persistent writes
+PASS reject oversized image dimensions before persistent writes
+PASS reject image byte count mismatch before persistent writes
+PASS reject duplicate artifact ID before persistent writes
+PASS reject unlisted artifact reference before persistent writes
+PASS malformed and oversized files are rejected
+PASS unknown JSON properties are not persisted into declared records
+PASS dense cyclic finding graph is validated without recursive path explosion
+PASS mid-import transaction abort leaves no report, image or review records
+PASS retry after rollback commits one complete bundle
+ALL-PASS (26 package boundary/native-IDB assertions)
+
+
+=== evidence.log ===
+PASS  合法快照 ok=true
+PASS  a) 检出不存在的证据引用  -> finding[f1] 引用了不存在的证据: ev-xx
+PASS  b) 检出重复证据 id  -> 证据 id 重复: ev-1
+PASS  c) 检出 unknown 无未知事项 [warn]  -> [warn] risk 为 unknown 但 unknowns 为空
+PASS  d) 检出 inference 自引用  -> finding[f2] 引用了自身
+ALL-PASS
+
+
+=== m1.log ===
+PASS 未采集表单不生成否定证据
+PASS 模型输入明确表示表单未采集
+PASS 模型输入不声称页面没有表单
+PASS 覆盖如实显示取证不完整
+PASS 成功采集的空表单生成事实证据
+PASS 成功采集的空表单可被模型引用
+PASS 空脚本列表只在采集成功时记录
+PASS 无依据 finding 最多触发一次修复 — 调用 2 次
+PASS 修复提示不回送模型自由文本
+PASS 无依据 observed_fact 被删除而非改标 inference
+PASS 保留有依据的 finding
+PASS 无效结论后风险降为无法判断
+PASS 无效结论计入 gaps 且摘要降措辞
+PASS 摘要不保留已删除 finding 的确定性断言
+PASS coverage 中 validate 只有一条
+PASS 最终报告通过证据/coverage 校验
+PASS 没有有效 finding 的非 unknown 风险被降级
+PASS 空 findings 的摘要不保留风险断言
+PASS 非数组 findings 触发有限重试并拒绝高风险结果
+PASS 校验器拒绝空依据 inference
+PASS 校验器拒绝重复 coverage step
+PASS 已取消的浏览器采集在启动前退出
+PASS 已取消的模型请求立即退出且不重试 — 请求数 1
+ALL-PASS
+
+
+=== review-index.log ===
+ALL-PASS (legacy linkage, SCC dependencies, bitset boundaries and dense-graph indexing)
+(node:3180534) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/evidence-relations.smoke.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/传智杯/veripage/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+=== final-ui.log ===
+PASS reopening preserves access to previous completed opinions
+PASS upholding appends a fourth event and keeps all previous opinions
+PASS history reuses keyboard finding-to-evidence linkage
+PASS history retains reverse evidence linkage
+PASS history fits 390px viewport
+PASS history fits 360px viewport
+PASS reloaded history displays stored bytes after temporary endpoint expiry
+PASS review status and append-only history survive reload
+PASS history performs no scan, model proxy or temporary artifact request
+PASS export requires explicit sensitive-content confirmation
+PASS downloaded package contains the actual original assessment, PNG and ordered opinions
+PASS download removes sensitive raw-URL references without modifying the stored snapshot
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.setInputFiles: Error: strict mode violation: getByLabel('导入案例包', { exact: true }) resolved to 2 elements:
+    1) <section aria-label="导入案例包" class="mb-4 rounded-xl border border-white/10 bg-slate-900/50 p-4 text-xs leading-6 text-slate-400">…</section> aka getByRole('region', { name: '导入案例包' })
+    2) <input id="_r_1_" type="file" accept=".json,application/json" class="mt-3 block w-full min-w-0 rounded text-xs text-slate-300 file:mr-3 file:rounded file:border file:border-white/20 file:bg-slate-950 file:px-3 file:py-2 file:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-300 disabled:opacity-40"/> aka getByRole('button', { name: '导入案例包' })
+
+Call log:
+[2m  - waiting for getByLabel('导入案例包', { exact: true })[22m
+
+    at async file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:581:3 {
+  log: [ "  - waiting for getByLabel('导入案例包', { exact: true })" ]
+}
+
+Node.js v22.23.3
+
+=== accepted-ui.log ===
+PASS downloaded package contains the actual original assessment, PNG and ordered opinions
+PASS download removes sensitive raw-URL references without modifying the stored snapshot
+PASS UI duplicate import preserves all local opinions and original risk
+PASS detail deletion removes report, image and review events before showing empty library
+PASS file-picker import restores a deleted case, PNG and four opinions
+PASS package roundtrip does not call scan or temporary artifact APIs
+PASS invalid file-picker input leaves the restored case intact
+PASS dense imported package opens an actually rendered indexed workbench
+PASS deleted or unknown local IDs never fall back to server history
+PASS storage denial is not mislabeled as an empty library
+PASS library read can recover without a scan
+ALL-PASS (72 browser assertions)
+
+=== ready-types.log ===
+(exit 0, no output)
+
+=== ready-lint.log ===
+(exit 0, no output)
+
+=== ready-build.log ===
+▲ Next.js 16.4.3 (Turbopack)
+✓ Running next.config.ts took 54ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 3.9s
+  Running TypeScript ...
+  Finished TypeScript in 3.9s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/10) ...
+  Generating static pages using 1 worker (2/10) 
+  Generating static pages using 1 worker (4/10) 
+  Generating static pages using 1 worker (7/10) 
+✓ Generating static pages using 1 worker (10/10) in 410ms
+Turbopack build encountered 1 warning:
+./lib/artifacts/store.ts:216:18
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m214 |[0m       [36mconst[0m root = [36mawait[0m [36mthis[0m.rootDirectory();
+  [90m215 |[0m       [36mconst[0m extension = metadata.mediaType === [32m"image/png"[0m ? [32m"png"[0m : [32m"txt"[0m;
+[33m[1m>[0m [90m216 |[0m       filePath = path.join(root, [32m`[0m${id[32m}.[0m${extension[32m}`[0m);
+  [90m    |[0m                  [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m217 |[0m       [36mawait[0m writeFile(filePath, buffer, { flag: [32m"wx"[0m, mode: [35m0o600[0m });
+  [90m218 |[0m       signal?.throwIfAborted();
+  [90m219 |[0m       [36mif[0m ([36mthis[0m.sessions.get(taskId) !== session || session.expiresAt <= [36mthis[0m.now()) {
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./lib/artifacts/store.ts
+    ./app/api/scans/[id]/artifacts/[artifactId]/route.ts
+
+
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/scan
+├ ƒ /api/scans/[id]/artifacts/[artifactId]
+├ ƒ /api/text
+├ ○ /cases
+├   /cases/[id]
+│ └ ◐ /cases/[id]
+├ ○ /scan
+└ ○ /text
+
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+
+
+=== ready-ui.log ===
+PASS target URL is carried in POST, never the application navigation query
+PASS POST retains the exact target needed for collection
+PASS header and tooltip show a minimized URL
+PASS raw target is not persisted in browser key-value storage
+PASS report is completed while local evidence saving is independently pending
+PASS native IndexedDB commits report and screenshot together
+PASS sensitive non-screenshot artifact is deliberately omitted without a download
+PASS local save retains the original assessment unchanged
+PASS recheck uses the private in-memory target
+PASS saving the same snapshot ID is idempotent
+PASS completed report presents separate risk and sufficiency
+PASS screenshot loads through the session-scoped artifact URL
+PASS keyboard selection resolves an inference through its evidence chain
+PASS clicking evidence highlights linked findings in reverse
+PASS workbench fits 390px viewport — horizontal overflow 0px
+PASS workbench fits 360px viewport — horizontal overflow 0px
+PASS report-less EOF exits loading and announces interruption
+PASS expired screenshot explains its absence without losing the report
+PASS expired evidence saves an explicit partial record instead of false complete success
+PASS partial history preserves the report and explicit missing evidence without remote recovery
+PASS partial-save retry adds the missing screenshot without replacing the original assessment
+PASS server failure message is preserved rather than relabeled as interruption
+PASS reload does not restore a private target or silently rerun
+PASS stored screenshot survives reload and temporary endpoint expiry
+PASS direct scan entry without input remains idle
+PASS legacy URL query is not used as scan input
+PASS leaving the workbench aborts the in-flight client request
+PASS back navigation cannot resurrect the previous private target
+PASS blocked: save failure preserves the completed visible report
+PASS blocked: explicit retry commits one complete local copy without re-analysis
+PASS blocked: user can remove the local report and image without losing the current view
+PASS abort: save failure preserves the completed visible report
+PASS artifact-write abort rolls back both report and image
+PASS abort: explicit retry commits one complete local copy without re-analysis
+PASS abort: user can remove the local report and image without losing the current view
+PASS saved-result link opens the correct case-specific Blob history view
+PASS leaving history releases its object URL
+PASS case library lists newer detection first
+PASS local keyword search shows an honest no-match state
+PASS risk filter uses the original model assessment
+PASS case library fits 390px viewport
+PASS case library fits 360px viewport
+PASS cancelling library deletion keeps the case and image
+PASS library deletion commits before removing the row
+PASS review requires a reason before submitting
+PASS marking creates one pending event without changing the machine assessment
+PASS pending view contains flagged cases
+PASS an unresolved flag is not presented as a completed correction
+PASS personal correction is appended and the original model risk stays visible — {"eventCount":2,"personalRisk":"no_significant_risk","originalUnchanged":true,"visibleOriginalRisk":1}
+PASS review reason is inert text, not executable markup
+PASS completed correction view keeps original risk and personal status separate
+PASS reopening preserves access to previous completed opinions
+PASS upholding appends a fourth event and keeps all previous opinions
+PASS history reuses keyboard finding-to-evidence linkage
+PASS history retains reverse evidence linkage
+PASS history fits 390px viewport
+PASS history fits 360px viewport
+PASS reloaded history displays stored bytes after temporary endpoint expiry
+PASS review status and append-only history survive reload
+PASS history performs no scan, model proxy or temporary artifact request
+PASS export requires explicit sensitive-content confirmation
+PASS downloaded package contains the actual original assessment, PNG and ordered opinions
+PASS download removes sensitive raw-URL references without modifying the stored snapshot
+PASS UI duplicate import preserves all local opinions and original risk
+PASS detail deletion removes report, image and review events before showing empty library
+PASS file-picker import restores a deleted case, PNG and four opinions
+PASS package roundtrip does not call scan or temporary artifact APIs
+PASS invalid file-picker input leaves the restored case intact
+PASS dense imported package opens an actually rendered indexed workbench
+PASS deleted or unknown local IDs never fall back to server history
+PASS storage denial is not mislabeled as an empty library
+PASS library read can recover without a scan
+ALL-PASS (72 browser assertions)
+
+

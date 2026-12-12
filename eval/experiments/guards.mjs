@@ -55,7 +55,7 @@ export function validateIsolationSegment(segment, name) {
   if (segment.trim() !== segment) {
     throw new GuardError(`${name} 首尾含空白，拒绝：${JSON.stringify(segment)}`);
   }
-  if (path.isAbsolute(segment)) {
+  if (path.posix.isAbsolute(segment) || path.win32.isAbsolute(segment)) {
     throw new GuardError(`${name} 只接受 results/ 内的相对子目录名，拒绝绝对路径：${JSON.stringify(segment)}`);
   }
   const parts = segment.split(/[\\/]/);

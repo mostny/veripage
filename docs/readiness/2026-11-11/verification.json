@@ -1,0 +1,117 @@
+{
+  "checkedAt": "2026-11-11",
+  "repository": "https://github.com/mostny/veripage",
+  "branch": "main",
+  "head": "52ed43a33b57da7d15efc5e3337b804dd919cbbd",
+  "upstream": "origin/main",
+  "upstreamEqualAtFetch": true,
+  "commitCount": 89,
+  "environment": {
+    "platform": "linux",
+    "node": "22.23.3",
+    "next": "16.4.3",
+    "react": "19.3.0",
+    "typescript": "5.9.3",
+    "playwright": "1.64.1",
+    "dependencyInstallationPerformed": false,
+    "browser": "existing Playwright Chromium headless shell",
+    "reviewFont": "temporary NotoSansCJKsc-Regular.otf from official notofonts/noto-cjk"
+  },
+  "rules": {
+    "trackId": 10037,
+    "fullDetailObtained": true,
+    "detailHtmlCharacters": 34189,
+    "finalSubmissionDeadlineAsPublished": "2026-11-18 15:00",
+    "preGuidanceFeedbackNoticeDate": "2026-11-10",
+    "snapshots": [
+      "sources/track-10037.json",
+      "sources/notice-10096.json",
+      "sources/notice-10097.json"
+    ]
+  },
+  "checks": [
+    { "name": "typegen", "command": "node node_modules/next/dist/bin/next typegen", "exitCode": 0 },
+    { "name": "types", "command": "node node_modules/typescript/bin/tsc --noEmit --incremental false", "exitCode": 0 },
+    { "name": "lint", "command": "node node_modules/eslint/bin/eslint.js .", "exitCode": 0 },
+    { "name": "build", "command": "node node_modules/next/dist/bin/next build", "exitCode": 0 },
+    { "name": "evidence", "file": "eval/evidence.smoke.ts", "exitCode": 0, "assertions": 5 },
+    { "name": "prompts", "file": "eval/prompts.smoke.ts", "exitCode": 0, "assertions": 25 },
+    { "name": "url-static", "file": "eval/url-static.smoke.ts", "exitCode": 0, "assertions": 52 },
+    { "name": "knowledge", "file": "eval/knowledge.smoke.ts", "exitCode": 0, "assertions": 23 },
+    { "name": "m1-regressions", "file": "eval/m1-regressions.smoke.ts", "exitCode": 0, "assertions": 23 },
+    { "name": "scan-sse", "file": "eval/scan-sse.smoke.ts", "exitCode": 0, "assertions": 13 },
+    { "name": "artifact-store", "file": "eval/artifact-store.smoke.ts", "exitCode": 0, "assertions": 35 },
+    { "name": "evidence-relations", "file": "eval/evidence-relations.smoke.ts", "exitCode": 0, "assertions": 5 },
+    { "name": "m4-knowledge", "file": "eval/m4-knowledge.smoke.ts", "exitCode": 0, "assertions": 89 },
+    { "name": "text-line", "file": "eval/text-line.smoke.ts", "exitCode": 0, "assertions": 72 },
+    { "name": "deploy-config", "file": "eval/deploy-config.smoke.ts", "exitCode": 0, "assertions": 37 },
+    { "name": "dockerfile-static", "file": "eval/dockerfile.check.mjs", "exitCode": 0, "assertions": 6, "scope": "source assertions only, no docker build" },
+    {
+      "name": "experiment-guards",
+      "command": "node eval/experiments/guards.test.mjs",
+      "exitCode": 1,
+      "firstFailure": "validateIsolationSegment(Windows drive-letter absolute path) did not throw on Linux",
+      "laterAssertionsNotExecuted": true,
+      "finding": "R05"
+    },
+    {
+      "name": "workbench-browser",
+      "file": "eval/workbench.e2e.mjs",
+      "exitCode": 0,
+      "assertions": 9,
+      "scope": "production localhost server, mock SSE/artifacts, no model calls",
+      "launcherAdjustments": "audit-owned copy rewrites only playwright import resolution and screenshot output paths",
+      "rerunWithReviewFont": { "exitCode": 0, "assertions": 9, "countedAgain": false }
+    },
+    {
+      "name": "text-browser",
+      "file": "eval/text-page.e2e.mjs",
+      "exitCode": 0,
+      "assertions": 35,
+      "scope": "production localhost server, mock text API, no model calls"
+    },
+    {
+      "name": "stored-experiment-core-consistency",
+      "exitCode": 0,
+      "groups": 5,
+      "records": 305,
+      "recordsPerGroup": 61,
+      "scope": "read-only dataset coverage and core summary recomputation, historical records only"
+    }
+  ],
+  "focusedFindings": [
+    { "id": "R05", "evidence": "production guard function accepts D:\\tmp on Linux; resulting path remains under isolation root" },
+    { "id": "R06", "evidence": "exact production dedupe block extracted and executed in memory; same registrable-domain scripts retain only first hostname" },
+    { "id": "R07", "evidence": "static report template hardcoding; in-memory counters/evidenceSupport summary mutations pass current core validator" }
+  ],
+  "assertionTotals": {
+    "offlineSmoke": 379,
+    "dockerSourceOnly": 6,
+    "browserUnique": 44,
+    "experimentGuardSuite": "failed, not counted as passed suite"
+  },
+  "notPerformed": [
+    "real model/API effect reruns or paid calls",
+    "official full experiment reruns or overwriting results",
+    "untrusted real target scans or exploit tests",
+    "current Docker image build/runtime verification",
+    "public deployment or external demo reachability verification",
+    "team account login, registration, fee payment or final submission",
+    "complete Git-history secret or license audit",
+    "Windows real-machine verification"
+  ],
+  "evidence": {
+    "selectedLog": "evidence.txt",
+    "desktopMockScreenshot": "images/workbench-desktop.png",
+    "mobileMockScreenshot": "images/workbench-mobile.png",
+    "temporaryLogs": "/tmp/opencode/veripage-readiness-20261111.1HpGOU"
+  },
+  "workflow": {
+    "id": "wf_5636a1de-93dd-4307-bed1-f1120bd705de",
+    "createdWithLaunchFalse": true,
+    "preparedStatus": "ready",
+    "round": 0,
+    "roundReportAttempt": "not accepted: A delivered goal round is required for a report; no goal execution was launched",
+    "nextInputs": "team eligibility/registration, internal deadline, existing PDF/video and feedback, release scope"
+  }
+}

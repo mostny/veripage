@@ -1,0 +1,386 @@
+VeriPage D6/R15 trace inventory and runtime contract, 2026-11-11
+HEAD dcd5fe7; uncommitted worktree. Product change: runtime-only path.join turbopackIgnore annotation.
+User interruption occurred after comparison and the final 16 compiled/HTTP plus 35 source checks completed. Those results were retained, not rerun during manual wrap-up.
+Manual wrap-up workflow report was rejected with: A delivered goal round is required for a report. Resume is registered as resume_pending; actual delivery and next D4 action are persisted in this folder and checkpoint.
+Inventory reads NFT/package metadata and stat only. Byte sums are referenced paths, not archive or Docker image size. Docker was not built or changed.
+Compiled probe captures the real production route-created class, uses its constructor, and reads seeded data through actual loopback HTTP; test cookie transfers via private IPC and HTTP, not stdout. Earlier log wording about remaining in IPC means not logged, not an absence of HTTP cookie use.
+
+=== baseline-lint.log ===
+(exit 0, no output)
+
+=== baseline-build.log ===
+▲ Next.js 16.4.3 (Turbopack)
+✓ Running next.config.ts took 72ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.4s
+  Running TypeScript ...
+  Finished TypeScript in 4.2s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/10) ...
+  Generating static pages using 1 worker (2/10) 
+  Generating static pages using 1 worker (4/10) 
+  Generating static pages using 1 worker (7/10) 
+✓ Generating static pages using 1 worker (10/10) in 478ms
+Turbopack build encountered 1 warning:
+./lib/artifacts/store.ts:216:18
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m214 |[0m       [36mconst[0m root = [36mawait[0m [36mthis[0m.rootDirectory();
+  [90m215 |[0m       [36mconst[0m extension = metadata.mediaType === [32m"image/png"[0m ? [32m"png"[0m : [32m"txt"[0m;
+[33m[1m>[0m [90m216 |[0m       filePath = path.join(root, [32m`[0m${id[32m}.[0m${extension[32m}`[0m);
+  [90m    |[0m                  [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m217 |[0m       [36mawait[0m writeFile(filePath, buffer, { flag: [32m"wx"[0m, mode: [35m0o600[0m });
+  [90m218 |[0m       signal?.throwIfAborted();
+  [90m219 |[0m       [36mif[0m ([36mthis[0m.sessions.get(taskId) !== session || session.expiresAt <= [36mthis[0m.now()) {
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./lib/artifacts/store.ts
+    ./app/api/scans/[id]/artifacts/[artifactId]/route.ts
+
+
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/scan
+├ ƒ /api/scans/[id]/artifacts/[artifactId]
+├ ƒ /api/text
+├ ○ /cases
+├   /cases/[id]
+│ └ ◐ /cases/[id]
+├ ○ /scan
+└ ○ /text
+
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+
+
+=== baseline-inventory.log ===
+{
+  "output": "/tmp/opencode/veripage-polish-tracing.kTqKQG/before.json",
+  "nextVersion": "16.4.3",
+  "manifestCount": 13,
+  "unionCount": 1742,
+  "unionBytes": 56785259,
+  "routes": [
+    {
+      "manifest": ".next/server/app/api/scan/route.js.nft.json",
+      "count": 843,
+      "referencedFileBytes": 23755526,
+      "categories": {
+        ".dockerignore": 1,
+        ".env.example": 1,
+        ".git": 246,
+        ".gitignore": 1,
+        ".next": 12,
+        "AGENTS.md": 1,
+        "Dockerfile": 1,
+        "README.md": 1,
+        "app": 24,
+        "docker-compose.yml": 1,
+        "docs": 125,
+        "eslint.config.mjs": 1,
+        "eval": 188,
+        "knowledge": 3,
+        "lib": 24,
+        "next.config.ts": 1,
+        "node_modules": 202,
+        "package.json": 1,
+        "pnpm-lock.yaml": 1,
+        "pnpm-workspace.yaml": 1,
+        "public": 5,
+        "tsconfig.json": 1,
+        "vercel.json": 1
+      },
+      "privateEnvPaths": []
+    },
+    {
+      "manifest": ".next/server/app/api/scans/[id]/artifacts/[artifactId]/route.js.nft.json",
+      "count": 744,
+      "referencedFileBytes": 11878687,
+      "categories": {
+        ".dockerignore": 1,
+        ".env.example": 1,
+        ".git": 246,
+        ".gitignore": 1,
+        ".next": 7,
+        "AGENTS.md": 1,
+        "Dockerfile": 1,
+        "README.md": 1,
+        "app": 24,
+        "docker-compose.yml": 1,
+        "docs": 125,
+        "eslint.config.mjs": 1,
+        "eval": 188,
+        "knowledge": 3,
+        "lib": 24,
+        "next.config.ts": 1,
+        "node_modules": 108,
+        "package.json": 1,
+        "pnpm-lock.yaml": 1,
+        "pnpm-workspace.yaml": 1,
+        "public": 5,
+        "tsconfig.json": 1,
+        "vercel.json": 1
+      },
+      "privateEnvPaths": []
+    },
+    {
+      "manifest": ".next/server/app/api/text/route.js.nft.json",
+      "count": 115,
+      "referencedFileBytes": 1694271,
+      "categories": {
+        ".next": 7,
+        "node_modules": 108
+      },
+      "privateEnvPaths": []
+    }
+  ]
+}
+
+
+=== baseline-compiled.log ===
+PASS production route is available but does not reveal unowned artifacts
+PASS compiled store writes PNG and text files at the requested runtime root
+PASS compiled directory keeps 0700 mode
+PASS compiled files keep 0600 mode
+PASS compiled PNG and text retrieval preserves exact bytes
+PASS compiled store denies wrong tokens and cross-task access
+PASS compiled removal deletes both files and revokes retrieval
+PASS compiled expiry cleanup removes the file and record
+PASS production GET reads PNG bytes saved by its compiled store
+PASS production artifact retains private no-store and same-origin headers
+PASS production GET preserves the text artifact type and exact content
+PASS production GET denies absent and incorrect cookies
+PASS production GET denies a different task ID
+PASS production GET no longer serves a removed task
+ALL-PASS (14 compiled-store/production-HTTP assertions; credentials remained in IPC)
+
+
+=== baseline-source.log ===
+(node:3303881) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/artifact-store.smoke.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/传智杯/veripage/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS scan handler report binds its saved artifact
+PASS cookie Secure attribute follows the app origin, not the scanned target URL
+PASS session token stays out of SSE body
+PASS SSE session cookie retrieves the exact stored artifact end-to-end
+PASS runner-failure removes the saved artifact and revokes its session
+PASS runner-failure emits an explicit failed terminal
+PASS timeout removes the saved artifact and revokes its session
+PASS timeout emits an explicit failed terminal
+PASS client-cancel removes the saved artifact and revokes its session
+PASS scan issues an HttpOnly same-site session cookie scoped to its artifact route
+PASS session secret never appears in the SSE body
+PASS artifact cookie name is task-specific
+PASS orchestrator stores the captured PNG
+PASS snapshot and screenshot evidence use the saved artifact ID
+PASS serialized snapshot does not contain the screenshot base64
+PASS artifact endpoint returns the owned PNG
+PASS artifact endpoint disables all shared caching
+PASS artifact response bytes match the captured PNG
+PASS artifact ID without session cookie returns 404
+PASS wrong session token returns 404
+PASS artifact cannot be fetched under another task ID
+PASS malformed artifact IDs return 404
+PASS stored artifact expiry is bounded by its session
+PASS expiry cleanup removes stale temporary files
+PASS expired artifact is inaccessible
+PASS PNG dimensions are validated against metadata
+PASS non-PNG artifact payloads are rejected
+PASS text/plain evidence artifact saves without dimensions
+PASS text evidence artifact round-trips its exact bytes
+PASS artifact endpoint serves text evidence with text/plain content type
+PASS text evidence download filename is not a mislabeled .png
+PASS empty text evidence artifacts are rejected
+PASS artifact directory permissions are 0700
+PASS artifact file permissions are 0600
+PASS global temporary artifact capacity is enforced
+ALL-PASS (35)
+
+
+=== after-types.log ===
+(exit 0, no output)
+
+=== after-lint.log ===
+(exit 0, no output)
+
+=== after-build.log ===
+▲ Next.js 16.4.3 (Turbopack)
+✓ Running next.config.ts took 41ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.0s
+  Running TypeScript ...
+  Finished TypeScript in 4.3s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/10) ...
+  Generating static pages using 1 worker (2/10) 
+  Generating static pages using 1 worker (4/10) 
+  Generating static pages using 1 worker (7/10) 
+✓ Generating static pages using 1 worker (10/10) in 434ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/scan
+├ ƒ /api/scans/[id]/artifacts/[artifactId]
+├ ƒ /api/text
+├ ○ /cases
+├   /cases/[id]
+│ └ ◐ /cases/[id]
+├ ○ /scan
+└ ○ /text
+
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+
+
+=== after-inventory.log ===
+{
+  "output": "/tmp/opencode/veripage-polish-tracing.kTqKQG/after.json",
+  "nextVersion": "16.4.3",
+  "manifestCount": 13,
+  "unionCount": 1113,
+  "unionBytes": 46596280,
+  "routes": [
+    {
+      "manifest": ".next/server/app/api/scan/route.js.nft.json",
+      "count": 214,
+      "referencedFileBytes": 13566547,
+      "categories": {
+        ".next": 12,
+        "node_modules": 202
+      },
+      "privateEnvPaths": []
+    },
+    {
+      "manifest": ".next/server/app/api/scans/[id]/artifacts/[artifactId]/route.js.nft.json",
+      "count": 115,
+      "referencedFileBytes": 1689708,
+      "categories": {
+        ".next": 7,
+        "node_modules": 108
+      },
+      "privateEnvPaths": []
+    },
+    {
+      "manifest": ".next/server/app/api/text/route.js.nft.json",
+      "count": 115,
+      "referencedFileBytes": 1694271,
+      "categories": {
+        ".next": 7,
+        "node_modules": 108
+      },
+      "privateEnvPaths": []
+    }
+  ]
+}
+
+
+=== after-compiled.log ===
+PASS production route is available but does not reveal unowned artifacts
+PASS compiled store writes PNG and text files at the requested runtime root
+PASS compiled directory keeps 0700 mode
+PASS compiled files keep 0600 mode
+PASS compiled PNG and text retrieval preserves exact bytes
+PASS compiled store denies wrong tokens and cross-task access
+PASS compiled removal deletes both files and revokes retrieval
+PASS compiled expiry cleanup removes the file and record
+PASS production GET reads PNG bytes saved by its compiled store
+PASS production artifact retains private no-store and same-origin headers
+PASS production GET preserves the text artifact type and exact content
+PASS production GET denies absent and incorrect cookies
+PASS production GET denies a different task ID
+PASS production GET no longer serves a removed task
+ALL-PASS (14 compiled-store/production-HTTP assertions; credentials remained in IPC)
+
+
+=== after-source.log ===
+(node:3305729) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/artifact-store.smoke.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/传智杯/veripage/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS scan handler report binds its saved artifact
+PASS cookie Secure attribute follows the app origin, not the scanned target URL
+PASS session token stays out of SSE body
+PASS SSE session cookie retrieves the exact stored artifact end-to-end
+PASS runner-failure removes the saved artifact and revokes its session
+PASS runner-failure emits an explicit failed terminal
+PASS timeout removes the saved artifact and revokes its session
+PASS timeout emits an explicit failed terminal
+PASS client-cancel removes the saved artifact and revokes its session
+PASS scan issues an HttpOnly same-site session cookie scoped to its artifact route
+PASS session secret never appears in the SSE body
+PASS artifact cookie name is task-specific
+PASS orchestrator stores the captured PNG
+PASS snapshot and screenshot evidence use the saved artifact ID
+PASS serialized snapshot does not contain the screenshot base64
+PASS artifact endpoint returns the owned PNG
+PASS artifact endpoint disables all shared caching
+PASS artifact response bytes match the captured PNG
+PASS artifact ID without session cookie returns 404
+PASS wrong session token returns 404
+PASS artifact cannot be fetched under another task ID
+PASS malformed artifact IDs return 404
+PASS stored artifact expiry is bounded by its session
+PASS expiry cleanup removes stale temporary files
+PASS expired artifact is inaccessible
+PASS PNG dimensions are validated against metadata
+PASS non-PNG artifact payloads are rejected
+PASS text/plain evidence artifact saves without dimensions
+PASS text evidence artifact round-trips its exact bytes
+PASS artifact endpoint serves text evidence with text/plain content type
+PASS text evidence download filename is not a mislabeled .png
+PASS empty text evidence artifacts are rejected
+PASS artifact directory permissions are 0700
+PASS artifact file permissions are 0600
+PASS global temporary artifact capacity is enforced
+ALL-PASS (35)
+
+
+=== final-compiled.log ===
+PASS production route is available but does not reveal unowned artifacts
+PASS compiled store writes PNG and text files at the requested runtime root
+PASS compiled directory keeps 0700 mode
+PASS compiled files keep 0600 mode
+PASS compiled PNG and text retrieval preserves exact bytes
+PASS compiled store denies wrong tokens and cross-task access
+PASS compiled removal deletes both files and revokes retrieval
+PASS compiled expiry cleanup removes the file and record
+PASS production GET reads PNG bytes saved by its compiled store
+PASS production artifact retains private no-store and same-origin headers
+PASS production GET preserves the text artifact type and exact content
+PASS production GET denies absent and incorrect cookies
+PASS production GET denies a different task ID
+PASS compiled scan route still loads its knowledge assets
+PASS production private-address check skips capture and both model stages
+PASS production GET no longer serves a removed task
+ALL-PASS (16 compiled-store/production-HTTP assertions; credentials remained in IPC)
+
+
+=== final-lint.log ===
+(exit 0, no output)

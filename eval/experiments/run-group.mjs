@@ -3,7 +3,7 @@
  *
  * 用法：
  *   node --env-file=.env eval/experiments/run-group.mjs --group C [--limit N] [--dir 子目录] [--out NAME]
- *       [--max-text 300] [--max-vision 100] [--max-tokens 6000] [--overwrite]
+ *       [--max-text 300] [--max-vision 100] [--max-tokens 6000] [--batch-id ID] [--overwrite]
  *
  * 五个组：
  *   A          黑名单 + 闸门①静态规则（不调模型、不访问页面）
@@ -40,6 +40,7 @@ import { startFixtureServer } from "./fixture-server.mjs";
 import { parseFinitePositiveInt, parseFlagArgs, resolveIsolatedDir, runnerExitCode, validateIsolationSegment, validateOutName } from "./guards.mjs";
 import { createLocalFetcher } from "./local-fetcher.mjs";
 import { classify, findingSupport, latencyStats, summarizeByCategory, summarizeByGroupField, summarizeRecords } from "./metrics.mjs";
+import { createRunProvenance, validateBatchId } from "./provenance.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -49,7 +50,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 function parseArgs(argv) {
   const parsed = parseFlagArgs(argv, {
-    valueKeys: ["group", "limit", "out", "dir", "max-text", "max-vision", "max-tokens"],
+    valueKeys: ["group", "limit", "out", "dir", "max-text", "max-vision", "max-tokens", "batch-id"],
     booleanKeys: ["overwrite"],
     flagsLabel: "run-group",
   });
@@ -61,13 +62,14 @@ function parseArgs(argv) {
     maxText: parsed.args["max-text"] ?? DEFAULT_BUDGET.text,
     maxVision: parsed.args["max-vision"] ?? DEFAULT_BUDGET.vision,
     maxTokens: parsed.args["max-tokens"] ?? null,
+    batchId: parsed.args["batch-id"] ?? null,
     overwrite: parsed.args.overwrite === true,
     error: parsed.error,
   };
 }
 
 const args = parseArgs(process.argv.slice(2));
-const usage = `用法：node --env-file=.env eval/experiments/run-group.mjs --group <${Object.keys(GROUPS).join("|")}> [--limit N] [--dir 子目录] [--out 文件名] [--max-text 300] [--max-vision 100] [--max-tokens 6000] [--overwrite]`;
+const usage = `用法：node --env-file=.env eval/experiments/run-group.mjs --group <${Object.keys(GROUPS).join("|")}> [--limit N] [--dir 子目录] [--out 文件名] [--max-text 300] [--max-vision 100] [--max-tokens 6000] [--batch-id ID] [--overwrite]`;
 if (args.error) {
   console.error(args.error);
   console.error(usage);
@@ -87,6 +89,7 @@ try {
   if (args.maxTokens !== null) args.maxTokens = parseFinitePositiveInt(args.maxTokens, "--max-tokens");
   if (args.out !== null) validateOutName(args.out);
   if (args.dir !== null) validateIsolationSegment(args.dir, "--dir");
+  if (args.batchId !== null) validateBatchId(args.batchId);
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   console.error(usage);
@@ -107,6 +110,13 @@ const summaryPath = path.join(RESULTS_DIR, `${outName}.summary.json`);
 // 该检查放在 mkdirSync 之前——被拒绝的调用不允许发生任何文件系统写入。
 if (!args.overwrite && (existsSync(jsonlPath) || existsSync(summaryPath))) {
   console.error(`目标产物已存在，拒绝覆盖：${jsonlPath}（如确要覆盖请显式加 --overwrite）`);
+  process.exit(2);
+}
+let provenance;
+try {
+  provenance = createRunProvenance({ batchId: args.batchId ?? undefined });
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
   process.exit(2);
 }
 mkdirSync(RESULTS_DIR, { recursive: true });
@@ -341,6 +351,7 @@ const blacklist = new Set(
 );
 
 console.log(`=== 组 ${args.group}（${GROUPS[args.group].label}） 样本 ${samples.length} 个，预算 text≤${args.maxText} vision≤${args.maxVision} ===`);
+console.log(`    batch=${provenance.batchId} run=${provenance.runId} git=${provenance.source.gitSha} sourceDirty=${provenance.source.dirty}`);
 console.log(`    fixture: ${server.baseUrl}（本地，无外网请求）`);
 
 for (let i = 0; i < samples.length; i += 1) {
@@ -354,6 +365,7 @@ for (let i = 0; i < samples.length; i += 1) {
     for (let j = i; j < samples.length; j += 1) {
       const rest = samples[j];
       const record = {
+        provenance,
         group: args.group,
         sampleId: rest.id,
         category: rest.category,
@@ -396,6 +408,7 @@ for (let i = 0; i < samples.length; i += 1) {
   const latencyMs = Date.now() - t0;
 
   const record = {
+    provenance,
     group: args.group,
     sampleId: sample.id,
     category: sample.category,
@@ -439,6 +452,7 @@ const okRecords = records
   .map((r) => ({ ...r, sample: sampleById.get(r.sampleId) }));
 const finishedAt = new Date().toISOString();
 const summary = {
+  provenance,
   group: args.group,
   label: GROUPS[args.group].label,
   note: GROUPS[args.group].note,

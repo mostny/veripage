@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
+import { useScanInput } from "./scan-input";
 
 export default function HomePage() {
   const router = useRouter();
+  const { setTargetUrl } = useScanInput();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
 
@@ -19,7 +21,9 @@ export default function HomePage() {
       const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
       const parsed = new URL(candidate);
       if (!parsed.hostname.includes(".")) throw new Error("hostname");
-      router.push(`/scan?url=${encodeURIComponent(candidate)}`);
+      setTargetUrl(candidate);
+      setUrl("");
+      router.push("/scan");
     } catch {
       setError("链接格式无法解析，请检查后重试");
     }
@@ -79,6 +83,11 @@ export default function HomePage() {
           </div>
         </div>
 
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <Link href="/cases" className="rounded text-emerald-200 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">本机案例</Link>
+          <span className="text-neutral-500">仅当前浏览器保存，不是云备份</span>
+        </div>
+
         <Link
           href="/text"
           className="mt-4 block rounded-xl border border-neutral-800 bg-neutral-900 p-5 shadow-lg transition hover:border-sky-500/60"
@@ -99,7 +108,7 @@ export default function HomePage() {
         </Link>
 
         <p className="mt-6 text-center text-xs leading-relaxed text-neutral-600">
-          你提交的 URL 仅用于本次检测，本演示环境不保存任何输入。
+          链接不放入应用地址栏；报告与可用截图会自动保存在当前浏览器，可在结果页清除。
           <br />
           检测结论是辅助判断，「未检出风险」不等于保证安全。
         </p>

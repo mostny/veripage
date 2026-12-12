@@ -1,0 +1,8 @@
+{
+  "targetProjectName": "VeriPage",
+  "accessTokenInCurrentProcess": false,
+  "lookup": "not-complete",
+  "exitCode": 1,
+  "reason": "machine-access-token-required",
+  "matches": []
+}

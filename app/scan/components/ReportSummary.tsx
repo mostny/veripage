@@ -1,6 +1,6 @@
 import type { Assessment, CoverageEntry } from "@/lib/evidence/types";
 
-const RISK_META: Record<Assessment["risk"], { label: string; tone: string; icon: string }> = {
+export const RISK_META: Record<Assessment["risk"], { label: string; tone: string; icon: string }> = {
   high: { label: "高风险", tone: "border-rose-400/30 bg-rose-400/10 text-rose-100", icon: "!" },
   suspicious: { label: "可疑", tone: "border-amber-300/30 bg-amber-300/10 text-amber-100", icon: "?" },
   no_significant_risk: { label: "暂未发现显著风险", tone: "border-emerald-300/30 bg-emerald-300/10 text-emerald-100", icon: "✓" },

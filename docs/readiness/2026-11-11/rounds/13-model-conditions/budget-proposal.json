@@ -1,0 +1,29 @@
+{
+  "status": "existing-step-plan-authorized-awaiting-bitwarden-access",
+  "userSelectedChannel": "step-plan",
+  "userSelectedCredentialMethod": "bitwarden-project",
+  "approvedScope": "first one case, up to nine pairs/45 inference requests, explicit6000 output cap, no HTTP auto retry; existing quota only",
+  "candidateModel": "step-5-preview",
+  "newModelOrProviderSelected": false,
+  "scope": "first one compatibility case within up to nine controlled fixture pairs; not old61x5 rerun",
+  "maximumPairs": 9,
+  "maximumInferenceRequestsWithRetriesDisabled": 45,
+  "maximumTextCalls": 36,
+  "maximumVisionCalls": 9,
+  "proposedMaxTokensPerCall": 6000,
+  "proposedAdapterRetries": 0,
+  "reasoningEffort": "no explicit change; record provider default rather than assume medium/high",
+  "applicationParametersChanged": false,
+  "openApi": {
+    "currency": "CNY", "unit": "per million tokens", "uncachedInput": 7, "cachedInputPublic": 0.70, "output": 20,
+    "outputTokenCapAtProposedLimits": 270000,
+    "outputOnlyCostCapAtProposedLimits": 5.40,
+    "totalCostEstimate": null,
+    "amountApproval": null,
+    "unknowns": ["text/image input usage", "account cache entitlement", "charges when usage missing"],
+    "executionRequirement": "enforce approved limits before requests; preserve partial batch if safe continuation cannot be established"
+  },
+  "stepPlan": { "existingAuthorizedQuotaOnly": true, "purchaseOrTopupApproved": false, "quotaObserved": false, "usageQuery": "GET https://api.stepfun.com/step_plan/v1/usage" },
+  "credentials": { "observedCloudConfigured": false, "bwsInstalled": "2.1.0", "targetProjectName": "VeriPage", "bwsProjectIdProvided": false, "bwsAccessTokenObserved": false, "projectLookup": "not-complete-machine-token-required", "providerAuthenticationPerformed": false },
+  "inferenceRequestsPerformed": 0
+}

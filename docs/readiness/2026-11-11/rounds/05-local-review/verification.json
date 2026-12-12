@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-11",
+  "workflowId": "wf_ec4e081d-107c-48bc-baae-d226bad918fb",
+  "implementationRound": 5,
+  "validationRound": 6,
+  "head": "dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7",
+  "delivery": "uncommitted worktree, preserving all prior delivery",
+  "stage": "D3 personal review completed; case packages remain",
+  "newFiles": ["lib/cases/review.ts", "app/cases/ReviewPanel.tsx", "eval/review-store.e2e.mjs"],
+  "changedFiles": ["lib/evidence/types.ts", "lib/cases/repository.ts", "app/cases/page.tsx", "app/cases/CaseDetail.tsx", "eval/workbench.e2e.mjs", "README.md", "docs/framework.md"],
+  "checks": [
+    { "name": "native-indexeddb-review-invariants", "exitCode": 0, "assertions": 14, "completedBeforeRestart": true, "repeatedAfterRestart": false },
+    { "name": "production-workbench-and-review", "exitCode": 0, "assertions": 64, "completedAfterRestart": true },
+    { "name": "typescript", "exitCode": 0 },
+    { "name": "production-build", "exitCode": 0, "knownWarning": "R15 temporary filesystem tracing" },
+    { "name": "full-eslint", "exitCode": 0 },
+    { "name": "diff-check-and-preserved-history", "exitCode": 0 }
+  ],
+  "reviewInvariants": ["machine snapshot immutable", "commit order not timestamp order", "expected last-event ID prevents stale-cycle writes", "exact replay is idempotent", "state check and append atomic", "case deletion leaves no review orphans"],
+  "uiEvidence": ["pending and completed views distinguish flags from resolutions", "personal risk separate from visible original assessment", "reopen preserves completed opinion history", "inert reason text", "status/history persist across reload", "no scan or artifact API call for personal review"],
+  "observationCorrection": "global same-text count replaced by visible original-summary region; all data conditions retained and verified",
+  "restartRecovery": "files and 14-assertion log inspected; continued only unfinished UI validation",
+  "evidence": "evidence.txt",
+  "notPerformed": ["case package import/export", "real model calls", "untrusted site scan", "deployment", "commit or push"],
+  "nextAction": "single-case versioned JSON export/import, sensitive-data consent, strict file boundary and atomic duplicate-safe write"
+}

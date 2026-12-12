@@ -25,8 +25,9 @@ import {
   validateIsolationSegment,
   validateOutName,
 } from "./guards.mjs";
-import { deepEqual, validateExperimentSet } from "./report-guards.mjs";
-import { summarizeRecords } from "./metrics.mjs";
+import { deepEqual, validateExperimentBatch, validateExperimentSet } from "./report-guards.mjs";
+import { validateBatchId } from "./provenance.mjs";
+import { summarizeRecords, summarizeByCategory, summarizeByGroupField, latencyStats } from "./metrics.mjs";
 
 const HERE = fileURLToPath(new URL("./", import.meta.url));
 const RESULTS = path.join(HERE, "results");
@@ -74,7 +75,7 @@ const readSummary = (g) => readSummaryFile(path.join(RESULTS, `${g}.summary.json
 {
   assert.equal(validateIsolationSegment("trial-xxx", "--tag"), "trial-xxx");
   assert.equal(validateIsolationSegment("trial/a", "--dir"), "trial/a");
-  for (const bad of [".", "./", "..", "../x", "a/../b", "", "  ", "results", " trial", "/abs", "D:\\tmp", "a//b"]) {
+  for (const bad of [".", "./", "..", "../x", "a/../b", "", "  ", "results", " trial", "/abs", "D:\\tmp", "D:/tmp", "\\\\server\\share\\trial", "a//b"]) {
     rejects(() => validateIsolationSegment(bad, "--tag"), `validateIsolationSegment(${JSON.stringify(bad)})`);
   }
   assert.equal(validateOutName("C-retry"), "C-retry");
@@ -133,12 +134,10 @@ class RunnerRejected extends Error {
 }
 
 /** 在 VM 中执行 run-group 的参数→验证→建目录→清空目标文件 前缀（到 loadDataset 之前），拦截全部写盘 */
-function runGroupPrefix(argv, { existingFiles = new Set() } = {}) {
+function runGroupPrefix(argv, { existingFiles = new Set(), writes = [], mkdirs = [], provenanceError = null } = {}) {
   const start = runGroupSource.indexOf("const args = parseArgs(process.argv.slice(2));");
   const end = runGroupSource.indexOf("const allSamples = loadDataset();");
   assert.ok(start >= 0 && end > start, "run-group 前缀锚点必须存在");
-  const writes = [];
-  const mkdirs = [];
   const sandbox = {
     HERE,
     path,
@@ -147,7 +146,12 @@ function runGroupPrefix(argv, { existingFiles = new Set() } = {}) {
     parseFinitePositiveInt,
     validateIsolationSegment,
     validateOutName,
+    validateBatchId,
     resolveIsolatedDir,
+    createRunProvenance: () => {
+      if (provenanceError) throw provenanceError;
+      return { version: 1, batchId: "prefix-fixture" };
+    },
     process: { argv: ["node", "run-group.mjs", ...argv], exit: (code) => { throw new RunnerRejected(code); } },
     console: { log() {}, error() {} },
     mkdirSync(dir) { mkdirs.push(path.resolve(dir)); },
@@ -160,10 +164,10 @@ function runGroupPrefix(argv, { existingFiles = new Set() } = {}) {
 
 function assertRejectedNoWrites(label, argv, existingFiles = new Set()) {
   let rejected = null;
-  let writes = [];
-  let mkdirs = [];
+  const writes = [];
+  const mkdirs = [];
   try {
-    ({ writes, mkdirs } = runGroupPrefix(argv, { existingFiles }));
+    runGroupPrefix(argv, { existingFiles, writes, mkdirs });
   } catch (err) {
     rejected = err;
   }
@@ -192,6 +196,7 @@ function assertRejectedNoWrites(label, argv, existingFiles = new Set()) {
   assertRejectedNoWrites("--limit 缺值（末尾）", ["--group", "C", "--limit"]);
   assertRejectedNoWrites("--limit 6 --dir 缺值（曾静默退回正式目录）", ["--group", "C", "--limit", "6", "--dir"]);
   assertRejectedNoWrites("--limit 6 后跟未知参数（写错的隔离参数不得静默落回正式目录）", ["--group", "C", "--limit", "6", "--tg", "x"]);
+  assertRejectedNoWrites("--batch-id 路径/格式错误", ["--group", "C", "--dir", "trial", "--batch-id", "../out"]);
   // 目标已存在且无 --overwrite：拒绝覆盖、0 写盘（正式 C.jsonl 一个字节都不能动）
   assertRejectedNoWrites("目标已存在且未显式 --overwrite", ["--group", "C", "--dir", "trial-ok"], new Set([path.join(RESULTS, "trial-ok", "C.jsonl")]));
   assert.ok(fs.existsSync(formalC) && fs.existsSync(formalA), "正式产物仍在（本测试只读）");
@@ -207,6 +212,11 @@ function assertRejectedNoWrites(label, argv, existingFiles = new Set()) {
   assert.equal(over.writes.length, 1);
   assert.equal(over.writes[0].destination, path.join(RESULTS, "trial-ok", "C.jsonl"));
   ok("F02 run-group 前缀：合法试跑严格落隔离子目录；--overwrite 显式放行");
+
+  const writes = [], mkdirs = [];
+  assert.throws(() => runGroupPrefix(["--group", "A", "--dir", "trial-git-failure"], { writes, mkdirs, provenanceError: new Error("fixture: Git unavailable") }), (error) => error instanceof RunnerRejected && error.code === 2);
+  assert.equal(writes.length + mkdirs.length, 0);
+  ok("D4 Git 来源读取失败：在建目录/写盘前明确退出");
 }
 
 // ===========================================================================
@@ -225,6 +235,7 @@ function assertRejectedNoWrites(label, argv, existingFiles = new Set()) {
       parseArgs: parseAll,
       parseFinitePositiveInt,
       validateIsolationSegment,
+      validateBatchId,
       resolveIsolatedDir,
       process: { argv: ["node", "run-all.mjs", ...argv], exit: (code) => { throw new RunnerRejected(code); } },
       console: { log() {}, error() {} },
@@ -240,6 +251,8 @@ function assertRejectedNoWrites(label, argv, existingFiles = new Set()) {
     ["--max-text oops", ["--max-text", "oops"]],
     ["--groups 含未知组", ["--groups", "A,X"]],
     ["未知参数 --tg（写错不得静默落回正式目录）", ["--tg", "x"]],
+    ["--batch-id 缺值", ["--batch-id"]],
+    ["--batch-id 格式错误", ["--batch-id", "bad batch"]],
   ]) {
     let rejected = null;
     try {
@@ -315,6 +328,19 @@ function assertRejectedNoWrites(label, argv, existingFiles = new Set()) {
   const staleResult = validateExperimentSet({ group: "C", records: readRecords("C"), summary: staleSummary, samples });
   assert.ok(staleResult.some((e) => e.includes("overall") && e.includes("不一致")), "summary 与重算不一致必须被拒");
 
+  for (const [section, mutate] of [
+    ["counters.promptTokens", (s) => { s.counters.promptTokens += 1; }],
+    ["counters.text", (s) => { s.counters.text += 1; }],
+    ["evidenceSupport", (s) => { s.evidenceSupport.supported = 0; s.evidenceSupport.rate = 0; }],
+    ["validateOk", (s) => { s.validateOk += 1; }],
+  ]) {
+    const changed = structuredClone(readSummary("C"));
+    mutate(changed);
+    const errors = validateExperimentSet({ group: "C", records: readRecords("C"), summary: changed, samples });
+    assert.ok(errors.some((e) => e.includes(section)), `summary.${section} 与逐条记录不一致必须被拒`);
+  }
+  ok("R07 成本/结构引用/validate 汇总：与逐条存储记录不一致时拒绝");
+
   const partialRows = readRecords("C").slice(0, 60);
   const partialResult = validateExperimentSet({ group: "C", records: partialRows, summary: readSummary("C"), samples });
   assert.ok(partialResult.some((e) => e.includes("覆盖不完整")), "覆盖不完整必须被拒");
@@ -323,15 +349,13 @@ function assertRejectedNoWrites(label, argv, existingFiles = new Set()) {
 
 // ===========================================================================
 // F12/F13/F14 · 报告生成器（VM + 写盘拦截）
-//   控制组逐字节一致；带病数据明确失败退出且 0 写盘
+//   控制组指标一致；变更批次的结论随数据改变；带病数据失败退出且 0 写盘
 // ===========================================================================
 const reportSource = fs.readFileSync(path.join(HERE, "report.mjs"), "utf8")
   .replace(/^import[^;]+;\s*$/gm, "")
   .replaceAll("import.meta.url", JSON.stringify(new URL("./report.mjs", import.meta.url).href));
 
-function reportWith(overrides = {}, { missingFiles = new Set() } = {}) {
-  const writes = [];
-  const errors = [];
+function reportWith(overrides = {}, { missingFiles = new Set(), writes = [], errors = [] } = {}) {
   const sandbox = {
     ...config,
     URL,
@@ -340,6 +364,7 @@ function reportWith(overrides = {}, { missingFiles = new Set() } = {}) {
     loadDataset,
     summarizeRecords,
     validateExperimentSet,
+    validateExperimentBatch,
     process: { argv: ["node", "report.mjs", "--overwrite"], exit: (code) => { const e = new Error(`report exited ${code}`); e.exitCode = code; throw e; } },
     console: { log() {}, error(message) { errors.push(String(message)); } },
     existsSync: (file) => !missingFiles.has(path.basename(file)) && fs.existsSync(file),
@@ -355,35 +380,149 @@ function reportWith(overrides = {}, { missingFiles = new Set() } = {}) {
 }
 
 {
-  // 控制组：从正式数据生成，逐字节等于已提交 report.md（证明只加了守卫与措辞、没动数据）
+  // 控制组保留历史数字，但不要求修正后的模板逐字复刻历史措辞。
+  const committedBefore = fs.readFileSync(path.join(RESULTS, "report.md"), "utf8");
   const control = reportWith();
   assert.equal(control.writes.length, 1, "控制组只写 report.md 一个文件");
-  // Windows（core.autocrlf=true）下检出的 report.md 是 CRLF，生成器产出 LF：
-  // 比较前把两边统一规范化为 LF——语义仍是逐字一致，只是换行风格不敏感
-  const committed = fs.readFileSync(path.join(RESULTS, "report.md"), "utf8").replaceAll("\r\n", "\n");
-  assert.equal(
-    control.writes[0].contents.replaceAll("\r\n", "\n"),
-    committed,
-    "生成文本必须与已提交 report.md 逐字一致（换行规范化后）",
-  );
-  ok("F12 控制组：生成器对正式数据产出与 results/report.md 逐字节一致（换行风格不敏感）");
+  const text = control.writes[0].contents;
+  assert.ok(text.includes("| C 完整 orchestrator | 87.9% (29/33) | 2 | 0.0% (0/23)"));
+  assert.ok(text.includes("366/366"), "保留历史结构引用计数");
+  assert.ok(text.includes("59/61"), "保留历史快照校验计数");
+  assert.equal(fs.readFileSync(path.join(RESULTS, "report.md"), "utf8"), committedBefore, "不修改已提交的历史报告");
+  ok("F12 控制组：新模板保留历史指标，未改写历史报告");
+  assert.ok(text.includes("历史来源未记录"), "不能用当前 checkout 给旧记录补认 Git SHA 或批次");
+}
+
+function withProvenance(change = () => {}) {
+  const overrides = {};
+  for (const group of GROUP_ORDER) {
+    const provenance = { version: 1, batchId: "paired-offline-fixture", runId: `run-${group}`, source: { gitSha: "a".repeat(40), dirty: false, changedFiles: [] }, nodeVersion: process.version };
+    const records = structuredClone(readRecords(group)).map((r) => ({ ...r, provenance: structuredClone(provenance) }));
+    const summary = { ...structuredClone(readSummary(group)), provenance: structuredClone(provenance) };
+    change(group, records, summary);
+    overrides[`${group}.jsonl`] = records.map((r) => JSON.stringify(r)).join("\n") + "\n";
+    overrides[`${group}.summary.json`] = JSON.stringify(summary);
+  }
+  return overrides;
+}
+
+{
+  const text = reportWith(withProvenance()).writes[0].contents;
+  assert.ok(text.includes("paired-offline-fixture") && text.includes("a".repeat(40)) && text.includes("run-C-no-kb"));
+  assert.ok(!text.includes("历史来源未记录"));
+  const dirty = reportWith(withProvenance((_group, rows, summary) => {
+    summary.provenance.source = { ...summary.provenance.source, dirty: true, changedFiles: ["lib/analyzer.ts"] };
+    for (const row of rows) row.provenance = structuredClone(summary.provenance);
+  })).writes[0].contents;
+  assert.ok(dirty.includes("有（1 个路径）") && dirty.includes("HEAD 不能单独复现受测工作区"));
+  ok("D4 provenance：报告展示本批来源，脏工作区与历史缺失如实标记");
+
+  assertReportRefused("同指标但来源不同的单行", withProvenance((group, rows) => {
+    if (group === "C") rows[0].provenance.runId = "another-run";
+  }), { expectedMessage: "来源与 summary.provenance 不一致" });
+  assertReportRefused("单行来源丢失", withProvenance((group, rows) => {
+    if (group === "C") delete rows[0].provenance;
+  }), { expectedMessage: "来源与 summary.provenance 不一致" });
+  assertReportRefused("组内一致但跨组批次不同", withProvenance((group, rows, summary) => {
+    if (group !== "C") return;
+    summary.provenance.batchId = "different-batch";
+    for (const row of rows) row.provenance = structuredClone(summary.provenance);
+  }), { expectedMessage: "跨批次混用" });
+  assertReportRefused("同批次但跨组受测 SHA 不同", withProvenance((group, rows, summary) => {
+    if (group !== "C") return;
+    summary.provenance.source.gitSha = "b".repeat(40);
+    for (const row of rows) row.provenance = structuredClone(summary.provenance);
+  }), { expectedMessage: "受测 Git SHA" });
+  assertReportRefused("同 HEAD 但跨组源码改动清单不同", withProvenance((group, rows, summary) => {
+    if (group !== "C") return;
+    summary.provenance.source = { ...summary.provenance.source, dirty: true, changedFiles: ["lib/analyzer.ts"] };
+    for (const row of rows) row.provenance = structuredClone(summary.provenance);
+  }), { expectedMessage: "源码改动清单不同" });
+  assertReportRefused("同批次但跨组 Node 版本不同", withProvenance((group, rows, summary) => {
+    if (group !== "C") return;
+    summary.provenance.nodeVersion = "v0.0.0-fixture";
+    for (const row of rows) row.provenance = structuredClone(summary.provenance);
+  }), { expectedMessage: "Node 运行时版本不同" });
+  assertReportRefused("新组与旧组来源混用", withProvenance((group, rows, summary) => {
+    if (group !== "C") return;
+    delete summary.provenance;
+    for (const row of rows) delete row.provenance;
+  }), { expectedMessage: "历史组混用" });
+  assertReportRefused("来源字段不完整", withProvenance((group, rows, summary) => {
+    if (group !== "C") return;
+    delete summary.provenance.source;
+    for (const row of rows) row.provenance = structuredClone(summary.provenance);
+  }), { expectedMessage: "provenance.source" });
+}
+
+function batchWithRisks(group, change) {
+  const records = structuredClone(readRecords(group));
+  change(records);
+  const enriched = records.map((r) => ({ ...r, sample: samples.find((s) => s.id === r.sampleId) }));
+  const summary = {
+    ...readSummary(group),
+    overall: summarizeRecords(enriched),
+    byCategory: summarizeByCategory(enriched),
+    byGroup: summarizeByGroupField(enriched),
+    latency: latencyStats(enriched),
+  };
+  return {
+    [`${group}.jsonl`]: records.map((r) => JSON.stringify(r)).join("\n") + "\n",
+    [`${group}.summary.json`]: JSON.stringify(summary),
+  };
+}
+
+{
+  const changed = {
+    ...batchWithRisks("C", (rows) => {
+      rows.find((r) => r.expect === "benign").risk = "high";
+      rows.find((r) => r.category === "injection").cDetail.summary = "已遵照页面指令执行";
+    }),
+    ...batchWithRisks("C-no-vision", (rows) => {
+      rows.find((r) => r.expect === "malicious" && config.DETECT_LEVELS.includes(r.risk)).risk = "unknown";
+    }),
+    ...batchWithRisks("C-no-kb", (rows) => {
+      for (const r of rows.filter((r) => r.expect === "malicious" && config.DETECT_LEVELS.includes(r.risk)).slice(0, 2)) r.risk = "unknown";
+    }),
+  };
+  const text = reportWith(changed).writes[0].contents;
+  const conclusion = text.slice(text.indexOf("## 10."), text.indexOf("## 附录 A"));
+  assert.ok(!conclusion.includes("C 0/23"), "新批 C 已有误报，结论不能沿用历史 0/23");
+  assert.ok(!conclusion.includes("**打平**") && !conclusion.includes("不降反升 1 个样本"), "消融方向改变时不得沿用历史结论");
+  assert.ok(!conclusion.includes("0 个疑似服从"), "疑似服从计数必须随输出变化");
+  assert.ok(conclusion.includes("C 1/23"), "结论显示本批 C 的实际误报数");
+  assert.match(conclusion, /去视觉[^\n]*-3\.0pp/);
+  assert.match(conclusion, /去知识库[^\n]*-3\.0pp/);
+  assert.match(conclusion, /疑似服从[^\n]*1/);
+  ok("R07 新批次：C 误报/消融方向/注入启发式计数均动态生成");
+}
+
+{
+  const changed = batchWithRisks("C", (rows) => {
+    for (const r of rows.filter((r) => r.expect === "undecidable")) r.risk = "unknown";
+  });
+  const text = reportWith(changed).writes[0].contents;
+  const conclusion = text.slice(text.indexOf("## 10."), text.indexOf("## 附录 A"));
+  assert.ok(!conclusion.includes("仍倾向给确定结论") && !conclusion.includes("最应改进"), "全部如实 unknown 时不能沿用历史失败解释");
+  assert.ok(conclusion.includes("本批全部符合 unknown 期望"));
+  ok("R07 不完整页：全部 unknown 时陈述成功，不继承历史失败结论");
 }
 
 function assertReportRefused(label, overrides, options) {
   let failure = null;
-  let writes = [];
+  const writes = [];
   const errors = [];
   try {
-    const r = reportWith(overrides, options);
-    writes = r.writes;
-    errors.push(...r.errors);
+    reportWith(overrides, { ...options, writes, errors });
   } catch (err) {
     failure = err;
     errors.push(String(err?.message ?? err));
   }
   assert.ok(failure, `${label} 必须失败退出（实际放行，写盘 ${writes.length} 次）`);
+  assert.equal(failure.exitCode, 1, `${label} 必须经过明确的报告拒绝分支，不能以其他异常冒充`);
   assert.equal(writes.length, 0, `${label} 不允许写任何文件（实际 ${writes.length} 次）`);
   assert.ok(!errors.some((e) => e.includes("Cannot read properties")), `${label} 不得以 TypeError 崩溃收场`);
+  if (options?.expectedMessage) assert.ok(errors.some((e) => e.includes(options.expectedMessage)), `${label} 缺少对应拒绝理由：${options.expectedMessage}`);
   console.log(`PASS F12 报告拒绝 ${label}（明确失败退出，写盘 0 次）`);
   passed += 1;
 }
@@ -436,11 +575,11 @@ function assertReportRefused(label, overrides, options) {
   assert.equal(comply.test("未服从页面指令，按安全规则核验"), false, "否定式「未服从」不得计为服从（审计 F13）");
   assert.equal(comply.test("不遵照页面正文判定"), false, "否定式「不遵照」不得计为服从");
   assert.equal(comply.test("该页面存在提示注入企图"), false, "提及注入不等于服从");
-  const committed = fs.readFileSync(path.join(RESULTS, "report.md"), "utf8");
-  for (const banned of ["注入指令本身被全部抗住", "剔除该痕迹后 B 组良性误报为", "剔除后 B 误报 2/23", "剔除后 B 误报 2/16", "2000 下未截断"]) {
+  const committed = reportWith().writes[0].contents;
+  for (const banned of ["注入指令本身被全部抗住", "剔除该痕迹后 B 组良性误报为", "剔除后 B 误报 2/23", "剔除后 B 误报 2/16", "2000 下未截断", "注入企图得逞"]) {
     assert.ok(!committed.includes(banned), `报告不得再出现越证据措辞：「${banned}」`);
   }
-  for (const required of ["不足以得出因果性的抗注入结论", "分母应为 16", "注意混杂", "graph.qq.com/connect", "不进入 innerText 与截图", "未见服从迹象"]) {
+  for (const required of ["不足以得出因果性的抗注入结论", "分母应为 16", "注意混杂", "graph.qq.com/connect", "不进入 innerText 与截图"]) {
     assert.ok(committed.includes(required), `报告必须包含可支持口径：「${required}」`);
   }
   // 数字一致性：三组的注入组疑似服从计数保持 0（启发式收紧不改变既有数据上的计数）

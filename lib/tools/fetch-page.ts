@@ -79,8 +79,9 @@ export interface ExternalScriptFacts {
 
 export interface ExternalScriptsEvidence extends EvidenceBase {
   type: "externalScripts";
-  /** 第三方域脚本域名（去重） */
+  /** 第三方脚本的可注册主域（去重） */
   domains: string[];
+  /** 每个不同 hostname 保留首个实际 src，供知识核验精确查询 */
   scripts: ExternalScriptFacts[];
 }
 
@@ -446,20 +447,20 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
           forms: dom.forms,
         });
 
-        // 第三方域脚本：与最终页面可注册主域不同的脚本域名（去重）
+        // 第三方脚本：按主域判断同站，按 hostname 保留知识核验目标
         const pageDomain = (() => {
           const u = safeUrl(finalUrl);
           return u ? getRegistrableDomain(u.hostname) : "";
         })();
-        const seen = new Set<string>();
+        const seenHosts = new Set<string>();
         const thirdParty: ExternalScriptFacts[] = [];
         for (const src of dom.scripts) {
           const u = safeUrl(src);
           if (!u) continue;
           const domain = getRegistrableDomain(u.hostname);
           if (domain === pageDomain) continue;
-          if (seen.has(domain)) continue;
-          seen.add(domain);
+          if (seenHosts.has(u.hostname)) continue;
+          seenHosts.add(u.hostname);
           thirdParty.push({ src, domain });
         }
         evidence.push({
@@ -467,7 +468,7 @@ export async function fetchPage(rawUrl: string, options: FetchPageOptions = {}):
           capturedAt,
           type: "externalScripts",
           source: "playwright:script[src] 与最终页主域比对",
-          domains: thirdParty.map((s) => s.domain),
+          domains: [...new Set(thirdParty.map((s) => s.domain))],
           scripts: thirdParty,
         });
       } catch (err) {

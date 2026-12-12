@@ -16,6 +16,7 @@
  */
 
 import { chromium } from "playwright";
+import { readFileSync } from "node:fs";
 import { getRegistrableDomain } from "../../lib/tools/url-static.ts";
 import { mergeNavigationChain } from "./chain-utils.mjs";
 
@@ -56,10 +57,12 @@ function publicAction(action, baseUrl, publicFinalUrl) {
  * @param {Map<string, object>} options.sampleByUrl  公开 URL → 样本
  * @param {boolean} [options.withScreenshot]          是否产出截图证据（去视觉消融关掉）
  * @param {number} [options.timeoutMs]
+ * @param {string} [options.fontPath] Local trusted OTF fixture font; inject before DOM/screenshot capture.
  */
-export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true, timeoutMs = 15_000 }) {
+export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true, timeoutMs = 15_000, fontPath }) {
   let browser = null;
   const stats = { fetches: 0, abortedSubresources: 0, fetchErrors: 0 };
+  const fontCss = fontPath ? `@font-face{font-family:VeriPageFixtureCJK;src:url(data:font/otf;base64,${readFileSync(fontPath).toString("base64")})}body,input,button{font-family:VeriPageFixtureCJK,Arial,sans-serif!important}` : null;
 
   async function ensureBrowser() {
     if (browser) return browser;
@@ -145,6 +148,13 @@ export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true
       if (navError) {
         warnings.push(`目标文档导航失败，未采集页面 DOM/截图：${navError}`);
       } else {
+        if (fontCss) {
+          await page.addStyleTag({ content: fontCss });
+          await page.evaluate(async () => {
+            await document.fonts.load("18px VeriPageFixtureCJK", "校园密码核验");
+            await document.fonts.ready;
+          });
+        }
         // 1) 标题 + 可见正文 + 表单 + 脚本清单（与 lib/tools/fetch-page.ts 同一次 evaluate）
         const dom = await page.evaluate(() => {
           const forms = Array.from(document.forms).map((f) => ({
@@ -189,7 +199,8 @@ export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true
 
         // 2) 第三方域脚本：与「公开最终页」可注册主域比对（本地地址不能当主域，否则同站脚本被误判第三方）
         const pageDomain = getRegistrableDomain(new URL(publicFinalUrl).hostname);
-        const seen = new Set();
+        // 与生产采集器一致：主域用于同站判断/展示，hostname 用于知识核验。
+        const seenHosts = new Set();
         const thirdParty = [];
         for (const src of dom.scripts) {
           let u;
@@ -200,8 +211,8 @@ export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true
           }
           const domain = getRegistrableDomain(u.hostname);
           if (domain === pageDomain) continue;
-          if (seen.has(domain)) continue;
-          seen.add(domain);
+          if (seenHosts.has(u.hostname)) continue;
+          seenHosts.add(u.hostname);
           thirdParty.push({ src, domain });
         }
         evidence.push({
@@ -209,7 +220,7 @@ export function createLocalFetcher({ baseUrl, sampleByUrl, withScreenshot = true
           capturedAt,
           type: "externalScripts",
           source: "experiment-fetcher:script[src] 与公开最终页主域比对",
-          domains: thirdParty.map((s) => s.domain),
+          domains: [...new Set(thirdParty.map((s) => s.domain))],
           scripts: thirdParty,
         });
 

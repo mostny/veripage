@@ -1,0 +1,398 @@
+VeriPage D5 live received stages, 2026-11-11
+HEAD dcd5fe7; uncommitted worktree. Production Next build + fresh native Chromium + task-owned loopback HTTP SSE fixture; no real business model or external target.
+UI command: NEXT_TELEMETRY_DISABLED=1 VERIPAGE_AGNES_BASE_URL=http://127.0.0.1:1/v1 VERIPAGE_AGNES_API_KEY=offline-progress-fixture VERIPAGE_E2E_OUTPUT_DIR=/tmp/opencode/veripage-polish-progress.oQqpar VERIPAGE_REVIEW_CJK_FONT=/tmp/opencode/veripage-readiness-20261111.1HpGOU/NotoSansCJKsc-Regular.otf node eval/workbench.e2e.mjs
+SSE command: node --experimental-strip-types eval/scan-sse.smoke.ts
+Initial UI failures are retained: business-alert scope, then real phase/terminal mismatch regression, then composed-save-message observation. Core conditions were preserved.
+
+=== initial-types.log ===
+(exit 0, no output)
+
+=== initial-lint.log ===
+(exit 0, no output)
+
+=== initial-ui.log ===
+PASS a held HTTP stream shows six unreported stages, not invented running/completed work
+PASS a received stage is visible while the server still withholds the report
+PASS partial stage detail/reason are visible as inert text before terminal data
+PASS a repeated step updates its record without inflating phase counts
+PASS live progress fits 390px without horizontal clipping
+PASS live progress fits 360px without horizontal clipping
+PASS skipped and failed stages remain distinct without inventing a conclusion
+PASS six phase records do not become a completed report or persisted case
+PASS only the terminal report replaces progress and commits its real snapshot
+PASS an explicit failure stops the live summary while retaining the actual received record
+PASS failed staged detection has no report to save
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: retry clears previous records, errors and latest-stage announcement
+    at check (file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:140:10)
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:291:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+
+=== ui-after-alert-scope.log ===
+PASS a held HTTP stream shows six unreported stages, not invented running/completed work
+PASS a received stage is visible while the server still withholds the report
+PASS partial stage detail/reason are visible as inert text before terminal data
+PASS a repeated step updates its record without inflating phase counts
+PASS live progress fits 390px without horizontal clipping
+PASS live progress fits 360px without horizontal clipping
+PASS an unbroken server reason still wraps inside a 360px live-progress card
+PASS skipped and failed stages remain distinct without inventing a conclusion
+PASS six phase records do not become a completed report or persisted case
+PASS only the terminal report replaces progress and commits its real snapshot
+PASS an explicit failure stops the live summary while retaining the actual received record
+PASS failed staged detection has no report to save
+PASS retry clears previous records, errors and latest-stage announcement — {"pending":6,"globalAlerts":1,"scanAlerts":0,"hasLatest":false}
+PASS leaving an observed live scan closes the real SSE request before server completion
+PASS cancelled live stages cannot reappear through back navigation
+PASS HTTP failure retains unreported stages without showing a fabricated completed phase
+PASS target URL is carried in POST, never the application navigation query
+PASS POST retains the exact target needed for collection
+PASS header and tooltip show a minimized URL
+PASS raw target is not persisted in browser key-value storage
+PASS report is completed while local evidence saving is independently pending
+PASS native IndexedDB commits report and screenshot together
+PASS sensitive non-screenshot artifact is deliberately omitted without a download
+PASS local save retains the original assessment unchanged
+PASS recheck uses the private in-memory target
+PASS saving the same snapshot ID is idempotent
+PASS completed report presents separate risk and sufficiency
+PASS screenshot loads through the session-scoped artifact URL
+PASS keyboard selection resolves an inference through its evidence chain
+PASS clicking evidence highlights linked findings in reverse
+PASS workbench fits 390px viewport — horizontal overflow 0px
+PASS workbench fits 360px viewport — horizontal overflow 0px
+PASS report-less EOF exits loading and announces interruption
+PASS expired screenshot explains its absence without losing the report
+PASS expired evidence saves an explicit partial record instead of false complete success
+PASS partial history preserves the report and explicit missing evidence without remote recovery
+PASS partial-save retry adds the missing screenshot without replacing the original assessment
+PASS server failure message is preserved rather than relabeled as interruption
+PASS reload does not restore a private target or silently rerun
+PASS stored screenshot survives reload and temporary endpoint expiry
+PASS direct scan entry without input remains idle
+PASS legacy URL query is not used as scan input
+PASS leaving the workbench aborts the in-flight client request
+PASS back navigation cannot resurrect the previous private target
+PASS blocked: save failure preserves the completed visible report
+PASS blocked: explicit retry commits one complete local copy without re-analysis
+PASS blocked: user can remove the local report and image without losing the current view
+PASS abort: save failure preserves the completed visible report
+PASS artifact-write abort rolls back both report and image
+PASS abort: explicit retry commits one complete local copy without re-analysis
+PASS abort: user can remove the local report and image without losing the current view
+PASS saved-result link opens the correct case-specific Blob history view
+PASS leaving history releases its object URL
+PASS case library lists newer detection first
+PASS local keyword search shows an honest no-match state
+PASS risk filter uses the original model assessment
+PASS case library fits 390px viewport
+PASS case library fits 360px viewport
+PASS cancelling library deletion keeps the case and image
+PASS library deletion commits before removing the row
+PASS review requires a reason before submitting
+PASS marking creates one pending event without changing the machine assessment
+PASS pending view contains flagged cases
+PASS an unresolved flag is not presented as a completed correction
+PASS personal correction is appended and the original model risk stays visible — {"eventCount":2,"personalRisk":"no_significant_risk","originalUnchanged":true,"visibleOriginalRisk":1}
+PASS review reason is inert text, not executable markup
+PASS completed correction view keeps original risk and personal status separate
+PASS reopening preserves access to previous completed opinions
+PASS upholding appends a fourth event and keeps all previous opinions
+PASS history reuses keyboard finding-to-evidence linkage
+PASS history retains reverse evidence linkage
+PASS history fits 390px viewport
+PASS history fits 360px viewport
+PASS reloaded history displays stored bytes after temporary endpoint expiry
+PASS review status and append-only history survive reload
+PASS history performs no scan, model proxy or temporary artifact request
+PASS export requires explicit sensitive-content confirmation
+PASS downloaded package contains the actual original assessment, PNG and ordered opinions
+PASS download removes sensitive raw-URL references without modifying the stored snapshot
+PASS UI duplicate import preserves all local opinions and original risk
+PASS detail deletion removes report, image and review events before showing empty library
+PASS file-picker import restores a deleted case, PNG and four opinions
+PASS package roundtrip does not call scan or temporary artifact APIs
+PASS invalid file-picker input leaves the restored case intact
+PASS dense imported package opens an actually rendered indexed workbench
+PASS deleted or unknown local IDs never fall back to server history
+PASS storage denial is not mislabeled as an empty library
+PASS library read can recover without a scan
+ALL-PASS (88 browser assertions)
+
+
+=== review-terminal-red.log ===
+PASS a held HTTP stream shows six unreported stages, not invented running/completed work
+PASS a received stage is visible while the server still withholds the report
+PASS partial stage detail/reason are visible as inert text before terminal data
+PASS a repeated step updates its record without inflating phase counts
+PASS live progress fits 390px without horizontal clipping
+PASS live progress fits 360px without horizontal clipping
+PASS an unbroken server reason still wraps inside a 360px live-progress card
+PASS skipped and failed stages remain distinct without inventing a conclusion
+PASS six phase records do not become a completed report or persisted case
+PASS only the terminal report replaces progress and commits its real snapshot
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: a failed validation phase is not a stream terminal while the report may still arrive ({"summary":"核验已停止 · 已收到 2 / 6 条阶段记录最新记录：报告校验 · 失败","alerts":1})
+    at check (file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:140:10)
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:287:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+
+=== fixed-types.log ===
+(exit 0, no output)
+
+=== fixed-lint.log ===
+(exit 0, no output)
+
+=== fixed-build.log ===
+▲ Next.js 16.4.3 (Turbopack)
+✓ Running next.config.ts took 41ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.8s
+  Running TypeScript ...
+  Finished TypeScript in 4.4s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/10) ...
+  Generating static pages using 1 worker (2/10) 
+  Generating static pages using 1 worker (4/10) 
+  Generating static pages using 1 worker (7/10) 
+✓ Generating static pages using 1 worker (10/10) in 407ms
+Turbopack build encountered 1 warning:
+./lib/artifacts/store.ts:216:18
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m214 |[0m       [36mconst[0m root = [36mawait[0m [36mthis[0m.rootDirectory();
+  [90m215 |[0m       [36mconst[0m extension = metadata.mediaType === [32m"image/png"[0m ? [32m"png"[0m : [32m"txt"[0m;
+[33m[1m>[0m [90m216 |[0m       filePath = path.join(root, [32m`[0m${id[32m}.[0m${extension[32m}`[0m);
+  [90m    |[0m                  [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m217 |[0m       [36mawait[0m writeFile(filePath, buffer, { flag: [32m"wx"[0m, mode: [35m0o600[0m });
+  [90m218 |[0m       signal?.throwIfAborted();
+  [90m219 |[0m       [36mif[0m ([36mthis[0m.sessions.get(taskId) !== session || session.expiresAt <= [36mthis[0m.now()) {
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./lib/artifacts/store.ts
+    ./app/api/scans/[id]/artifacts/[artifactId]/route.ts
+
+
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/scan
+├ ƒ /api/scans/[id]/artifacts/[artifactId]
+├ ƒ /api/text
+├ ○ /cases
+├   /cases/[id]
+│ └ ◐ /cases/[id]
+├ ○ /scan
+└ ○ /text
+
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+
+
+=== fixed-ui.log ===
+PASS a held HTTP stream shows six unreported stages, not invented running/completed work
+PASS a received stage is visible while the server still withholds the report
+PASS partial stage detail/reason are visible as inert text before terminal data
+PASS a repeated step updates its record without inflating phase counts
+PASS live progress fits 390px without horizontal clipping
+PASS live progress fits 360px without horizontal clipping
+PASS an unbroken server reason still wraps inside a 360px live-progress card
+PASS skipped and failed stages remain distinct without inventing a conclusion
+PASS six phase records do not become a completed report or persisted case
+PASS only the terminal report replaces progress and commits its real snapshot
+PASS a failed validation phase is not a stream terminal while the report may still arrive — {"summary":"核验进行中 · 已收到 2 / 6 条阶段记录最新记录：报告校验 · 失败","alerts":0}
+PASS report-less EOF confirms failure and preserves its specific server reason
+PASS failed staged detection has no report to save
+PASS retry clears previous records, errors and latest-stage announcement — {"pending":6,"globalAlerts":1,"scanAlerts":0,"hasLatest":false}
+PASS leaving an observed live scan closes the real SSE request before server completion
+PASS cancelled live stages cannot reappear through back navigation
+PASS failed-validation then report does not leave a stale fatal retry message
+PASS a returned invalid report is labelled unvalidated and never treated as clean completion
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: invalid returned reports retain the existing no-local-save boundary
+    at check (file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:140:10)
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:337:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+
+=== ui-after-terminal-and-save-scope.log ===
+PASS a held HTTP stream shows six unreported stages, not invented running/completed work
+PASS a received stage is visible while the server still withholds the report
+PASS partial stage detail/reason are visible as inert text before terminal data
+PASS a repeated step updates its record without inflating phase counts
+PASS live progress fits 390px without horizontal clipping
+PASS live progress fits 360px without horizontal clipping
+PASS an unbroken server reason still wraps inside a 360px live-progress card
+PASS skipped and failed stages remain distinct without inventing a conclusion
+PASS six phase records do not become a completed report or persisted case
+PASS only the terminal report replaces progress and commits its real snapshot
+PASS a failed validation phase is not a stream terminal while the report may still arrive — {"summary":"核验进行中 · 已收到 2 / 6 条阶段记录最新记录：报告校验 · 失败","alerts":0}
+PASS report-less EOF confirms failure and preserves its specific server reason
+PASS failed staged detection has no report to save
+PASS retry clears previous records, errors and latest-stage announcement — {"pending":6,"globalAlerts":1,"scanAlerts":0,"hasLatest":false}
+PASS leaving an observed live scan closes the real SSE request before server completion
+PASS cancelled live stages cannot reappear through back navigation
+PASS failed-validation then report does not leave a stale fatal retry message
+PASS a returned invalid report is labelled unvalidated and never treated as clean completion
+PASS invalid returned reports retain the existing no-local-save boundary — {"message":"i保存失败报告结构校验未通过，未保存到本机 当前报告仍可查看；已存在的副本不受失败事务覆盖。重试保存清除本机副本","databases":[]}
+PASS HTTP failure retains unreported stages without showing a fabricated completed phase
+PASS target URL is carried in POST, never the application navigation query
+PASS POST retains the exact target needed for collection
+PASS header and tooltip show a minimized URL
+PASS raw target is not persisted in browser key-value storage
+PASS report is completed while local evidence saving is independently pending
+PASS native IndexedDB commits report and screenshot together
+PASS sensitive non-screenshot artifact is deliberately omitted without a download
+PASS local save retains the original assessment unchanged
+PASS recheck uses the private in-memory target
+PASS saving the same snapshot ID is idempotent
+PASS completed report presents separate risk and sufficiency
+PASS screenshot loads through the session-scoped artifact URL
+PASS keyboard selection resolves an inference through its evidence chain
+PASS clicking evidence highlights linked findings in reverse
+PASS workbench fits 390px viewport — horizontal overflow 0px
+PASS workbench fits 360px viewport — horizontal overflow 0px
+PASS report-less EOF exits loading and announces interruption
+PASS expired screenshot explains its absence without losing the report
+PASS expired evidence saves an explicit partial record instead of false complete success
+PASS partial history preserves the report and explicit missing evidence without remote recovery
+PASS partial-save retry adds the missing screenshot without replacing the original assessment
+PASS server failure message is preserved rather than relabeled as interruption
+PASS reload does not restore a private target or silently rerun
+PASS stored screenshot survives reload and temporary endpoint expiry
+PASS direct scan entry without input remains idle
+PASS legacy URL query is not used as scan input
+PASS leaving the workbench aborts the in-flight client request
+PASS back navigation cannot resurrect the previous private target
+PASS blocked: save failure preserves the completed visible report
+PASS blocked: explicit retry commits one complete local copy without re-analysis
+PASS blocked: user can remove the local report and image without losing the current view
+PASS abort: save failure preserves the completed visible report
+PASS artifact-write abort rolls back both report and image
+PASS abort: explicit retry commits one complete local copy without re-analysis
+PASS abort: user can remove the local report and image without losing the current view
+PASS saved-result link opens the correct case-specific Blob history view
+PASS leaving history releases its object URL
+PASS case library lists newer detection first
+PASS local keyword search shows an honest no-match state
+PASS risk filter uses the original model assessment
+PASS case library fits 390px viewport
+PASS case library fits 360px viewport
+PASS cancelling library deletion keeps the case and image
+PASS library deletion commits before removing the row
+PASS review requires a reason before submitting
+PASS marking creates one pending event without changing the machine assessment
+PASS pending view contains flagged cases
+PASS an unresolved flag is not presented as a completed correction
+PASS personal correction is appended and the original model risk stays visible — {"eventCount":2,"personalRisk":"no_significant_risk","originalUnchanged":true,"visibleOriginalRisk":1}
+PASS review reason is inert text, not executable markup
+PASS completed correction view keeps original risk and personal status separate
+PASS reopening preserves access to previous completed opinions
+PASS upholding appends a fourth event and keeps all previous opinions
+PASS history reuses keyboard finding-to-evidence linkage
+PASS history retains reverse evidence linkage
+PASS history fits 390px viewport
+PASS history fits 360px viewport
+PASS reloaded history displays stored bytes after temporary endpoint expiry
+PASS review status and append-only history survive reload
+PASS history performs no scan, model proxy or temporary artifact request
+PASS export requires explicit sensitive-content confirmation
+PASS downloaded package contains the actual original assessment, PNG and ordered opinions
+PASS download removes sensitive raw-URL references without modifying the stored snapshot
+PASS UI duplicate import preserves all local opinions and original risk
+PASS detail deletion removes report, image and review events before showing empty library
+PASS file-picker import restores a deleted case, PNG and four opinions
+PASS package roundtrip does not call scan or temporary artifact APIs
+PASS invalid file-picker input leaves the restored case intact
+PASS dense imported package opens an actually rendered indexed workbench
+PASS deleted or unknown local IDs never fall back to server history
+PASS storage denial is not mislabeled as an empty library
+PASS library read can recover without a scan
+ALL-PASS (92 browser assertions)
+
+
+=== final-types.log ===
+(exit 0, no output)
+
+=== final-lint.log ===
+(exit 0, no output)
+
+=== final-sse.log ===
+PASS SSE emits a success report
+PASS SSE emits one terminal report
+PASS reported outcome is distinguished for artifact retention
+PASS a failed validation step can precede a returned report
+PASS warning snapshots settle as reported rather than failed transport
+PASS SSE failure ends with validate=failed
+PASS SSE failure does not fabricate a report
+PASS failed outcome is distinguished for artifact cleanup
+(node:3254966) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/scan-sse.smoke.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/传智杯/veripage/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS timeout aborts the scan signal
+PASS timeout emits failed terminal state
+PASS timeout closes without report
+PASS timed-out outcome is distinguished for artifact cleanup
+PASS request disconnect aborts the scan signal
+PASS cancelled scan emits no report
+PASS cancelled outcome is distinguished for artifact cleanup
+ALL-PASS (15)
+
+
+=== final-preserved.log ===
+PASS diff-check; historical results/dataset/knowledge/user introduction unchanged
+
+

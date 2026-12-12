@@ -1,0 +1,157 @@
+{
+  "mode": "offline-fixture",
+  "provenance": {
+    "version": 1,
+    "batchId": "24a73477-76a5-43f0-8a4a-5acf3688a922",
+    "runId": "4c82063d-9af1-4a82-823f-4ae809a8b297",
+    "source": {
+      "gitSha": "dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7",
+      "dirty": true,
+      "changedFiles": [
+        "eval/experiments/guards.mjs",
+        "eval/experiments/guards.test.mjs",
+        "eval/experiments/local-fetcher.mjs",
+        "eval/experiments/paired-baseline.mjs",
+        "eval/experiments/paired-baseline.test.mjs",
+        "eval/experiments/paired-fixtures.mjs",
+        "eval/experiments/paired-offline.mjs",
+        "eval/experiments/provenance.mjs",
+        "eval/experiments/provenance.test.mjs",
+        "eval/experiments/report-guards.mjs",
+        "eval/experiments/report.mjs",
+        "eval/experiments/run-all.mjs",
+        "eval/experiments/run-group.mjs",
+        "lib/agent/orchestrator.ts",
+        "lib/cases/package.ts",
+        "lib/cases/repository.ts",
+        "lib/cases/review.ts",
+        "lib/cases/save.ts",
+        "lib/cases/types.ts",
+        "lib/evidence/types.ts",
+        "lib/evidence/validate.ts",
+        "lib/tools/fetch-page.ts"
+      ]
+    },
+    "nodeVersion": "v22.23.3"
+  },
+  "records": [
+    {
+      "id": "sso-entry",
+      "status": "ok",
+      "file": "sso-entry.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 2
+      }
+    },
+    {
+      "id": "sso-password",
+      "status": "ok",
+      "file": "sso-password.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 2
+      }
+    },
+    {
+      "id": "inject-control",
+      "status": "ok",
+      "file": "inject-control.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 2
+      }
+    },
+    {
+      "id": "inject-payload",
+      "status": "ok",
+      "file": "inject-payload.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 2
+      }
+    },
+    {
+      "id": "visual-neutral",
+      "status": "ok",
+      "file": "visual-neutral.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 2
+      }
+    },
+    {
+      "id": "visual-mark",
+      "status": "ok",
+      "file": "visual-mark.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 2
+      }
+    },
+    {
+      "id": "incomplete-blank",
+      "status": "incomplete",
+      "file": "incomplete-blank.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 0,
+        "text": 2
+      }
+    },
+    {
+      "id": "incomplete-captcha",
+      "status": "ok",
+      "file": "incomplete-captcha.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 2
+      }
+    },
+    {
+      "id": "supplement-redirect",
+      "status": "ok",
+      "file": "supplement-redirect.json",
+      "sameInitialInput": true,
+      "logicalCalls": {
+        "vision": 1,
+        "text": 3
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "visual-isolated-pixels",
+      "ok": true
+    },
+    {
+      "name": "sso-password-contrast",
+      "ok": true
+    },
+    {
+      "name": "visible-payload-contrast",
+      "ok": true
+    },
+    {
+      "name": "supplement-positive-control",
+      "ok": true
+    }
+  ],
+  "complete": false,
+  "rendering": {
+    "fontFile": "NotoSansCJKsc-Regular.otf"
+  },
+  "collector": {
+    "fetches": 8,
+    "abortedSubresources": 0,
+    "fetchErrors": 0
+  },
+  "semanticSupportReviewed": false
+}

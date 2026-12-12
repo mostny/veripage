@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-11",
+  "workflowId": "wf_ec4e081d-107c-48bc-baae-d226bad918fb",
+  "round": 12,
+  "head": "dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7",
+  "delivery": "uncommitted worktree; manual continuation after user interruption",
+  "closedFindings": ["R15"],
+  "nextVersion": "16.4.3",
+  "productChange": "turbopackIgnore comment on runtime-only path.join in FileArtifactStore.save; no runtime logic/config change",
+  "routeTraces": [
+    { "route": "/api/scan", "beforeCount": 843, "afterCount": 214, "removedPaths": 629, "beforeReferencedBytes": 23755526, "afterReferencedBytes": 13566547 },
+    { "route": "/api/scans/[id]/artifacts/[artifactId]", "beforeCount": 744, "afterCount": 115, "removedPaths": 629, "beforeReferencedBytes": 11878687, "afterReferencedBytes": 1689708 }
+  ],
+  "union": { "beforeCount": 1742, "afterCount": 1113, "beforeReferencedBytes": 56785259, "afterReferencedBytes": 46596280 },
+  "preservation": { "thirdPartyDependencyPathsUnchanged": true, "generatedKnowledgeAssetsRetained": 3, "missingFilesInImpactedTraces": 0, "tracedContentReadByInventory": false },
+  "checks": [
+    { "name": "compiled-class-production-http-final", "assertions": 16, "exitCode": 0 },
+    { "name": "source-artifact-store", "assertions": 35, "exitCode": 0 },
+    { "name": "typescript", "exitCode": 0 },
+    { "name": "full-eslint", "exitCode": 0 },
+    { "name": "production-build", "exitCode": 0, "wholeProjectWarning": false },
+    { "name": "trace-comparison-and-preserved-history-json-links", "exitCode": 0 }
+  ],
+  "actualOutcomes": [
+    "non-runtime Git/docs/eval and source paths leave the two affected NFTs",
+    "compiled class actually writes and reads PNG/text at runtime, preserving 0700/0600 and ownership boundaries",
+    "compiled removal and injected-clock expiry delete real files",
+    "production GET reads exact data from the production shared instance; bad/absent/cross-task cookies do not retrieve it",
+    "compiled scan route loads its generated knowledge assets and rejects a private IP before capture/models",
+    "synthetic credentials transferred via private IPC and used on loopback HTTP, not printed",
+    "previous UI/SSE/D4 work retained without rerunning unrelated suites after interruption"
+  ],
+  "review": { "sessionId": "ses_e348a700dffeq7MtKZq9XobfLI", "result": "no reliable trace/runtime regression or test misproof found", "scope": "read-only source, manifests and existing logs; not an independent rerun" },
+  "nativeRoundReport": { "accepted": false, "error": "A delivered goal round is required for a report", "resumeStatus": "resume_pending", "handoff": "R15 complete; native old R15 nextAction must be reconciled with this delivery and checkpoint before D4 read-only conditions" },
+  "artifacts": { "baseline": "before.json", "after": "after.json", "comparison": "comparison.json", "inventoryScript": "checks/trace-inventory.mjs", "logs": "evidence.txt" },
+  "limits": ["referenced path stat bytes are not archive/Docker image size", "Docker still copies whole builder app and was not built here", "no prior public leak conclusion", "not R10 arbitrary-public-URL isolation acceptance"],
+  "notPerformed": ["real business model call", "untrusted target navigation", "new dependency", "Docker image build", "public preview or deployment", "main repository commit or push"],
+  "nextAction": "D4 free read-only endpoint/auth-condition/current-price check, then explicit inference budget; R10 scope/environment separate"
+}

@@ -7,10 +7,12 @@
  * - sampleId 在组内唯一（拒绝重复行）、与当前数据集 id/url/category 一一对应（拒绝跨批/异版混入）；
  * - 记录的 group 字段必须与文件组别一致（拒绝跨组混入）；
  * - 覆盖完整：组内唯一 sampleId 数 = 数据集规模（61）；
- * - summary 与从记录重算的 overall / byCategory / byGroup / latency 完全一致（拒绝旧行+新行的混批产物）。
+ * - summary 的效果、耗时、逻辑调用/token 与存储的逐样本结构引用/校验计数一致。
+ *   结构计数复算不等于独立重做证据可达性或语义支持校验。
  */
 
 import { summarizeByCategory, summarizeByGroupField, summarizeRecords, latencyStats } from "./metrics.mjs";
+import { validateBatchId } from "./provenance.mjs";
 
 /** 结构化深比较（数字/字符串/布尔/null/数组/普通对象；用于 summary 与重算值的一致性断言） */
 export function deepEqual(a, b) {
@@ -31,6 +33,47 @@ export function deepEqual(a, b) {
   return true;
 }
 
+/** New metadata is mandatory as a whole; absence is reserved for all-legacy records. */
+export function validateRunProvenance(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return ["缺少来源元数据 provenance"];
+  const errors = [];
+  if (value.version !== 1) errors.push("不支持的 provenance.version");
+  for (const field of ["batchId", "runId"]) {
+    try { validateBatchId(value[field]); } catch { errors.push(`无效 provenance.${field}`); }
+  }
+  const source = value.source;
+  if (!source || typeof source !== "object" || Array.isArray(source)) errors.push("缺少 provenance.source");
+  else {
+    if (typeof source.gitSha !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(source.gitSha)) errors.push("无效 provenance.source.gitSha");
+    const paths = source.changedFiles;
+    if (!Array.isArray(paths) || paths.some((p) => typeof p !== "string" || !p.length) || new Set(paths).size !== paths.length) errors.push("无效 provenance.source.changedFiles");
+    if (typeof source.dirty !== "boolean" || (Array.isArray(paths) && source.dirty !== (paths.length > 0))) errors.push("provenance.source.dirty 与改动清单不一致");
+  }
+  if (typeof value.nodeVersion !== "string" || !value.nodeVersion.length) errors.push("缺少 provenance.nodeVersion");
+  return errors;
+}
+
+/** Across groups, new runs must share a batch and the recorded source/runtime state. */
+export function validateExperimentBatch({ summaries }) {
+  const groups = Object.entries(summaries);
+  const modern = groups.filter(([, summary]) => summary && Object.hasOwn(summary, "provenance"));
+  if (modern.length === 0) return []; // Legacy metrics remain readable, with an explicit report caveat.
+  if (modern.length !== groups.length) return ["新批次与未记录来源的历史组混用，拒绝生成报告"];
+  const errors = modern.flatMap(([group, summary]) => validateRunProvenance(summary.provenance).map((e) => `[${group}] ${e}`));
+  if (errors.length) return errors;
+  const first = modern[0][1].provenance;
+  const runIds = new Set();
+  for (const [group, summary] of modern) {
+    const current = summary.provenance;
+    if (current.batchId !== first.batchId) errors.push(`[${group}] provenance.batchId 不同（跨批次混用）`);
+    if (!deepEqual(current.source, first.source)) errors.push(`[${group}] 受测 Git SHA 或源码改动清单不同，拒绝混用`);
+    if (current.nodeVersion !== first.nodeVersion) errors.push(`[${group}] Node 运行时版本不同，拒绝混用`);
+    if (runIds.has(current.runId)) errors.push(`[${group}] provenance.runId 重复，不是独立组运行`);
+    runIds.add(current.runId);
+  }
+  return errors;
+}
+
 /**
  * @param {object} input
  * @param {string} input.group 组名（A/B/C/C-no-vision/C-no-kb）
@@ -49,6 +92,16 @@ export function validateExperimentSet({ group, records, summary, samples }) {
   if (!summary || typeof summary !== "object") {
     errors.push(`${prefix} summary.json 缺失或不可解析（summary 与记录混批的产物拒绝出报告）`);
     return errors;
+  }
+
+  const modern = Object.hasOwn(summary, "provenance") || records.some((r) => r && Object.hasOwn(r, "provenance"));
+  if (modern) {
+    errors.push(...validateRunProvenance(summary.provenance).map((e) => `${prefix} ${e}`));
+    for (const [index, record] of records.entries()) {
+      if (!record || !Object.hasOwn(record, "provenance") || !deepEqual(record.provenance, summary.provenance)) {
+        errors.push(`${prefix} 第 ${index + 1} 行来源与 summary.provenance 不一致（缺失/混批/不同次运行）`);
+      }
+    }
   }
 
   const sampleById = new Map(samples.map((s) => [s.id, s]));
@@ -118,6 +171,50 @@ export function validateExperimentSet({ group, records, summary, samples }) {
       errors.push(`${prefix} summary 缺少 ${section} 段`);
     } else if (!deepEqual(value, summary[section])) {
       errors.push(`${prefix} summary.${section} 与按记录重算的结果不一致（记录与 summary 混批/被改动）`);
+    }
+  }
+
+  const counterValues = {
+    text: okRecords.map((r) => r.calls?.chat),
+    vision: okRecords.map((r) => r.calls?.vision),
+    promptTokens: okRecords.map((r) => r.tokens?.prompt),
+    completionTokens: okRecords.map((r) => r.tokens?.completion),
+    finishLength: okRecords.map((r) => r.finishLength),
+  };
+  for (const [field, values] of Object.entries(counterValues)) {
+    if (values.some((v) => !Number.isInteger(v) || v < 0)) {
+      errors.push(`${prefix} 记录中缺少合法的 counters.${field} 计数，不能报告为 0`);
+    } else if (summary.counters?.[field] !== values.reduce((sum, v) => sum + v, 0)) {
+      errors.push(`${prefix} summary.counters.${field} 与逐条记录合计不一致`);
+    }
+  }
+
+  if (group === "C" || group === "C-no-vision" || group === "C-no-kb") {
+    const supports = okRecords
+      .filter((r) => r.cDetail?.findingSupport)
+      .map((r) => ({ sampleId: r.sampleId, ...r.cDetail.findingSupport }));
+    if (supports.length !== okRecords.length || supports.some((s) =>
+      !Number.isInteger(s.total) || s.total < 0 || !Number.isInteger(s.supported) ||
+      s.supported < 0 || s.supported > s.total || !Array.isArray(s.unsupported))) {
+      errors.push(`${prefix} 记录缺少合法的 evidenceSupport 结构计数`);
+      return errors;
+    }
+    const findings = supports.reduce((sum, s) => sum + s.total, 0);
+    const supported = supports.reduce((sum, s) => sum + s.supported, 0);
+    const evidenceSupport = {
+      samplesWithFindings: supports.filter((s) => s.total > 0).length,
+      findings,
+      supported,
+      rate: findings === 0 ? null : Number((supported / findings).toFixed(4)),
+      unsupportedBySample: supports
+        .filter((s) => s.unsupported.length > 0)
+        .map((s) => ({ sampleId: s.sampleId, unsupported: s.unsupported })),
+    };
+    if (!deepEqual(summary.evidenceSupport, evidenceSupport)) {
+      errors.push(`${prefix} summary.evidenceSupport 与已存逐样本结构引用计数不一致`);
+    }
+    if (summary.validateOk !== okRecords.filter((r) => r.cDetail?.validateOk).length) {
+      errors.push(`${prefix} summary.validateOk 与逐条记录不一致`);
     }
   }
   return errors;

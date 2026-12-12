@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-11",
+  "workflowId": "wf_ec4e081d-107c-48bc-baae-d226bad918fb",
+  "round": 2,
+  "head": "dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7",
+  "delivery": "uncommitted working-tree changes, preserving round 1",
+  "closedFindings": ["R13", "R04"],
+  "changedFiles": ["app/scan-input.tsx", "app/layout.tsx", "app/page.tsx", "app/scan/page.tsx", "eval/workbench.e2e.mjs", "README.md", "docs/framework.md"],
+  "checks": [
+    { "name": "typegen", "exitCode": 0 },
+    { "name": "typescript-no-emit", "exitCode": 0 },
+    { "name": "production-build", "exitCode": 0 },
+    { "name": "full-eslint", "exitCode": 0 },
+    { "name": "workbench-production-browser", "exitCode": 0, "assertions": 19 },
+    { "name": "text-production-browser", "exitCode": 0, "assertions": 35 },
+    { "name": "diff-check", "exitCode": 0 },
+    { "name": "historical-results-unchanged", "exitCode": 0 },
+    { "name": "user-project-introduction-unchanged", "exitCode": 0 }
+  ],
+  "beforeFix": {
+    "exitCode": 1,
+    "failure": "target URL is carried in POST, never the application navigation query",
+    "target": "previous production UI, unchanged since audited code baseline"
+  },
+  "review": {
+    "sessionId": "ses_e367cd1c3ffe0mM3xulxsPUFxj",
+    "confirmedDefects": 0,
+    "coverageSuggestion": "legacy query does not trigger scan POST",
+    "suggestionImplemented": true,
+    "limitation": "reviewer Git directory query failed; primary verified working-tree diff and runtime"
+  },
+  "scope": "real local production browser with mock scan/artifact/text APIs; no real model, untrusted target or deployment",
+  "limitations": ["known query-parameter minimization is not universal sensitive-data removal", "legacy external URL/history cannot be retroactively erased", "current cases are still not locally persisted"],
+  "evidence": "evidence.txt",
+  "nativeRoundReport": { "accepted": false, "error": "A delivered goal round is required for a report", "observedGoalState": "paused / queued_user_input", "handoff": "persisted artifacts and task checkpoint; resume in next native admission" },
+  "nextAction": "D2 IndexedDB save/necessary artifact capture/save states, then local cases list and historical detail"
+}

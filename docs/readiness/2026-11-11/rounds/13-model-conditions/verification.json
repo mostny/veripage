@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-11", "workflowId": "wf_ec4e081d-107c-48bc-baae-d226bad918fb", "round": 13,
+  "head": "dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7",
+  "purpose": "free read-only model configuration/price conditions; R15 retained",
+  "context": "current cloud production launch context, not Windows/deployed account",
+  "configuration": { "envFiles": 0, "baseConfigured": false, "textModelConfigured": false, "visionModelConfigured": false, "apiKeyConfigured": false, "authentication": "not-checked" },
+  "bitwarden": { "cliVersion": "2.1.0", "projectIdProvided": false, "accessTokenPresentInToolProcess": false, "projectLookupAttemptExitCode": 1, "projectLookupResult": "machine-access-token-required", "projectAuthenticationPerformed": false, "secretsListed": false },
+  "checks": [
+    { "name": "local-metadata", "exitCode": 0, "artifact": "config-status.json" },
+    { "name": "synthetic-redaction-and-scope", "assertionGroups": 4, "exitCode": 0 },
+    { "name": "quota-status-synthetic-privacy", "assertionGroups": 4, "exitCode": 0 },
+    { "name": "quota-status-no-key-fixture", "expectedExitCode": 2, "observedExitCode": 2, "requests": 0 },
+    { "name": "targeted-eslint", "exitCode": 0 }
+  ],
+  "facts": { "candidate": "step-5-preview", "multimodalDocumented": true, "openApiRmbPerMillion": { "uncached": 7, "cachedPublic": 0.70, "output": 20 }, "planMonthlyRmb": [49,99,199,699], "organizationKeyPlanUnsupported": true, "independentPlanOnlyKeyRequirementEstablished": false },
+  "codeObservations": ["vision omits max_tokens", "adapter defaults to one retry", "no provider/model/effort/cap changed"],
+  "research": { "sessionId": "ses_e345ec517ffe6jKhehJHAaqMF0", "scope": "official public Plan documents, no login or inference", "primaryCrossChecks": ["model", "API prices", "image-token caveat", "Plan prices", "usage", "organization Key restriction"] },
+  "decisions": { "status": "authorized-existing-plan-awaiting-credential-access", "channel": "step-plan", "budget": "existing authorized quota only; up to nine pairs/45 inference requests/max_tokens6000/retries0, first one case", "purchasesApproved": false, "credentialInjection": "bitwarden-project" },
+  "inferenceRequests": 0, "accountAuthenticationRequests": 0,
+  "notPerformed": ["real inference", "secret listing", "subscription/trial/topup purchase", "provider/model switch", "deployment", "main repo commit/push", "R15/UI/SSE/D4 experiment rerun"],
+  "artifacts": { "metadata": "config-status.json", "bitwardenLookup": "bws-status.json", "sources": "sources.json", "proposal": "budget-proposal.json", "evidence": "evidence.txt", "quotaStatusSyntheticChecks": "checks/plan-status.test.mjs" },
+  "nextAction": "wait for safe BWS machine-token injection and VeriPage project ID/access, then verify scoped project/config/quota before approved bounded inference; R10 separate"
+}

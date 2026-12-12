@@ -41,7 +41,25 @@ function check(name: string, condition: boolean): void {
   check("reported outcome is distinguished for artifact retention", settled === "reported");
 }
 
-// Unexpected failure: an explicit failed terminal event, never a fake report.
+// A validation step may fail even when the runner still returns an inspectable warning snapshot.
+{
+  let settled = "";
+  const response = createScanSseResponse(
+    new Request("http://veripage.local/api/scan", { method: "POST" }),
+    "https://example.test/",
+    async (_url, emit) => {
+      emit({ type: "step", step: "validate", state: "failed", reason: "fixture evidence binding failed" });
+      return { ...snapshot, coverage: [{ step: "validate", state: "failed" }] };
+    },
+    { taskId: "task-validation-warning", timeoutMs: 500, onSettled: (outcome) => { settled = outcome; } },
+  );
+  const result = await events(response);
+  const failedStep = result.findIndex((event) => event.type === "step" && event.state === "failed");
+  check("a failed validation step can precede a returned report", failedStep >= 0 && result.findIndex((event) => event.type === "report") > failedStep);
+  check("warning snapshots settle as reported rather than failed transport", settled === "reported");
+}
+
+// Unexpected thrown failure: failed step followed by EOF, never a fake report.
 {
   let settled = "";
   const response = createScanSseResponse(

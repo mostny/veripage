@@ -1,0 +1,17 @@
+{
+  "retrievedOn": "2026-11-11",
+  "method": "anonymous official documentation, no account login or inference",
+  "sources": [
+    { "url": "https://platform.stepfun.com/", "fact": "official entry links Step5 and Step Plan" },
+    { "url": "https://platform.stepfun.com/docs/zh/guides/models/step-5-preview", "fact": "text/image/video, 1M context, 64k output, default max_tokens not restricted" },
+    { "url": "https://platform.stepfun.com/docs/zh/guides/pricing/details.md", "fact": "Step5 OpenAPI RMB per million: input7, cached0.70, output20; older cached-rate exceptions" },
+    { "url": "https://platform.stepfun.com/docs/zh/guides/developer/image-chat.md", "fact": "legacy169-image-token example is not Step5 actual usage" },
+    { "url": "https://platform.stepfun.com/docs/zh/step-plan/pricing.md", "fact": "monthly49/99/199/699; quotas400M/1600M/8000M/40000M Credits; Step5 weekday09-12/14-18 Beijing2x with legacy exceptions" },
+    { "url": "https://platform.stepfun.com/docs/zh/step-plan/usage.md", "fact": "authenticated GET usage returns account quota snapshot, not per-call details" },
+    { "url": "https://platform.stepfun.com/docs/zh/guides/organization/api-keys.md", "fact": "organization project Key cannot use Step Plan; OpenAPI consumes organization Credit" },
+    { "url": "https://platform.stepfun.com/docs/zh/step-plan/quick-start.md", "fact": "platform API Key used; no independent Plan-only Key requirement established" },
+    { "url": "https://platform.stepfun.com/docs/zh/step-plan/tool-integrations.md", "fact": "Agent/IDE integrations, not a coding-only restriction" },
+    { "url": "https://platform.stepfun.com/docs/zh/agreement/step-plan.md", "fact": "official supported/adapted interface and environment terms apply" }
+  ],
+  "limits": ["not account entitlement or balance", "checkout promotions not verified", "precise exhaustion error/automatic handling not established", "no actual image token measurement"]
+}

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
+import { ScanInputProvider } from "./scan-input";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,7 +25,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="zh-CN"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-neutral-950">{children}</body>
+      <body className="min-h-full flex flex-col bg-neutral-950">
+        <Suspense fallback={<main className="min-h-screen bg-[#07111d] p-8 text-sm text-slate-400" role="status">正在载入工作台…</main>}>
+          <ScanInputProvider>{children}</ScanInputProvider>
+        </Suspense>
+      </body>
     </html>
   );
 }

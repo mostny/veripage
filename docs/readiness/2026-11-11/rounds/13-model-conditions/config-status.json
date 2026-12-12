@@ -1,0 +1,23 @@
+{
+  "target": "current-cloud-session-production-launch-context",
+  "envFilePaths": [],
+  "envLoadErrors": 0,
+  "endpoint": {
+    "configured": false,
+    "validHttpUrl": false,
+    "origin": null,
+    "pathClass": "unset",
+    "hasInlineCredentialsOrQuery": false
+  },
+  "models": {
+    "text": null,
+    "vision": null,
+    "reserved": null
+  },
+  "apiKeyConfigured": false,
+  "apiKeyIsPlaceholder": false,
+  "credentialSource": "none",
+  "configuredAnalyzerMaxTokens": null,
+  "authentication": "not-checked",
+  "inferenceRequests": 0
+}

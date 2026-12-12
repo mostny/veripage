@@ -1,0 +1,266 @@
+VeriPage round 4: local case library and history
+Starting HEAD dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7; uncommitted worktree
+Trusted task-owned loopback production UI, fresh browser contexts, controlled API fixtures.
+
+=== build.log ===
+▲ Next.js 16.4.3 (Turbopack)
+✓ Running next.config.ts took 146ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 7.6s
+  Running TypeScript ...
+  Finished TypeScript in 6.9s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/10) ...
+  Generating static pages using 1 worker (2/10) 
+  Generating static pages using 1 worker (4/10) 
+Error: Route "/cases/[id]": Next.js encountered URL data `usePathname()` in a Client Component outside of `<Suspense>`.
+
+This blocks prerendering because the value is only available at runtime.
+
+Ways to fix this:
+  - [stream] Wrap the component in `<Suspense fallback={...}>` so the hook value streams in after prerendering
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-client-hook
+    at <unknown> (app/scan-input.tsx:14:37)
+    at body (<anonymous>)
+    at html (<anonymous>)
+  12 |
+  13 | /** Root-layout-local handoff: never serialized into a route or browser storage. */
+> 14 | export function ScanInputProvider({ children }: { children: ReactNode }) {
+     |                                     ^
+  15 |   const [targetUrl, setTargetUrl] = useState("");
+  16 |   const pathname = usePathname();
+  17 |   const previousPathname = useRef(pathname); {
+  digest: 'CLIENT_HOOK_DYNAMIC'
+}
+To get a more detailed stack trace and pinpoint the issue, try one of the following:
+  - Start the app in development mode by running `next dev`, then open "/cases/[id]" in your browser to investigate the error.
+  - Rerun the production build with `next build --debug-prerender` to generate better stack traces.
+Error occurred prerendering page "/cases/[id]". Read more: https://nextjs.org/docs/messages/prerender-error
+Export encountered an error on /cases/[id]/page: /cases/[id], exiting the build.
+⨯ Next.js build worker exited with code: 1 and signal: null
+Turbopack build encountered 1 warning:
+./lib/artifacts/store.ts:216:18
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m214 |[0m       [36mconst[0m root = [36mawait[0m [36mthis[0m.rootDirectory();
+  [90m215 |[0m       [36mconst[0m extension = metadata.mediaType === [32m"image/png"[0m ? [32m"png"[0m : [32m"txt"[0m;
+[33m[1m>[0m [90m216 |[0m       filePath = path.join(root, [32m`[0m${id[32m}.[0m${extension[32m}`[0m);
+  [90m    |[0m                  [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m217 |[0m       [36mawait[0m writeFile(filePath, buffer, { flag: [32m"wx"[0m, mode: [35m0o600[0m });
+  [90m218 |[0m       signal?.throwIfAborted();
+  [90m219 |[0m       [36mif[0m ([36mthis[0m.sessions.get(taskId) !== session || session.expiresAt <= [36mthis[0m.now()) {
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./lib/artifacts/store.ts
+    ./app/api/scans/[id]/artifacts/[artifactId]/route.ts
+
+
+
+
+=== final-browser.log ===
+PASS raw target is not persisted in browser key-value storage
+PASS report is completed while local evidence saving is independently pending
+PASS native IndexedDB commits report and screenshot together
+PASS sensitive non-screenshot artifact is deliberately omitted without a download
+PASS local save retains the original assessment unchanged
+PASS recheck uses the private in-memory target
+PASS saving the same snapshot ID is idempotent
+PASS completed report presents separate risk and sufficiency
+PASS screenshot loads through the session-scoped artifact URL
+PASS keyboard selection resolves an inference through its evidence chain
+PASS clicking evidence highlights linked findings in reverse
+PASS workbench fits 390px viewport — horizontal overflow 0px
+PASS workbench fits 360px viewport — horizontal overflow 0px
+PASS report-less EOF exits loading and announces interruption
+PASS expired screenshot explains its absence without losing the report
+PASS expired evidence saves an explicit partial record instead of false complete success
+/workspace/传智杯/veripage/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/lib/coreBundle.js:63972
+          throw new Error("Please use browser.newContext()");
+                ^
+
+Error: Please use browser.newContext()
+    at _BrowserContext.newPage (/workspace/传智杯/veripage/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/lib/coreBundle.js:63972:17)
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/workbench.e2e.mjs:307:54
+
+Node.js v22.23.3
+
+=== accepted-types.log ===
+(exit 0, no output)
+
+=== accepted-lint.log ===
+(exit 0, no output)
+
+=== accepted-build.log ===
+▲ Next.js 16.4.3 (Turbopack)
+✓ Running next.config.ts took 385ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.3s
+  Running TypeScript ...
+  Finished TypeScript in 4.5s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/10) ...
+  Generating static pages using 1 worker (2/10) 
+  Generating static pages using 1 worker (4/10) 
+  Generating static pages using 1 worker (7/10) 
+✓ Generating static pages using 1 worker (10/10) in 396ms
+Turbopack build encountered 1 warning:
+./lib/artifacts/store.ts:216:18
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m214 |[0m       [36mconst[0m root = [36mawait[0m [36mthis[0m.rootDirectory();
+  [90m215 |[0m       [36mconst[0m extension = metadata.mediaType === [32m"image/png"[0m ? [32m"png"[0m : [32m"txt"[0m;
+[33m[1m>[0m [90m216 |[0m       filePath = path.join(root, [32m`[0m${id[32m}.[0m${extension[32m}`[0m);
+  [90m    |[0m                  [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m217 |[0m       [36mawait[0m writeFile(filePath, buffer, { flag: [32m"wx"[0m, mode: [35m0o600[0m });
+  [90m218 |[0m       signal?.throwIfAborted();
+  [90m219 |[0m       [36mif[0m ([36mthis[0m.sessions.get(taskId) !== session || session.expiresAt <= [36mthis[0m.now()) {
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./lib/artifacts/store.ts
+    ./app/api/scans/[id]/artifacts/[artifactId]/route.ts
+
+
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/scan
+├ ƒ /api/scans/[id]/artifacts/[artifactId]
+├ ƒ /api/text
+├ ○ /cases
+├   /cases/[id]
+│ └ ◐ /cases/[id]
+├ ○ /scan
+└ ○ /text
+
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+
+
+=== accepted-workbench.log ===
+PASS target URL is carried in POST, never the application navigation query
+PASS POST retains the exact target needed for collection
+PASS header and tooltip show a minimized URL
+PASS raw target is not persisted in browser key-value storage
+PASS report is completed while local evidence saving is independently pending
+PASS native IndexedDB commits report and screenshot together
+PASS sensitive non-screenshot artifact is deliberately omitted without a download
+PASS local save retains the original assessment unchanged
+PASS recheck uses the private in-memory target
+PASS saving the same snapshot ID is idempotent
+PASS completed report presents separate risk and sufficiency
+PASS screenshot loads through the session-scoped artifact URL
+PASS keyboard selection resolves an inference through its evidence chain
+PASS clicking evidence highlights linked findings in reverse
+PASS workbench fits 390px viewport — horizontal overflow 0px
+PASS workbench fits 360px viewport — horizontal overflow 0px
+PASS report-less EOF exits loading and announces interruption
+PASS expired screenshot explains its absence without losing the report
+PASS expired evidence saves an explicit partial record instead of false complete success
+PASS partial history preserves the report and explicit missing evidence without remote recovery
+PASS partial-save retry adds the missing screenshot without replacing the original assessment
+PASS server failure message is preserved rather than relabeled as interruption
+PASS reload does not restore a private target or silently rerun
+PASS stored screenshot survives reload and temporary endpoint expiry
+PASS direct scan entry without input remains idle
+PASS legacy URL query is not used as scan input
+PASS leaving the workbench aborts the in-flight client request
+PASS back navigation cannot resurrect the previous private target
+PASS blocked: save failure preserves the completed visible report
+PASS blocked: explicit retry commits one complete local copy without re-analysis
+PASS blocked: user can remove the local report and image without losing the current view
+PASS abort: save failure preserves the completed visible report
+PASS artifact-write abort rolls back both report and image
+PASS abort: explicit retry commits one complete local copy without re-analysis
+PASS abort: user can remove the local report and image without losing the current view
+PASS saved-result link opens the correct case-specific Blob history view
+PASS leaving history releases its object URL
+PASS case library lists newer detection first
+PASS local keyword search shows an honest no-match state
+PASS risk filter uses the original model assessment
+PASS case library fits 390px viewport
+PASS case library fits 360px viewport
+PASS cancelling library deletion keeps the case and image
+PASS library deletion commits before removing the row
+PASS history reuses keyboard finding-to-evidence linkage
+PASS history retains reverse evidence linkage
+PASS history fits 390px viewport
+PASS history fits 360px viewport
+PASS reloaded history displays stored bytes after temporary endpoint expiry
+PASS history performs no scan, model proxy or temporary artifact request
+PASS detail deletion returns to a truthful empty library
+PASS deleted or unknown local IDs never fall back to server history
+PASS storage denial is not mislabeled as an empty library
+PASS library read can recover without a scan
+ALL-PASS (54 browser assertions)
+
+
+=== accepted-text.log ===
+PASS text page renders heading and textarea
+PASS empty state hint shown before analysis
+PASS no result regions before analysis
+PASS raw-input note explains redacted-only default before submission
+PASS raw-input opt-in checkbox defaults to off
+PASS keyboard Ctrl+Enter submits and renders results
+PASS F01 default submission omits allowRawInput (redacted-only) — {"text":"联系电话 13800138000，邮箱 test@example.com，请尽快回复。"}
+PASS F01 opt-in submission carries allowRawInput: true — {"text":"联系电话 13800138000，邮箱 test@example.com，请尽快回复。","allowRawInput":true}
+PASS aigc verdict shows tendency wording
+PASS aigc verdict shows confidence percent
+PASS aigc verdict lists model caveats
+PASS aigc verdict carries uncertainty disclaimer
+PASS aigc verdict does not assert certainty
+PASS hit list shows types and intervals without original values
+PASS redacted text replaces PII with placeholders
+PASS redaction carries the honest-boundary note
+PASS copy button copies the redacted text
+PASS text page fits 390px viewport — horizontal overflow 0px
+PASS text page fits 360px viewport — horizontal overflow 0px
+PASS home page has a text-line entry card
+PASS entry card navigates to /text
+PASS no uncaught page errors during the journey
+PASS loading state is visible while the request is in flight
+PASS loading indicator states redacted-only mode by default
+PASS loading state clears once results arrive
+PASS error state surfaces the explicit 502 message
+PASS failed analysis renders no verdict at all
+PASS failed analysis leaves the loading state
+PASS F05: Ctrl+Enter during loading is ignored (no extra submission) — submissions=1
+PASS F05: both submissions reached the API (A then B) — submissions=2
+PASS F05: displayed result is B's response
+PASS F05: late stale A response never overwrites B's result
+PASS F05: input stays B after the race
+PASS F05: loading cleared after B's result (stale A cannot resurrect it)
+PASS F05: no uncaught page errors during the race
+ALL-PASS (35 browser assertions)
+
+

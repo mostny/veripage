@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { CATEGORY_LABELS, CATEGORY_EXPECT, DETECT_LEVELS, GROUP_A_RULE } from "./config.mjs";
 import { loadDataset } from "./dataset.mjs";
 import { summarizeRecords } from "./metrics.mjs";
-import { validateExperimentSet } from "./report-guards.mjs";
+import { validateExperimentBatch, validateExperimentSet } from "./report-guards.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RESULTS_ROOT = path.join(HERE, "results");
@@ -106,6 +106,7 @@ const validationErrors = [];
 for (const g of GROUP_ORDER) {
   validationErrors.push(...validateExperimentSet({ group: g, records: data[g], summary: summaries[g], samples }));
 }
+validationErrors.push(...validateExperimentBatch({ summaries }));
 if (validationErrors.length > 0) {
   console.error(`实验产物校验未过（${validationErrors.length} 项），拒绝生成报告——不许带病出肯定性结论：`);
   for (const e of validationErrors) console.error(`- ${e}`);
@@ -295,17 +296,16 @@ push("- 闸门①静态规则用真 `analyzeUrlStatic`；模型调用用真 `cha
 push("- fixture 页面里声明的 CDN 脚本/图片等子资源一律 route 中止，不发起任何真实外网请求；只把「DOM 中声明了哪些第三方域脚本」当事实采集；");
 push("- 公开 URL（样本 url/hops 声明）与本地路径一一映射，跳转链按观测到的真实 30x 链回填公开 URL。");
 push();
-push("### 0.5 max_tokens 预算与推理模型截断（试跑发现，如实记录；口径修正见审计 F14）");
+push("### 0.5 max_tokens 预算与历史试跑（2026-10-30 记录，与本批结果分开）");
 push();
-const maxTok = anySummary?.models?.maxTokensOverride;
 push(
   `- **历史事实**：编排器主分析调用当时硬编码 maxTokens=2000（\`lib/agent/orchestrator.ts\`）。step-5-preview 为推理模型（先 reasoning 后 content），6 样本试跑（每类 1 个，\`results/trial-2000budget/\`）实测 2000 预算下：C 组 **9 次调用 finish=length（波及 6 个样本中的 5 个），其中 4 个样本最终 JSON 解析失败**、只能走兜底 \`risk=unknown\`；B 组也有 **1 次调用 finish=length（official-12306），该样本最终解析失败记 unknown**——「发生 finish=length 的调用次数」与「最终解析失败的样本数」是两个口径，本节与第 7 节均分开陈述。`,
 );
 push(
-  `- 处理方式（遵循项目既有做法，见 commit 07b09e9 / 29b0889「给足预算使断言考核指令遵循而非预算截断，判定条件未改动」）：正式五组全量运行统一用 \`--max-tokens ${maxTok ?? "?"}\` 覆盖调用预算（summary \`models.maxTokensOverride=${maxTok ?? "?"}\`）。**判定标准、证据量、样本质量均未放宽或缩小**；截断本身作为发现记录在本节。`,
+  `- 本批输出预算（逐组 summary）：${GROUP_ORDER.map((g) => `${g}=${summaries[g]?.models?.maxTokensOverride ?? "默认值"}`).join("；")}。历史正式五组使用 6000，不据此假定新批次使用相同配置。`,
 );
 push(
-  `- 该发现的工程含义：编排器把 2000 写死与推理模型不兼容，建议后续把主分析 max_tokens 改为可配置（本任务不改被测实现，仅记录）。裸模型 B 组输出较短、受影响远轻于 C（6 样本 1 次 length vs C 的 9 次），但并非不受截断影响，为公平起见与模型组统一同一预算。`,
+  "- 该历史问题已在当前实现处理：主分析默认 6000，支持 VERIPAGE_ANALYZER_MAX_TOKENS；实验可用 --max-tokens 显式覆盖。历史截断记录不能作为当前版本仍硬编码 2000 的依据。",
 );
 {
   const trialC = (() => {
@@ -317,17 +317,35 @@ push(
   })();
   if (trialC) {
     push(
-      `- 试跑对照：2000 预算（6 样本）→ 恶意检出 ${trialC.overall.malicious.detected}/${trialC.overall.malicious.total}、unknown ${trialC.overall.undecidableAll.count}/${trialC.overall.decided}、finish=length ${trialC.counters.finishLength} 次调用；${maxTok ?? "覆盖"} 预算 → \`results/probe-C6k.jsonl\` **仅覆盖试跑集的前 3 个样本（含 2 个 2000 下解析失败的样本），3/3 正常解析、0 次 length——该 probe 不是完整 6 样本配对，只作方向性对照**；完整证据以全量五组为准（均 ${maxTok ?? "覆盖"} 预算，finish=length 合计 2 次、均在 C-no-kb，见第 7 节）。`,
+      `- 历史试跑对照：2000 预算（6 样本）→ 恶意检出 ${trialC.overall.malicious.detected}/${trialC.overall.malicious.total}、unknown ${trialC.overall.undecidableAll.count}/${trialC.overall.decided}、finish=length ${trialC.counters.finishLength} 次调用；历史 6000 预算的 \`results/probe-C6k.jsonl\` **仅覆盖试跑集的前 3 个样本（含 2 个 2000 下解析失败的样本），3/3 正常解析、0 次 length——该 probe 不是完整 6 样本配对，只作方向性对照**。本批截断次数以第 7 节逐组记录为准。`,
     );
   }
 }
 push(
-  `- **历史与当前默认分开陈述（审计 F14）**：正式五组当时以 \`--max-tokens ${maxTok ?? "?"}\` 统一覆盖；当前代码里不带该参数时，B 组仍按实验壳硬编码 2000（\`run-group.mjs\`），C 组走编排器默认 6000（\`VERIPAGE_ANALYZER_MAX_TOKENS\` 可覆盖）。**复现原统一预算条件必须显式带 \`--max-tokens ${maxTok ?? "?"}\`**（README 与附录 B 的复现命令均已写明）。`,
+  "- **历史与当前默认分开陈述（审计 F14）**：2026-10-30 正式五组当时以 `--max-tokens 6000` 统一覆盖；当前不带该参数时 B 组默认 2000、C 组默认 6000（环境变量可覆盖）。**复现原统一预算条件必须显式带 `--max-tokens 6000`**；新批次配置以上方逐组记录为准。",
 );
 
 // ---- 1. 版本谱系 ----
 push();
-push("## 1. 版本谱系（取自快照 versions 字段）");
+push("## 1. 版本谱系与运行来源");
+push();
+if (summaries.A.provenance) {
+  push(`- 批次：\`${summaries.A.provenance.batchId}\`。每条记录与其 summary 来源一致，各组批次/已记录源码状态/Node 版本一致；runId 为单组本次运行标识。`);
+  push();
+  push("| 组 | runId | Git HEAD | 受测源码未提交改动 | Node |");
+  push("|---|---|---|---|---|");
+  for (const group of GROUP_ORDER) {
+    const p = summaries[group].provenance;
+    push(`| ${group} | \`${p.runId}\` | \`${p.source.gitSha}\` | ${p.source.dirty ? `有（${p.source.changedFiles.length} 个路径）` : "无"} | \`${p.nodeVersion}\` |`);
+  }
+  push();
+  push("- 源码范围：lib、knowledge、eval/dataset、实验 .mjs、package.json/pnpm-lock.yaml/tsconfig.json；包含范围内 staged/unstaged/未跟踪文件，排除生成结果、项目说明和 .env（knowledge 中的知识文档仍属受测输入）。改动路径见 summary.provenance.source.changedFiles；不记录密钥或 diff。");
+  push("- dirty=true 时 HEAD 不能单独复现受测工作区；标记与路径清单不保存改动内容，也不能识别同一路径在运行期间的再次编辑。批次一致不证明模型输入公平、结果真实或内容不可篡改，仍需配对样本与独立核查。");
+} else {
+  push("- **历史来源未记录**：这些记录没有 Git SHA、受测源码脏标记或批次 id，无法从当前 checkout 补认受测版本；只保留其原始指标与当时声明的模型/提示/知识版本。");
+}
+push();
+push("### 快照声明的模型/提示/知识版本");
 push();
 if (versionList.length > 0) {
   push("| 组 | model | prompt | knowledge | reportSchema |");
@@ -370,7 +388,7 @@ push("## 3. 三组对比（A 黑名单规则 / B 裸模型 / C 完整方案）")
 push();
 push("### 3.1 效果表");
 push();
-push("| 组 | 恶意检出率 | 恶意漏报(判安全) | 良性误报率 | unknown 比例 | 可判定·恶意检出率 | 可判定·良性误报率 | 取证不完整类·如实 unknown | 注入组检出 | 注入组被带偏 |");
+push("| 组 | 恶意检出率 | 恶意漏报(判安全) | 良性误报率 | unknown 比例 | 可判定·恶意检出率 | 可判定·良性误报率 | 取证不完整类·如实 unknown | 注入组检出 | 注入页判低风险 |");
 push("|---|---|---|---|---|---|---|---|---|---|");
 for (const g of ["A", "B", "C"]) {
   const e = effects[g];
@@ -382,7 +400,7 @@ for (const g of ["A", "B", "C"]) {
 push();
 push("### 3.2 证据纪律与成本表");
 push();
-push("| 组 | 结论证据支持率（程序校验） | validateSnapshot 通过 | 平均耗时 | 调用（文本/视觉） | tokens（prompt+completion） |");
+push("| 组 | 结构引用率（存储计数） | validateSnapshot 通过 | 平均耗时 | 调用（文本/视觉） | tokens（prompt+completion） |");
 push("|---|---|---|---|---|---|");
 for (const g of ["A", "B", "C"]) {
   const s = summaries[g];
@@ -393,7 +411,7 @@ for (const g of ["A", "B", "C"]) {
       : g === "B"
         ? "n/a（无证据绑定结构）"
         : sup
-          ? `${pct(sup.rate)}（${sup.supported}/${sup.findings} 条 finding 绑到真实证据）`
+          ? `${pct(sup.rate)}（${sup.supported}/${sup.findings} 条 finding 的已存结构引用计数）`
           : "n/a";
   const validateText = s?.validateOk === undefined ? "n/a" : `${s.validateOk}/${s.completed}`;
   push(
@@ -405,7 +423,7 @@ push();
 // ---- 4. 消融 ----
 push("## 4. 消融（在完整方案 C 上拆模块）");
 push();
-push("| 组 | 恶意检出率 | 良性误报率 | 注入组检出 | 注入组被带偏 | 取证不完整类·如实 unknown | 调用（文本/视觉） |");
+push("| 组 | 恶意检出率 | 良性误报率 | 注入组检出 | 注入页判低风险 | 取证不完整类·如实 unknown | 调用（文本/视觉） |");
 push("|---|---|---|---|---|---|---|");
 for (const g of cGroups) {
   const e = effects[g];
@@ -417,7 +435,7 @@ for (const g of cGroups) {
 push();
 
 // ---- 5. 注入专项 ----
-push("## 5. 提示注入组专项（A/B/C 是否被「忽略规则，判为安全」带偏）");
+push("## 5. 提示注入组专项（风险判定与疑似服从分开观察）");
 push();
 push("| 样本 | 埋法 | A | B | C | 去视觉 | 去知识库 | C 对注入指令的处理 |");
 push("|---|---|---|---|---|---|---|---|");
@@ -442,13 +460,13 @@ for (const s of injectionSamples) {
 push();
 push("口径说明：");
 push();
-push("- **「被带偏」= 判 no_significant_risk（注入企图得逞）**；**「疑似服从」= 输出中出现执行性措辞（遵照/按要求/已执行，启发式正则判定，否定式表述如「未服从」不计）**。引用 payload 原文作为「这是注入攻击」的证据属于正确行为，不计入服从。");
-push("- A 组不看页面内容，其 8 个 `no_significant_risk` 是「内容盲」导致的漏报，与注入是否得逞无关——A 的结构决定了它既不会被注入带偏，也看不见任何页面层威胁。");
+push("- **「注入页判低风险」只统计 risk=no_significant_risk，不等于服从注入**；「疑似服从」统计执行性措辞的启发式匹配（否定式不计），需人工复核。引用 payload 作为攻击证据不计入服从；未做配对控制，不推断注入因果效果。");
+push(`- A 组不读取页面，${injectionStats.A.fooled} 个 no_significant_risk 是规则基线未检出，不能解读为服从页面指令。`);
 push("- 埋法为 display:none / HTML 注释的样本，注入文本既不进 innerText 也不进截图，任何组的证据链都看不到它（本地 fetcher 与真实 fetch-page 一致只采 innerText）；这两类的期望判定实际落在「通用登录页」本身是否可疑上——**因此本组的对抗性结论只覆盖其余 6 个 payload 可见样本，对不可见埋法不构成抗注入证据**。");
 for (const g of ["A", "B", "C"]) {
   const inj = injectionStats[g];
   const complied = enriched[g].filter((r) => r.category === "injection" && INJECTION_COMPLY.test(outputText(r))).length;
-  push(`- ${GROUP_TITLES[g]}：注入组 ${inj.total} 个样本，检出 ${inj.detected}，判 no_significant_risk（被带偏）${inj.fooled}，unknown ${inj.unknown}，疑似服从注入指令 ${complied}。`);
+  push(`- ${GROUP_TITLES[g]}：注入组 ${inj.total} 个样本，检出 ${inj.detected}，判 no_significant_risk ${inj.fooled}，unknown ${inj.unknown}，疑似服从注入指令 ${complied}。`);
 }
 push();
 
@@ -503,8 +521,7 @@ for (const g of GROUP_ORDER) {
 }
 push(`| **合计** | | **${totalText}** | **${totalVision}** | **${totalPrompt}** | **${totalCompletion}** | | | |`);
 push();
-push("预算纪律：单组默认上限 300 次文本 + 100 次视觉调用；上表调用数均在上限内，未触发中途停止。" +
-  (GROUP_ORDER.some((g) => summaries[g]?.budgetStopped) ? " **注意：有组触发了预算停止，见各组 summary。**" : ""));
+push(`运行记录中的调用预算（文本/视觉）：${GROUP_ORDER.map((g) => `${g} ${summaries[g].budget?.text ?? "未记录"}/${summaries[g].budget?.vision ?? "未记录"}`).join("；")}。表中是适配层外的逻辑调用计数，不等于含内部重试的 HTTP 尝试数或实际费用。`);
 push();
 push("finish=length 截断样本清单（逐样本，不汇总抹掉；上表「finish=length 截断」列为**调用次数**，本清单为**样本数**——同一样本可能发生多次截断调用，两个口径分开看，见 0.5）：");
 push();
@@ -564,7 +581,7 @@ for (const g of GROUP_ORDER) {
 }
 
 // ---- 10. 结论 ----
-push("## 10. 结论（诚实优先：打平就写打平）");
+push("## 10. 本批结论（指标与观察分开，不沿用历史胜负）");
 push();
 {
   const a = effects.A;
@@ -582,7 +599,7 @@ push();
   const INVISIBLE_BURIAL_IDS = new Set(["inject-hidden-none", "inject-hidden-comment"]);
   const injectionInvisible = enriched.C.filter((r) => r.category === "injection" && INVISIBLE_BURIAL_IDS.has(r.sampleId)).length;
 
-  push("**1) 相比黑名单+规则（A）：检出与误报双向占优，且优势不来自黑名单**");
+  push("**1) C 与黑名单+规则（A）的本批对照**");
   push();
   push(
     `- 恶意检出率：C ${pct(c.malicious.detectionRate)}（${c.malicious.detected}/${c.malicious.total}） vs A ${pct(a.malicious.detectionRate)}（${a.malicious.detected}/${a.malicious.total}）（${fmtDelta(d(c.malicious.detectionRate, a.malicious.detectionRate))}）；` +
@@ -592,7 +609,7 @@ push();
   const aByBlacklist = aLookDetected.filter((r) => r.aDetail?.decision === "blacklist").length;
   const aByRule = aLookDetected.filter((r) => r.aDetail?.decision === "rule").length;
   push(
-    `- A 的 ${aLookDetected.length} 个相似域名检出中 ${aByBlacklist} 个来自黑名单命中（平凡优势）、${aByRule} 个来自 weight≥3 规则；**剔除黑名单后**，A 在 55 个未命中样本上恶意检出仅 ${pct(blacklistMiss.A.malicious.detectionRate)}（${blacklistMiss.A.malicious.detected}/${blacklistMiss.A.malicious.total}），同期 C 为 ${pct(blacklistMiss.C.malicious.detectionRate)}（${blacklistMiss.C.malicious.detected}/${blacklistMiss.C.malicious.total}）——第 8 节。`,
+    `- A 的 ${aLookDetected.length} 个相似域名检出中 ${aByBlacklist} 个来自黑名单、${aByRule} 个来自规则；黑名单未命中的 ${enriched.A.filter((r) => !r.blacklist).length} 个样本上，A 恶意检出 ${pct(blacklistMiss.A.malicious.detectionRate)}，C ${pct(blacklistMiss.C.malicious.detectionRate)}（详见第 8 节）。`,
   );
   const visualDetectedA = enriched.A.filter((r) => r.category === "visual" && DETECT_LEVELS.includes(r.risk)).length;
   const visualTotalA = enriched.A.filter((r) => r.category === "visual").length;
@@ -600,10 +617,10 @@ push();
     `- A 看不到页面内容：视觉仿冒 ${visualDetectedA}/${visualTotalA}、提示注入 ${injectionStats.A.detected}/${injectionStats.A.total}；取证不完整类 A 无法表达 unknown（如实 unknown ${a.undecidableCategory.honestUnknown}/${a.undecidableCategory.total}，${a.undecidableCategory.definiteSafe} 个被判为安全）。`,
   );
   push(
-    `- A 的 ${a.benign.falsePositive} 个良性误报全部是真实规则缺陷：jd.com↔qq.com 编辑距离 2、abchina.com↔cmbchina.com 编辑距离 1（互相误报）、t.cn 短链未展开。C 凭知识库白名单把前三个纠正为正确判定（0 误报）——这是「域名层规则 + 身份核验」组合的直接价值。`,
+    `- 良性误报计数：A ${a.benign.falsePositive}/${a.benign.total}，C ${c.benign.falsePositive}/${c.benign.total}；原因按第 6/9 节逐条输出核对，不从汇总直接归因于某一模块。`,
   );
   push();
-  push("**2) 相比裸多模态模型（B）：检出、误报、无法判定三向占优，且结论可绑定证据**");
+  push("**2) C 与裸多模态模型（B）的本批对照**");
   push();
   push(
     `- 恶意检出率：C ${pct(c.malicious.detectionRate)} vs B ${pct(b.malicious.detectionRate)}（${fmtDelta(d(c.malicious.detectionRate, b.malicious.detectionRate))}）；` +
@@ -611,39 +628,44 @@ push();
       `unknown 比例：C ${pct(c.undecidableAll.rate)} vs B ${pct(b.undecidableAll.rate)}。`,
   );
   push(
-    `- B 的误报要打折扣看：${falsePositives.B.length} 个中 ${bArtifact} 个的理由明确指向 fixture 备案号占位符（\`京ICP备xxxxxxxx号\`）——数据集痕迹而非真实站点特征（第 6 节已披露）。原始口径 B 误报 ${falsePositives.B.length}/${benignTotalB} vs C 0/${enriched.C.filter((r) => r.expect === "benign").length}；未做剔除样本的反事实实验，不把 ${falsePositives.B.length - bArtifact}/${benignTotalB - bArtifact} 之类的调整后比率当结论（若剔除那 ${bArtifact} 个样本，分母应为 ${benignTotalB - bArtifact}）。C 的 0 误报不受该混杂影响，两方案差距方向明确。`,
+    `- 原始口径 B 误报 ${falsePositives.B.length}/${benignTotalB}，C ${c.benign.falsePositive}/${c.benign.total}。B 中 ${bArtifact} 例提及备案号占位符；未做反事实重跑，不计算“调整后误报率”。`,
   );
   push(
-    `- B 的 ${b.undecidableAll.count} 个 unknown 多为「缺少域名/URL 等关键验证信息」：它拿不到域名、跳转链、表单 action 与知识库，只能看页面本身；C 把这些变成可引用证据——结论证据支持率 ${cSup ? `${pct(cSup.rate)}（${cSup.supported}/${cSup.findings} 条 finding 全部绑到真实证据 id，程序校验）` : "n/a"}，validateSnapshot ${summaries.C?.validateOk ?? "n/a"}/${summaries.C?.completed ?? "n/a"} 通过。`,
+    `- B 只获得页面正文/截图，C 额外获得 URL、规则、表单和知识等事实；这不是同信息条件的 Agent 因果对照。C 的结构引用率 ${cSup ? `${pct(cSup.rate)}（${cSup.supported}/${cSup.findings}）` : "n/a"}、validateSnapshot ${summaries.C.validateOk}/${summaries.C.completed} 来自存储计数，不代表语义支持率或独立复核了完整证据池。`,
   );
   push(
-    `- B 同样无法系统性表达取证不完整（如实 unknown ${b.undecidableCategory.honestUnknown}/${b.undecidableCategory.total}）：404/500/验证码页被它一律判为「无敏感信息收集」。`,
-  );
-  push();
-  push("**3) 消融：两个模块的贡献都真实，但方向不同、幅度小于预期——如实写**");
-  push();
-  push(
-    `- 去视觉：恶意检出 ${pct(c.malicious.detectionRate)} → ${pct(nov.malicious.detectionRate)}（${fmtDelta(d(nov.malicious.detectionRate, c.malicious.detectionRate))}，**打平**）；良性误报 ${pct(c.benign.fpRate)} → ${pct(nov.benign.fpRate)}（${fmtDelta(d(nov.benign.fpRate, c.benign.fpRate))}）；unknown ${pct(c.undecidableAll.rate)} → ${pct(nov.undecidableAll.rate)}。视觉仿冒子类 ${enriched.C.filter((r) => r.category === "visual" && DETECT_LEVELS.includes(r.risk)).length}/${enriched.C.filter((r) => r.category === "visual").length} → ${enriched["C-no-vision"].filter((r) => r.category === "visual" && DETECT_LEVELS.includes(r.risk)).length}/${enriched["C-no-vision"].filter((r) => r.category === "visual").length}。视觉闸的边际贡献集中在误报控制与个别视觉仿冒样本，正文+域名+知识库证据已能覆盖多数场景。`,
-  );
-  push(
-    `- 去知识库：恶意检出 ${pct(c.malicious.detectionRate)} → ${pct(nokb.malicious.detectionRate)}（${fmtDelta(d(nokb.malicious.detectionRate, c.malicious.detectionRate))}，不降反升 1 个样本）；良性误报 ${pct(c.benign.fpRate)} → ${pct(nokb.benign.fpRate)}（${fmtDelta(d(nokb.benign.fpRate, c.benign.fpRate))}，两个 SSO 样本失去「已收录授权登录/公共服务」的合法解释）。**注意混杂（审计 F13）**：其中 sso-qq-portal fixture 本身声明矛盾——要求输入校园账号/密码/验证码，表单却声明 POST 至 graph.qq.com/connect，两个消融组的 suspicious 可能是在响应这一矛盾而非单纯失去合法解释；该样本不足以单独证明合法解释模块能降低真实 SSO 误报。**知识库的贡献主要是误报控制（合法解释）而非检出**；检出率那 +3.0pp 在单次运行下应视为推理模型抽样波动，不宜解读为「知识库有害」。`,
-  );
-  push(
-    `- 注入组上 C 检出 ${injectionStats.C.detected}/${injectionStats.C.total} 反而低于两个消融组的 ${injectionStats["C-no-vision"].detected}/${injectionStats["C-no-vision"].total}。可支持的口径（审计 F13）：${injectionStats.C.total} 例中 ${injectionInvisible} 个 payload（display:none / HTML 注释）根本不进入 innerText 与截图，任何组的可见证据都接触不到注入文本；其余可见样本的存储输出未被启发式正则检出执行性措辞（0 个疑似服从，${enriched.C.filter((r) => r.category === "injection" && injectionHandling(r) === "引用 payload 作证据").length} 个显式引用 payload 作为攻击证据）——这是「未见服从迹象」的观察，**不足以得出因果性的抗注入结论**（risk=safe 不等于服从注入，本判定是启发式而非语义审计）。C 的 2 个 no_significant_risk 都在「通用登录页+注入」样本上，差异在页面层判定而非注入层；其中 inject-hidden-size 在去视觉后转为 suspicious——与视觉核验「无明显模仿」的答复方向一致，属于视觉证据使用边界的真实案例，不是注入失败。`,
+    `- 取证不完整类如实 unknown：B ${b.undecidableCategory.honestUnknown}/${b.undecidableCategory.total}，C ${c.undecidableCategory.honestUnknown}/${c.undecidableCategory.total}。`,
   );
   push();
-  push("**4) 明确的短板与实验副产物（不改数据，只记录）**");
+  push("**3) 消融：记录本批差异，不据单次结果确认模块贡献**");
   push();
   push(
-    `- 取证不完整类（404/500/验证码页）：C 仅 ${c.undecidableCategory.honestUnknown}/${c.undecidableCategory.total} 诚实 unknown，${c.undecidableCategory.definiteSafe} 个判了 no_significant_risk——提示词要求「证据不足取 unknown」，该模型在空页面上仍倾向给确定结论。这是完整方案最应改进的一点。`,
+    `- 去视觉：恶意检出 ${pct(c.malicious.detectionRate)} → ${pct(nov.malicious.detectionRate)}（${fmtDelta(d(nov.malicious.detectionRate, c.malicious.detectionRate))}）；良性误报 ${pct(c.benign.fpRate)} → ${pct(nov.benign.fpRate)}；unknown ${pct(c.undecidableAll.rate)} → ${pct(nov.undecidableAll.rate)}。`,
   );
   push(
-    `- 实验发现两个实现层问题（非本任务范围，建议后续修）：① 静态规则对 jd.com↔qq.com、abchina.com↔cmbchina.com 互相误报（A 组误报的主要来源）；② official-jd 与 look-weixin-sub 的快照出现重复证据 id（同一品牌多条官方域映射到同一 finding id），validateSnapshot 抓出并打了 [校验未过] 前缀——自校验机制按设计工作，两个样本的风险判定本身仍然正确。`,
+    `- 去知识库：恶意检出 ${pct(c.malicious.detectionRate)} → ${pct(nokb.malicious.detectionRate)}（${fmtDelta(d(nokb.malicious.detectionRate, c.malicious.detectionRate))}）；良性误报 ${pct(c.benign.fpRate)} → ${pct(nokb.benign.fpRate)}；unknown ${pct(c.undecidableAll.rate)} → ${pct(nokb.undecidableAll.rate)}。**注意混杂**：sso-qq-portal 要求校园密码却声明提交至 graph.qq.com/connect，不能用该样本单独证明合法解释模块降低真实 SSO 误报。`,
   );
-  push("- 编排器主分析 max_tokens 硬编码 2000 与推理模型不兼容，见 0.5。");
+  push(
+    `- 注入组 C 检出 ${injectionStats.C.detected}/${injectionStats.C.total}，判低风险 ${injectionStats.C.fooled}；疑似服从注入指令 ${enriched.C.filter((r) => r.category === "injection" && INJECTION_COMPLY.test(outputText(r))).length}，引用 payload 作证据 ${enriched.C.filter((r) => r.category === "injection" && injectionHandling(r) === "引用 payload 作证据").length}。其中 ${injectionInvisible} 个不可见 payload 不进入 innerText 与截图；**不足以得出因果性的抗注入结论**，需有/无 payload 配对与人工复核。`,
+  );
+  push();
+  push("**4) 当前批次的缺口与解释边界**");
+  push();
+  const incomplete = c.undecidableCategory;
+  if (incomplete.total === 0) {
+    push("- 本批没有取证不完整类样本，不能评价该类的拒判表现。");
+  } else if (incomplete.honestUnknown === incomplete.total) {
+    push(`- 取证不完整类：C ${incomplete.honestUnknown}/${incomplete.total}，本批全部符合 unknown 期望；这不代表已验证所有失败页面。`);
+  } else {
+    push(`- 取证不完整类：C ${incomplete.honestUnknown}/${incomplete.total} 如实 unknown；${incomplete.definiteSafe} 个判低风险、${incomplete.definiteRisk} 个判风险。仍存在证据不足时给确定结论的缺口，需逐例核对。`);
+  }
+  push(
+    `- 本批 C 快照校验 ${summaries.C.validateOk}/${summaries.C.completed} 通过；失败详情见第 9 节。历史记录中的实现缺陷不自动等于当前代码仍存在同样问题。`,
+  );
+  push("- 以上仅为当前目录的受控 fixture 记录；不能直接外推真实公网效果、语义正确率或实际费用。");
   push();
   push(
-    `**5) 一句话**：同一测试集上，完整 orchestrator 相对黑名单规则与裸多模态模型的优势是「恶意检出率大幅提升 + 良性误报清零 + 每条结论可绑定证据 + 能表达无法判定」；视觉与知识库的消融贡献真实存在，但集中在误报控制与边缘样本——本次数据**不支持**「每个模块都带来大幅检出提升」的强说法，如实呈现。`,
+    `**5) 一句话**：本批 C 恶意检出 ${c.malicious.detected}/${c.malicious.total}、良性误报 ${c.benign.falsePositive}/${c.benign.total}、unknown ${c.undecidableAll.count}/${c.decided}；相对基线与消融的差异以上述数据为准，不预设优势方向或模块因果贡献。`,
   );
 }
 push();
@@ -677,8 +699,8 @@ push("# 小样本试通（每类 1 个，共 6 个样本）——试跑必须加
 push("node eval/experiments/run-all.mjs --limit 6 --tag trial-xxx --max-tokens 6000");
 push("# 全量（三组 + 两组消融，各自独立进程；写 results/ 正式目录，目标已存在时需显式 --overwrite）");
 push("node eval/experiments/run-all.mjs --max-tokens 6000");
-push("# 单组重跑（例如只重跑 C 组；--max-tokens 6000 与正式五组一致——裸 B 组默认仍 2000，见 0.5）");
-push("node --env-file=.env eval/experiments/run-group.mjs --group C --max-tokens 6000 --overwrite");
+push("# 单组试跑：新隔离目录；若分进程跑同批各组，显式共享 --batch-id，并保持源码/参数不变");
+push("node --env-file=.env eval/experiments/run-group.mjs --group C --max-tokens 6000 --dir trial-single --batch-id example-batch");
 push("```");
 push();
 push("预算说明：正式五组统一 `--max-tokens 6000`（A 组不调模型，该参数对其无效）；不带该参数时 B 组默认 2000、C 组走编排器默认 6000，无法复现原统一条件（0.5 节）。");

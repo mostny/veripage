@@ -1,0 +1,69 @@
+{
+  "nextVersion": "16.4.3",
+  "routes": [
+    {
+      "manifest": ".next/server/app/api/scan/route.js.nft.json",
+      "beforeCount": 843,
+      "afterCount": 214,
+      "beforeReferencedBytes": 23755526,
+      "afterReferencedBytes": 13566547,
+      "removedCount": 629,
+      "beforeUnusedCategories": {
+        ".git": 246,
+        "docs": 125,
+        "eval": 188,
+        "app": 24,
+        "lib": 24,
+        "knowledge": 3
+      },
+      "afterUnusedCategories": {
+        ".git": 0,
+        "docs": 0,
+        "eval": 0,
+        "app": 0,
+        "lib": 0,
+        "knowledge": 0
+      },
+      "emittedKnowledgeAssetsPreserved": [
+        ".next/server/assets/brands.12ysx9b4ph1-y.json",
+        ".next/server/assets/phish-cases.0wgwl34o7vz-h.json",
+        ".next/server/assets/sso-providers.3-ttrwscfn70m.json"
+      ],
+      "removedDependencyPaths": [],
+      "addedDependencyPaths": []
+    },
+    {
+      "manifest": ".next/server/app/api/scans/[id]/artifacts/[artifactId]/route.js.nft.json",
+      "beforeCount": 744,
+      "afterCount": 115,
+      "beforeReferencedBytes": 11878687,
+      "afterReferencedBytes": 1689708,
+      "removedCount": 629,
+      "beforeUnusedCategories": {
+        ".git": 246,
+        "docs": 125,
+        "eval": 188,
+        "app": 24,
+        "lib": 24,
+        "knowledge": 3
+      },
+      "afterUnusedCategories": {
+        ".git": 0,
+        "docs": 0,
+        "eval": 0,
+        "app": 0,
+        "lib": 0,
+        "knowledge": 0
+      },
+      "emittedKnowledgeAssetsPreserved": [],
+      "removedDependencyPaths": [],
+      "addedDependencyPaths": []
+    }
+  ],
+  "unionBeforeCount": 1742,
+  "unionAfterCount": 1113,
+  "unionBeforeBytes": 56785259,
+  "unionAfterBytes": 46596280,
+  "byteMeaning": "sum of stat size per normalized referenced file path, not archive size or Docker image size",
+  "dockerImageBuilt": false
+}

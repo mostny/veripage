@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { CaseSnapshot, EvidenceItem, Finding } from "@/lib/evidence/types";
-import { CoverageTimeline } from "./components/CoverageTimeline";
-import { EvidencePanel } from "./components/EvidencePanel";
-import { FindingList } from "./components/FindingList";
-import { ReportSummary } from "./components/ReportSummary";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CaseSnapshot } from "@/lib/evidence/types";
+import { minimizeUrlForDisplay } from "@/lib/tools/url-display";
+import { useScanInput } from "../scan-input";
+import { saveCaseSnapshot } from "@/lib/cases/save";
+import { deleteCase } from "@/lib/cases/repository";
+import type { CaseSaveState } from "@/lib/cases/types";
 import { SaveStatus } from "./components/SaveStatus";
-import { ScreenshotViewer } from "./components/ScreenshotViewer";
-import { findFindingsForEvidence, resolveEvidenceIdsForFinding } from "./components/evidence-relations";
+import { ReportWorkbench } from "./components/ReportWorkbench";
+import { ScanProgress, type ProgressStep } from "./components/ScanProgress";
 
 interface StepEvent {
   type: "step";
@@ -90,34 +90,40 @@ async function* readScanStream(url: string, signal: AbortSignal): AsyncGenerator
   if (!receivedReport) yield { type: "interrupted" };
 }
 
-type UiState = "pending" | "running" | "completed" | "partial" | "skipped" | "failed";
 type ScanStatus = "idle" | "running" | "completed" | "failed" | "interrupted";
-
-const STEP_LABELS: Array<{ key: string; label: string }> = [
-  { key: "s0-guard", label: "S0 访问边界（SSRF 防护）" },
-  { key: "gate1-static", label: "闸门① 链接静态分析" },
-  { key: "gate2-fetch", label: "闸门② 沙箱代访取证" },
-  { key: "gate3-vision", label: "闸门③ 视觉核验" },
-  { key: "gate3-analyzer", label: "闸门③ 身份一致性分析" },
-  { key: "validate", label: "快照校验" },
-];
 
 function interruptedMessage(): string {
   return "检测连接已结束，但没有收到完整报告。可重试本次核验；若多次中断，请稍后再试。";
 }
 
-function ScanClient() {
-  const params = useSearchParams();
-  const targetUrl = params.get("url") ?? "";
-  const [steps, setSteps] = useState<Record<string, { state: UiState; detail?: string; reason?: string }>>({});
+function ScanClient({ targetUrl }: { targetUrl: string }) {
+  const displayUrl = minimizeUrlForDisplay(targetUrl);
+  const [steps, setSteps] = useState<Record<string, ProgressStep>>({});
+  const [lastStep, setLastStep] = useState<StepEvent | null>(null);
   const [snapshot, setSnapshot] = useState<CaseSnapshot | null>(null);
   const [fatal, setFatal] = useState("");
   const [status, setStatus] = useState<ScanStatus>("idle");
   const [taskId, setTaskId] = useState("");
-  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
-  const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<CaseSaveState>({ status: "idle" });
   const generationRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  const persist = useCallback(async (report: CaseSnapshot, reportTaskId: string) => {
+    const generation = generationRef.current;
+    setSaveState({ status: "saving" });
+    try {
+      const record = await saveCaseSnapshot(report, reportTaskId);
+      if (generation === generationRef.current) setSaveState({ status: "saved", record });
+    } catch (error) {
+      if (generation === generationRef.current) setSaveState({ status: "error", message: error instanceof Error ? error.message : "本机存储不可用" });
+    }
+  }, []);
+
+  const removeSavedCase = useCallback(async (id: string) => {
+    const generation = generationRef.current;
+    await deleteCase(id);
+    if (generation === generationRef.current) setSaveState({ status: "deleted" });
+  }, []);
 
   const run = useCallback(async (url: string) => {
     abortControllerRef.current?.abort(new DOMException("Superseded by a newer scan", "AbortError"));
@@ -126,28 +132,32 @@ function ScanClient() {
     const generation = ++generationRef.current;
 
     setSteps({});
+    setLastStep(null);
     setSnapshot(null);
     setFatal("");
     setTaskId("");
-    setSelectedFindingId(null);
-    setSelectedEvidenceId(null);
+    setSaveState({ status: "idle" });
     setStatus("running");
     let terminal: Exclude<ScanStatus, "idle"> = "running";
+    let reportTaskId = "";
+    let validationFailure: string | undefined;
+    const finishWithoutReport = () => {
+      terminal = validationFailure === undefined ? "interrupted" : "failed";
+      setFatal(validationFailure === undefined ? interruptedMessage() : `检测未完成：${validationFailure}`);
+      setStatus(terminal);
+    };
 
     try {
       for await (const event of readScanStream(url, abortController.signal)) {
         if (generation !== generationRef.current) return;
 
         if (event.type === "started") {
+          reportTaskId = event.taskId;
           setTaskId(event.taskId);
           continue;
         }
         if (event.type === "interrupted") {
-          if (terminal === "running") {
-            terminal = "interrupted";
-            setFatal(interruptedMessage());
-            setStatus("interrupted");
-          }
+          if (terminal === "running") finishWithoutReport();
           continue;
         }
         if (event.type === "step") {
@@ -155,17 +165,18 @@ function ScanClient() {
             ...previous,
             [event.step]: { state: event.state, detail: event.detail, reason: event.reason },
           }));
-          if (event.step === "validate" && event.state === "failed") {
-            terminal = "failed";
-            setFatal(`检测未完成：${event.reason ?? "服务端未能生成有效报告"}`);
-            setStatus("failed");
-          }
+          setLastStep(event);
+          if (event.step === "validate") validationFailure = event.state === "failed"
+            ? event.reason ?? event.detail ?? "服务端未能生成有效报告"
+            : undefined;
           continue;
         }
 
         terminal = "completed";
+        setFatal("");
         setSnapshot(event.snapshot);
         setStatus("completed");
+        void persist(event.snapshot, reportTaskId);
         // A report is terminal; later connection noise must not turn success into failure.
         break;
       }
@@ -176,68 +187,24 @@ function ScanClient() {
       setStatus("failed");
     } finally {
       if (generation === generationRef.current && terminal === "running") {
-        terminal = "interrupted";
-        setFatal(interruptedMessage());
-        setStatus("interrupted");
+        finishWithoutReport();
       }
       if (abortControllerRef.current === abortController) abortControllerRef.current = null;
     }
-  }, []);
+  }, [persist]);
 
   useEffect(() => {
     if (!targetUrl) return;
     const timer = window.setTimeout(() => void run(targetUrl), 0);
     return () => {
       window.clearTimeout(timer);
+      generationRef.current += 1;
       abortControllerRef.current?.abort(new DOMException("Scan page unloaded", "AbortError"));
     };
   }, [targetUrl, run]);
 
-  const scrollToItem = useCallback((prefix: "finding" | "evidence", id: string) => {
-    const targetId = `${prefix}-${encodeURIComponent(id)}`;
-    window.requestAnimationFrame(() => {
-      document.getElementById(targetId)?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "center",
-      });
-    });
-  }, []);
-
-  const selectFinding = useCallback((finding: Finding) => {
-    setSelectedFindingId(finding.id);
-    const matchingIds = snapshot
-      ? resolveEvidenceIdsForFinding(finding.id, snapshot.originalAssessment.findings, snapshot.evidence)
-      : [];
-    const firstEvidenceId = matchingIds[0];
-    setSelectedEvidenceId(firstEvidenceId ?? null);
-    if (firstEvidenceId) scrollToItem("evidence", firstEvidenceId);
-  }, [scrollToItem, snapshot]);
-
-  const selectEvidence = useCallback((item: EvidenceItem) => {
-    setSelectedEvidenceId(item.id);
-    if (!snapshot) return;
-    const related = findFindingsForEvidence(item.id, snapshot.originalAssessment.findings, snapshot.evidence);
-    setSelectedFindingId(related[0]?.id ?? null);
-  }, [snapshot]);
-
-  const uiStates: Record<string, UiState> = {};
-  let runningAssigned = false;
-  for (const { key } of STEP_LABELS) {
-    const current = steps[key];
-    if (current) {
-      uiStates[key] = current.state;
-    } else if (!runningAssigned && status === "running") {
-      uiStates[key] = "running";
-      runningAssigned = true;
-    } else {
-      uiStates[key] = "pending";
-    }
-  }
-
   const assessment = snapshot?.originalAssessment;
-  const linkedFindings = snapshot && selectedEvidenceId
-    ? findFindingsForEvidence(selectedEvidenceId, assessment?.findings ?? [], snapshot.evidence)
-    : [];
+  const reportValidationFailed = snapshot?.coverage.some((entry) => entry.step === "validate" && entry.state === "failed");
 
   return (
     <main className="min-h-screen bg-[#07111d] px-3 py-5 text-slate-100 sm:px-5 sm:py-8">
@@ -247,13 +214,13 @@ function ScanClient() {
             <Link href="/" className="text-xs font-medium text-emerald-200/80 transition hover:text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
               ← 网鉴 VeriPage
             </Link>
-            <h1 className="mt-1 break-all font-mono text-xs leading-5 text-slate-300 sm:text-sm" title={targetUrl}>
-              {targetUrl || "缺少待核验链接"}
+            <h1 className="mt-1 break-all font-mono text-xs leading-5 text-slate-300 sm:text-sm" title={displayUrl}>
+              {displayUrl}
             </h1>
           </div>
           <div className="flex items-center gap-3">
             {status === "completed" && (
-              <span className="rounded-full border border-emerald-300/20 bg-emerald-300/5 px-3 py-1 text-xs text-emerald-100/80">检测完成</span>
+              <span className={`rounded-full border px-3 py-1 text-xs ${reportValidationFailed ? "border-amber-200/25 bg-amber-200/5 text-amber-100" : "border-emerald-300/20 bg-emerald-300/5 text-emerald-100/80"}`}>{reportValidationFailed ? "报告已收到 · 校验未通过" : "检测完成"}</span>
             )}
             <button
               type="button"
@@ -266,18 +233,8 @@ function ScanClient() {
           </div>
         </header>
 
-        {!targetUrl && (
-          <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-8 text-center">
-            <h2 className="text-lg font-semibold">先输入一个待核验链接</h2>
-            <p className="mt-2 text-sm text-slate-400">返回首页粘贴链接；待测页面不会在你的当前浏览器中打开。</p>
-          </section>
-        )}
-
-        {status === "running" && !snapshot && (
-          <div role="status" className="mb-4 flex items-center gap-3 rounded-2xl border border-sky-200/15 bg-sky-200/[0.04] px-4 py-3 text-sm text-sky-100/90">
-            <span aria-hidden="true" className="motion-safe:animate-spin">◌</span>
-            <span>隔离取证与证据核验正在进行。未执行的步骤会明确标出。</span>
-          </div>
+        {!snapshot && (status === "running" || status === "failed" || status === "interrupted") && (
+          <ScanProgress steps={steps} lastStep={lastStep} status={status} />
         )}
 
         {fatal && (
@@ -293,50 +250,10 @@ function ScanClient() {
 
         {snapshot && assessment && (
           <>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[250px_minmax(0,1.15fr)_minmax(360px,0.95fr)] xl:grid-rows-[auto_auto] xl:items-start">
-              <div className="xl:col-start-3 xl:row-start-1">
-                <ReportSummary assessment={assessment} coverage={snapshot.coverage} />
-              </div>
-
-              <div className="xl:col-start-3 xl:row-start-2">
-                <FindingList
-                  findings={assessment.findings}
-                  selectedFindingId={selectedFindingId}
-                  onSelectFinding={selectFinding}
-                  evidenceCountForFinding={(finding) => resolveEvidenceIdsForFinding(finding.id, assessment.findings, snapshot.evidence).length}
-                />
-              </div>
-
-              <div className="xl:col-start-2 xl:row-start-1">
-                <ScreenshotViewer
-                  taskId={taskId}
-                  evidence={snapshot.evidence}
-                  selectedEvidenceId={selectedEvidenceId}
-                  onSelectEvidence={(id) => {
-                    const item = snapshot.evidence.find((entry) => entry.id === id);
-                    if (item) selectEvidence(item);
-                  }}
-                />
-              </div>
-
-              <div className="xl:col-start-2 xl:row-start-2">
-                <EvidencePanel
-                  evidence={snapshot.evidence}
-                  selectedEvidenceId={selectedEvidenceId}
-                  linkedFindings={linkedFindings}
-                  selectedFindingId={selectedFindingId}
-                  onSelectEvidence={selectEvidence}
-                  onSelectFinding={selectFinding}
-                />
-              </div>
-
-              <div className="xl:col-start-1 xl:row-span-2 xl:row-start-1">
-                <CoverageTimeline coverage={snapshot.coverage} />
-              </div>
-            </div>
+            <ReportWorkbench key={snapshot.id} snapshot={snapshot} source={{ kind: "temporary", taskId }} />
 
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.72fr)]">
-              <SaveStatus />
+              <SaveStatus key={snapshot.id} state={saveState} onRetry={() => void persist(snapshot, taskId)} onDelete={() => removeSavedCase(snapshot.id)} />
               <div className="flex flex-col justify-center gap-1 px-2 text-center text-[11px] leading-5 text-slate-600 lg:text-right">
                 <span>原始风险判断与证据快照 · model={snapshot.versions.model} · prompt={snapshot.versions.prompt}</span>
                 <span>AI 辅助核验；“暂未发现显著风险”不构成安全保证。</span>
@@ -360,9 +277,17 @@ function ScanClient() {
 }
 
 export default function ScanPage() {
+  const { targetUrl } = useScanInput();
+  if (targetUrl) return <ScanClient targetUrl={targetUrl} />;
+
   return (
-    <Suspense fallback={<main className="grid min-h-screen place-items-center bg-[#07111d] text-sm text-slate-400">正在载入核验工作台…</main>}>
-      <ScanClient />
-    </Suspense>
+    <main className="grid min-h-screen place-items-center bg-[#07111d] px-4 text-slate-100">
+      <section className="max-w-lg rounded-2xl border border-white/10 bg-slate-900/70 p-8 text-center">
+        <h1 className="text-lg font-semibold">先输入一个待核验链接</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-400">链接只在当前页面会话中临时传递，刷新或离开后需要重新输入。</p>
+        <Link href="/" className="mt-5 inline-block rounded-lg border border-emerald-200/30 px-4 py-2 text-sm text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">返回首页</Link>
+        <Link href="/cases" className="ml-3 mt-5 inline-block rounded-lg border border-white/15 px-4 py-2 text-sm text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">查看本机案例</Link>
+      </section>
+    </main>
   );
 }

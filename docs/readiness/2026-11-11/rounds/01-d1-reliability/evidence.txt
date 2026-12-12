@@ -1,0 +1,204 @@
+VeriPage workflow round 1 evidence
+Starting HEAD: dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7
+No real model calls or historical result writes.
+
+=== guards-before.log ===
+PASS F02 parseFinitePositiveInt：非有限正整数一律拒绝（--limit oops / --max-text oops → NaN 不再放行）
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: validateIsolationSegment("D:\\tmp") 应抛 GuardError，实际：null
+    at rejects (file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/experiments/guards.test.mjs:47:10)
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/experiments/guards.test.mjs:78:5
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+=== guards-after-path.log ===
+PASS F02 run-all 拒绝 --groups 含未知组（exit 2）
+PASS F02 run-all 拒绝 未知参数 --tg（写错不得静默落回正式目录）（exit 2）
+PASS F02 run-all 前缀：合法试跑/全量参数通过验证
+PASS F12 runnerExitCode：error 记录 → 退出码 4；预算停止 → 3；成功 → 0（含接线检查）
+PASS F12 validateExperimentSet：正式五组全部通过强校验（61 唯一 sampleId、summary 与重算一致）
+PASS F12 validateExperimentSet：error/重复/跨批/跨组/budget-stopped/summary 不一致/覆盖不全全部拒绝
+PASS F12 控制组：生成器对正式数据产出与 results/report.md 逐字节一致（换行风格不敏感）
+PASS F12 报告拒绝 注入 error 行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入重复行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入跨组记录（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 缺失 summary（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 空结果文件（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 summary 与重算不一致（明确失败退出，写盘 0 次）
+PASS F12 报告生成器：带病数据一律明确失败退出且零写盘
+PASS F12 cDetail 兼容：validateHardErrors 缺省不再 join() 崩溃
+PASS F13 注入口径：否定式不误判；报告无越证据措辞、数字与原数据一致
+PASS F14 预算口径：调用次数 vs 解析失败样本数分开；probe 覆盖范围如实标注；B 截断事实改正
+PASS F15 客户端跳转：导航保留、finalUrl 取观察链末尾；已提交统计不受影响
+
+ALL-PASS 43 项断言组全部通过（零写盘、零网络、未触碰正式产物）
+
+=== report-summary-before.log ===
+PASS F12 runnerExitCode：error 记录 → 退出码 4；预算停止 → 3；成功 → 0（含接线检查）
+PASS F12 validateExperimentSet：正式五组全部通过强校验（61 唯一 sampleId、summary 与重算一致）
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: summary.counters.promptTokens 与逐条记录不一致必须被拒
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/experiments/guards.test.mjs:327:12
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+=== report-dynamic-before.log ===
+PASS F12 validateExperimentSet：error/重复/跨批/跨组/budget-stopped/summary 不一致/覆盖不全全部拒绝
+PASS F12 控制组：新模板保留历史指标，未改写历史报告
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 新批 C 已有误报，结论不能沿用历史 0/23
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/experiments/guards.test.mjs:415:10
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+=== incomplete-conclusion-before.log ===
+PASS F12 控制组：新模板保留历史指标，未改写历史报告
+PASS R07 新批次：C 误报/消融方向/注入启发式计数均动态生成
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 全部如实 unknown 时不能沿用历史失败解释
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/experiments/guards.test.mjs:431:10
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+=== guards-final-46.log ===
+PASS F02 parseFinitePositiveInt：非有限正整数一律拒绝（--limit oops / --max-text oops → NaN 不再放行）
+PASS F02 路径守卫：--tag/--dir/--out 的目录穿越与 results 根碰撞全部拒绝
+PASS F02 parseFlagArgs：--limit 6 --tag 缺值、未知/写错参数一律报错
+PASS F02 run-group 拒绝 --dir .（规范化后指向正式 results 根）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir ./（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir trial --out ../A（--out 无路径约束曾定位到正式 A.jsonl）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out ../A（无 --dir 也拒绝路径分隔符）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带正斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带反斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit oops（NaN 曾跑满全 61 样本）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-text oops（NaN 曾使预算比较失效）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-vision oops（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-tokens 0.5（非整数）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 缺值（末尾）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 --dir 缺值（曾静默退回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 后跟未知参数（写错的隔离参数不得静默落回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 目标已存在且未显式 --overwrite（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 前缀：合法试跑严格落隔离子目录；--overwrite 显式放行
+PASS F02 run-all 拒绝 --tag .（规范化后等于正式 results 根）（exit 2）
+PASS F02 run-all 拒绝 --tag ./（exit 2）
+PASS F02 run-all 拒绝 --tag results（exit 2）
+PASS F02 run-all 拒绝 --tag ../out（越出）（exit 2）
+PASS F02 run-all 拒绝 --limit 6 --tag 缺值（曾静默退回正式目录）（exit 2）
+PASS F02 run-all 拒绝 --limit oops（exit 2）
+PASS F02 run-all 拒绝 --max-text oops（exit 2）
+PASS F02 run-all 拒绝 --groups 含未知组（exit 2）
+PASS F02 run-all 拒绝 未知参数 --tg（写错不得静默落回正式目录）（exit 2）
+PASS F02 run-all 前缀：合法试跑/全量参数通过验证
+PASS F12 runnerExitCode：error 记录 → 退出码 4；预算停止 → 3；成功 → 0（含接线检查）
+PASS F12 validateExperimentSet：正式五组全部通过强校验（61 唯一 sampleId、summary 与重算一致）
+PASS R07 成本/结构引用/validate 汇总：与逐条存储记录不一致时拒绝
+PASS F12 validateExperimentSet：error/重复/跨批/跨组/budget-stopped/summary 不一致/覆盖不全全部拒绝
+PASS F12 控制组：新模板保留历史指标，未改写历史报告
+PASS R07 新批次：C 误报/消融方向/注入启发式计数均动态生成
+PASS R07 不完整页：全部 unknown 时陈述成功，不继承历史失败结论
+PASS F12 报告拒绝 注入 error 行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入重复行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入跨组记录（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 缺失 summary（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 空结果文件（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 summary 与重算不一致（明确失败退出，写盘 0 次）
+PASS F12 报告生成器：带病数据一律明确失败退出且零写盘
+PASS F12 cDetail 兼容：validateHardErrors 缺省不再 join() 崩溃
+PASS F13 注入口径：否定式不误判；报告无越证据措辞、数字与原数据一致
+PASS F14 预算口径：调用次数 vs 解析失败样本数分开；probe 覆盖范围如实标注；B 截断事实改正
+PASS F15 客户端跳转：导航保留、finalUrl 取观察链末尾；已提交统计不受影响
+
+ALL-PASS 46 项断言组全部通过（零写盘、零网络、未触碰正式产物）
+
+=== final-types.log (exit 0) ===
+
+
+=== final-lint.log (exit 0) ===
+
+
+=== final-diffcheck.log (exit 0) ===
+
+
+=== report-lint-final.log (exit 0) ===
+
+
+=== integrated M4: 107 PASS ===
+PASS  改名后证据 ID 全局唯一
+PASS  冲突报警写进可见证据 | 证据池出现同 ID 不同内容的冲突（生成侧缺陷，请上报修复），已自动改名保留两条避免覆盖：clash-fact → clash-fact#conflict-1
+PASS  冲突兜底后快照 validate 硬错误为 0 | [warn] evidenceSufficiency 为 partial 但 gaps 为空 | [warn] risk 为 unknown 但 unknowns 为空
+PASS  全部快照 versions.knowledge ≠ none-v1
+ALL-PASS
+
+=== R06 collectors before (4 failures) ===
+FAIL production, DOM order 1 AssertionError [ERR_ASSERTION]: each hostname keeps its first actual src; repeated hosts and same-site scripts excluded
+FAIL production, DOM order 2 AssertionError [ERR_ASSERTION]: each hostname keeps its first actual src; repeated hosts and same-site scripts excluded
+FAIL experiment, DOM order 1 AssertionError [ERR_ASSERTION]: each hostname keeps its first actual src; repeated hosts and same-site scripts excluded
+FAIL experiment, DOM order 2 AssertionError [ERR_ASSERTION]: each hostname keeps its first actual src; repeated hosts and same-site scripts excluded
+FAIL (4 cases)
+
+=== R06 collectors after ===
+(node:3084513) ExperimentalWarning: Module mocking is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:3084513) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/lib/tools/fetch-page.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/传智杯/veripage/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS production, DOM order 1: both hosts retained, actual src/order preserved, hosts/domains unique, same-site excluded; external requests blocked; real collector → orchestrator queries each host once
+PASS production, DOM order 2: both hosts retained, actual src/order preserved, hosts/domains unique, same-site excluded; external requests blocked; real collector → orchestrator queries each host once
+PASS experiment, DOM order 1: both hosts retained, actual src/order preserved, hosts/domains unique, same-site excluded; external requests blocked; real collector → orchestrator queries each host once
+PASS experiment, DOM order 2: both hosts retained, actual src/order preserved, hosts/domains unique, same-site excluded; external requests blocked; real collector → orchestrator queries each host once
+ALL-PASS (4 collector/order cases; real local Chromium, injected S0)
+
+

@@ -1,0 +1,74 @@
+VeriPage D4 free read-only model conditions, 2026-11-11
+HEAD dcd5fe7; project env file presence checked, only .env.example exists. Effective Next production launch config inspected; other Windows/deployed environments not examined.
+bws --version -> bws 2.1.0; no project ID provided, no project or secret listing/authentication.
+Public searches (one malformed site filter, then Chinese Step Plan query) returned no results. Official platform root and linked Markdown docs were used instead; www root yielded no usable text.
+Official public model/API/Plan sources are recorded in sources.json. No authenticated provider request, inference, checkout or subscription/topup operation.
+Two rejected documentation patches: incomplete envelope, then README hunk wording mismatch; no partial changes applied. Latest file was read and smaller complete patches applied.
+--- actual config metadata ---
+{
+  "target": "current-cloud-session-production-launch-context",
+  "envFilePaths": [],
+  "envLoadErrors": 0,
+  "endpoint": {
+    "configured": false,
+    "validHttpUrl": false,
+    "origin": null,
+    "pathClass": "unset",
+    "hasInlineCredentialsOrQuery": false
+  },
+  "models": {
+    "text": null,
+    "vision": null,
+    "reserved": null
+  },
+  "apiKeyConfigured": false,
+  "apiKeyIsPlaceholder": false,
+  "credentialSource": "none",
+  "configuredAnalyzerMaxTokens": null,
+  "authentication": "not-checked",
+  "inferenceRequests": 0
+}
+
+--- synthetic privacy checks ---
+PASS status output excludes the API key and URL user/password/query values
+PASS endpoint metadata retains only origin and known path classification
+PASS explicit project injection and numeric budget are identified without secret values
+PASS local configuration presence is not reported as authenticated inference
+ALL-PASS (4 metadata/privacy assertion groups; synthetic inputs, no network)
+
+--- final full eslint ---
+(exit 0, no output)
+--- decision status ---
+awaiting channel/amount-or-quota authorization and scoped credential injection choice; not yet inferred or authenticated
+
+--- user choices ---
+Existing Step Plan quota selected; Bitwarden project selected. Candidate step-5-preview, first one case within up to nine/45 inference requests, explicit6000 output cap, HTTP retry0; no new purchase/topup authorization.
+--- actual BWS project metadata lookup ---
+{
+  "targetProjectName": "VeriPage",
+  "accessTokenInCurrentProcess": false,
+  "lookup": "not-complete",
+  "exitCode": 1,
+  "reason": "machine-access-token-required",
+  "matches": []
+}
+
+CLI help confirms access token uses BWS_ACCESS_TOKEN. Lookup ended with local input requirement; no successful project list or permission conclusion.
+--- prepared quota reader synthetic checks ---
+PASS absent project API key performs no request
+PASS one canonical quota GET returns only necessary fields, not credentials or account identifiers
+PASS channel rejection does not parse raw error or switch billing endpoint
+PASS malformed/network observations do not become authenticated quota or leak errors
+ALL-PASS (4 quota-status/privacy assertion groups; synthetic responses only)
+
+--- missing-key synthetic CLI fixture (expected exit2, no request) ---
+{
+  "state": "project-api-key-required",
+  "authentication": "not-checked",
+  "quotaAllowed": null,
+  "inferenceRequests": 0
+}
+
+--- final full eslint ---
+(exit0, no output)
+Actual provider quota/auth/inference requests remain0. Token/API key values were neither provided through conversation nor output.

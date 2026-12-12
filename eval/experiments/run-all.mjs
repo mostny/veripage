@@ -16,17 +16,19 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { DEFAULT_BUDGET, GROUPS } from "./config.mjs";
 import { parseFinitePositiveInt, parseFlagArgs, resolveIsolatedDir, validateIsolationSegment } from "./guards.mjs";
+import { validateBatchId } from "./provenance.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 function parseArgs(argv) {
   const parsed = parseFlagArgs(argv, {
-    valueKeys: ["limit", "tag", "groups", "max-text", "max-vision", "max-tokens"],
+    valueKeys: ["limit", "tag", "groups", "max-text", "max-vision", "max-tokens", "batch-id"],
     booleanKeys: ["overwrite"],
     flagsLabel: "run-all",
   });
@@ -37,6 +39,7 @@ function parseArgs(argv) {
     maxText: parsed.args["max-text"] ?? String(DEFAULT_BUDGET.text),
     maxVision: parsed.args["max-vision"] ?? String(DEFAULT_BUDGET.vision),
     maxTokens: parsed.args["max-tokens"] ?? null,
+    batchId: parsed.args["batch-id"] ?? null,
     overwrite: parsed.args.overwrite === true,
     error: parsed.error,
   };
@@ -47,7 +50,7 @@ const args = parseArgs(process.argv.slice(2));
 // 曾静默退回正式目录或以 NaN 跑满全量 61 样本，存在清空正式产物风险）
 if (args.error) {
   console.error(args.error);
-  console.error("用法：node eval/experiments/run-all.mjs [--limit N] [--tag 试跑子目录] [--groups A,B,C,...] [--max-text 300] [--max-vision 100] [--max-tokens 6000] [--overwrite]");
+  console.error("用法：node eval/experiments/run-all.mjs [--limit N] [--tag 试跑子目录] [--groups A,B,C,...] [--max-text 300] [--max-vision 100] [--max-tokens 6000] [--batch-id ID] [--overwrite]");
   process.exit(2);
 }
 if (args.groups !== null) {
@@ -66,6 +69,7 @@ try {
   args.maxText = parseFinitePositiveInt(args.maxText, "--max-text");
   args.maxVision = parseFinitePositiveInt(args.maxVision, "--max-vision");
   if (args.maxTokens !== null) args.maxTokens = parseFinitePositiveInt(args.maxTokens, "--max-tokens");
+  if (args.batchId !== null) validateBatchId(args.batchId);
   // --tag：试跑产物隔离到 results/<tag>/。规范化后必须严格位于 results/ 内部子目录——
   // "." / "./" 规范化后等于正式 results 根，曾能定位并清空 results/A.jsonl 等正式产物（审计 F02）
   if (args.tag !== null) {
@@ -78,6 +82,7 @@ try {
 }
 
 const hasEnv = existsSync(path.resolve(HERE, "..", "..", ".env"));
+const batchId = args.batchId ?? randomUUID();
 
 function run(command, commandArgs) {
   return new Promise((resolve) => {
@@ -92,12 +97,13 @@ function run(command, commandArgs) {
 
 console.log("=== W3 对照实验：三组对照 + 两组消融 ===");
 console.log(`组：${args.groups.join(", ")}${args.limit ? `（试跑 limit=${args.limit}）` : "（全量）"}`);
+console.log(`批次：${batchId}（所有组共享；单组各有独立 runId）`);
 console.log(`.env 存在：${hasEnv ? "是（模型组走真实 API）" : "否（仅 A 组可跑，模型组会因缺配置失败）"}`);
 console.log(`产出目录：eval/experiments/results/${args.tag ?? ""}${args.tag ? `（--tag 隔离试跑，不碰 results/ 正式产物）` : "（正式产物目录）"}${args.overwrite ? "（--overwrite：允许覆盖已存在的产物）" : ""}`);
 
 const exitCodes = {};
 for (const group of args.groups) {
-  const groupArgs = ["eval/experiments/run-group.mjs", "--group", group, "--max-text", String(args.maxText), "--max-vision", String(args.maxVision)];
+  const groupArgs = ["eval/experiments/run-group.mjs", "--group", group, "--max-text", String(args.maxText), "--max-vision", String(args.maxVision), "--batch-id", batchId];
   if (args.limit) groupArgs.push("--limit", String(args.limit));
   if (args.tag) groupArgs.push("--dir", args.tag);
   if (args.maxTokens) groupArgs.push("--max-tokens", String(args.maxTokens));

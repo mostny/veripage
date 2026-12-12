@@ -1,0 +1,77 @@
+VeriPage round 3: local save foundation
+HEAD dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7, uncommitted worktree
+Native browser IndexedDB; scan/artifact endpoints controlled mocks.
+
+=== typegen.log (exit 0) ===
+Generating route types...
+✓ Types generated successfully
+
+
+=== types-final.log (exit 0) ===
+(no output)
+
+=== build.log (exit 0) ===
+
+Import trace:
+  App Route:
+    ./lib/artifacts/store.ts
+    ./app/api/scans/[id]/artifacts/[artifactId]/route.ts
+
+
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/scan
+├ ƒ /api/scans/[id]/artifacts/[artifactId]
+├ ƒ /api/text
+├ ○ /scan
+└ ○ /text
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+=== lint-final.log (exit 0) ===
+(no output)
+
+=== workbench-final.log (exit 0) ===
+PASS target URL is carried in POST, never the application navigation query
+PASS POST retains the exact target needed for collection
+PASS header and tooltip show a minimized URL
+PASS raw target is not persisted in browser key-value storage
+PASS report is completed while local evidence saving is independently pending
+PASS native IndexedDB commits report and screenshot together
+PASS sensitive non-screenshot artifact is deliberately omitted without a download
+PASS local save retains the original assessment unchanged
+PASS recheck uses the private in-memory target
+PASS saving the same snapshot ID is idempotent
+PASS completed report presents separate risk and sufficiency
+PASS screenshot loads through the session-scoped artifact URL
+PASS keyboard selection resolves an inference through its evidence chain
+PASS clicking evidence highlights linked findings in reverse
+PASS workbench fits 390px viewport — horizontal overflow 0px
+PASS workbench fits 360px viewport — horizontal overflow 0px
+PASS report-less EOF exits loading and announces interruption
+PASS expired screenshot explains its absence without losing the report
+PASS expired evidence saves an explicit partial record instead of false complete success
+PASS partial-save retry adds the missing screenshot without replacing the original assessment
+PASS server failure message is preserved rather than relabeled as interruption
+PASS reload does not restore a private target or silently rerun
+PASS stored screenshot survives reload and temporary endpoint expiry
+PASS direct scan entry without input remains idle
+PASS legacy URL query is not used as scan input
+PASS leaving the workbench aborts the in-flight client request
+PASS back navigation cannot resurrect the previous private target
+PASS blocked: save failure preserves the completed visible report
+PASS blocked: explicit retry commits one complete local copy without re-analysis
+PASS blocked: user can remove the local report and image without losing the current view
+PASS abort: save failure preserves the completed visible report
+PASS artifact-write abort rolls back both report and image
+PASS abort: explicit retry commits one complete local copy without re-analysis
+PASS abort: user can remove the local report and image without losing the current view
+ALL-PASS (34 browser assertions)
+
+

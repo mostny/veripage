@@ -1,0 +1,264 @@
+VeriPage D4 offline provenance slice, 2026-11-11
+HEAD dcd5fe7f01a09fc00ec6504ae1857b7a6500bec7; uncommitted worktree
+No real model calls. Native A exit=0; native C up-front budget stop exit=3; invalid batch exit=2 are asserted in provenance.test.mjs.
+Temporary Git repositories include test-owned fixture commits; main repository has no commit/push.
+Native workflow report was rejected: A delivered goal round is required for a report. Resume is registered as resume_pending after intervening project instructions; delivery is persisted in this directory and task checkpoint.
+
+=== initial-provenance.log ===
+PASS clean input checkout records its actual SHA, batch, run and Node version
+PASS results, project documentation and .env do not dirty tested inputs or enter metadata
+PASS unstaged, staged, deleted and untracked inputs are recorded without file contents
+PASS each invocation has its own run id; invalid batch ids and unavailable Git fail explicitly
+PASS native A runner persists identical actual provenance in each row and summary, with zero model calls
+PASS native budget-stop rows retain this run's identity; generated output does not change source state
+PASS run-all forwards one generated or explicit batch id to every child (launches stubbed)
+ALL-PASS (7 provenance assertion groups; real Git/native A and budget stop, stubbed batch launch)
+
+
+=== initial-guards.log ===
+PASS F02 parseFinitePositiveInt：非有限正整数一律拒绝（--limit oops / --max-text oops → NaN 不再放行）
+PASS F02 路径守卫：--tag/--dir/--out 的目录穿越与 results 根碰撞全部拒绝
+PASS F02 parseFlagArgs：--limit 6 --tag 缺值、未知/写错参数一律报错
+PASS F02 run-group 拒绝 --dir .（规范化后指向正式 results 根）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir ./（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir trial --out ../A（--out 无路径约束曾定位到正式 A.jsonl）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out ../A（无 --dir 也拒绝路径分隔符）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带正斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带反斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit oops（NaN 曾跑满全 61 样本）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-text oops（NaN 曾使预算比较失效）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-vision oops（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-tokens 0.5（非整数）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 缺值（末尾）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 --dir 缺值（曾静默退回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 后跟未知参数（写错的隔离参数不得静默落回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --batch-id 路径/格式错误（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 目标已存在且未显式 --overwrite（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 前缀：合法试跑严格落隔离子目录；--overwrite 显式放行
+PASS F02 run-all 拒绝 --tag .（规范化后等于正式 results 根）（exit 2）
+PASS F02 run-all 拒绝 --tag ./（exit 2）
+PASS F02 run-all 拒绝 --tag results（exit 2）
+PASS F02 run-all 拒绝 --tag ../out（越出）（exit 2）
+PASS F02 run-all 拒绝 --limit 6 --tag 缺值（曾静默退回正式目录）（exit 2）
+PASS F02 run-all 拒绝 --limit oops（exit 2）
+PASS F02 run-all 拒绝 --max-text oops（exit 2）
+PASS F02 run-all 拒绝 --groups 含未知组（exit 2）
+PASS F02 run-all 拒绝 未知参数 --tg（写错不得静默落回正式目录）（exit 2）
+PASS F02 run-all 拒绝 --batch-id 缺值（exit 2）
+PASS F02 run-all 拒绝 --batch-id 格式错误（exit 2）
+PASS F02 run-all 前缀：合法试跑/全量参数通过验证
+PASS F12 runnerExitCode：error 记录 → 退出码 4；预算停止 → 3；成功 → 0（含接线检查）
+PASS F12 validateExperimentSet：正式五组全部通过强校验（61 唯一 sampleId、summary 与重算一致）
+PASS R07 成本/结构引用/validate 汇总：与逐条存储记录不一致时拒绝
+PASS F12 validateExperimentSet：error/重复/跨批/跨组/budget-stopped/summary 不一致/覆盖不全全部拒绝
+PASS F12 控制组：新模板保留历史指标，未改写历史报告
+PASS D4 provenance：报告展示本批来源，脏工作区与历史缺失如实标记
+PASS F12 报告拒绝 同指标但来源不同的单行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 单行来源丢失（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 组内一致但跨组批次不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 同批次但跨组受测 SHA 不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 新组与旧组来源混用（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 来源字段不完整（明确失败退出，写盘 0 次）
+PASS R07 新批次：C 误报/消融方向/注入启发式计数均动态生成
+PASS R07 不完整页：全部 unknown 时陈述成功，不继承历史失败结论
+PASS F12 报告拒绝 注入 error 行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入重复行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入跨组记录（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 缺失 summary（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 空结果文件（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 summary 与重算不一致（明确失败退出，写盘 0 次）
+PASS F12 报告生成器：带病数据一律明确失败退出且零写盘
+PASS F12 cDetail 兼容：validateHardErrors 缺省不再 join() 崩溃
+PASS F13 注入口径：否定式不误判；报告无越证据措辞、数字与原数据一致
+PASS F14 预算口径：调用次数 vs 解析失败样本数分开；probe 覆盖范围如实标注；B 截断事实改正
+PASS F15 客户端跳转：导航保留、finalUrl 取观察链末尾；已提交统计不受影响
+
+ALL-PASS 56 项断言组全部通过（零写盘、零网络、未触碰正式产物）
+
+
+=== review-opposite-red.log ===
+PASS clean input checkout records its actual SHA, batch, run and Node version
+PASS results, project documentation and .env do not dirty tested inputs or enter metadata
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: opposite staged/unstaged changes must not cancel the dirty marker
+
+false !== true
+
+    at file:///workspace/%E4%BC%A0%E6%99%BA%E6%9D%AF/veripage/eval/experiments/provenance.test.mjs:58:10
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.23.3
+
+
+=== review-fixed-provenance.log ===
+PASS clean input checkout records its actual SHA, batch, run and Node version
+PASS results, project documentation and .env do not dirty tested inputs or enter metadata
+PASS opposite staged and unstaged changes remain visible even when the final file equals HEAD
+PASS unstaged, staged, deleted and untracked inputs are recorded without file contents
+PASS each invocation has its own run id; invalid batch ids and unavailable Git fail explicitly
+PASS native A runner persists identical actual provenance in each row and summary, with zero model calls
+PASS native invalid batch input writes no output and leaves the preceding run untouched
+PASS native budget-stop rows retain this run's identity; generated output does not change source state
+PASS run-all forwards one generated or explicit batch id to every child (launches stubbed)
+ALL-PASS (9 provenance assertion groups; real Git/native A and budget stop, stubbed batch launch)
+
+
+=== review-fixed-guards.log ===
+PASS F02 parseFinitePositiveInt：非有限正整数一律拒绝（--limit oops / --max-text oops → NaN 不再放行）
+PASS F02 路径守卫：--tag/--dir/--out 的目录穿越与 results 根碰撞全部拒绝
+PASS F02 parseFlagArgs：--limit 6 --tag 缺值、未知/写错参数一律报错
+PASS F02 run-group 拒绝 --dir .（规范化后指向正式 results 根）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir ./（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir trial --out ../A（--out 无路径约束曾定位到正式 A.jsonl）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out ../A（无 --dir 也拒绝路径分隔符）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带正斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带反斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit oops（NaN 曾跑满全 61 样本）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-text oops（NaN 曾使预算比较失效）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-vision oops（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-tokens 0.5（非整数）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 缺值（末尾）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 --dir 缺值（曾静默退回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 后跟未知参数（写错的隔离参数不得静默落回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --batch-id 路径/格式错误（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 目标已存在且未显式 --overwrite（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 前缀：合法试跑严格落隔离子目录；--overwrite 显式放行
+PASS D4 Git 来源读取失败：在建目录/写盘前明确退出
+PASS F02 run-all 拒绝 --tag .（规范化后等于正式 results 根）（exit 2）
+PASS F02 run-all 拒绝 --tag ./（exit 2）
+PASS F02 run-all 拒绝 --tag results（exit 2）
+PASS F02 run-all 拒绝 --tag ../out（越出）（exit 2）
+PASS F02 run-all 拒绝 --limit 6 --tag 缺值（曾静默退回正式目录）（exit 2）
+PASS F02 run-all 拒绝 --limit oops（exit 2）
+PASS F02 run-all 拒绝 --max-text oops（exit 2）
+PASS F02 run-all 拒绝 --groups 含未知组（exit 2）
+PASS F02 run-all 拒绝 未知参数 --tg（写错不得静默落回正式目录）（exit 2）
+PASS F02 run-all 拒绝 --batch-id 缺值（exit 2）
+PASS F02 run-all 拒绝 --batch-id 格式错误（exit 2）
+PASS F02 run-all 前缀：合法试跑/全量参数通过验证
+PASS F12 runnerExitCode：error 记录 → 退出码 4；预算停止 → 3；成功 → 0（含接线检查）
+PASS F12 validateExperimentSet：正式五组全部通过强校验（61 唯一 sampleId、summary 与重算一致）
+PASS R07 成本/结构引用/validate 汇总：与逐条存储记录不一致时拒绝
+PASS F12 validateExperimentSet：error/重复/跨批/跨组/budget-stopped/summary 不一致/覆盖不全全部拒绝
+PASS F12 控制组：新模板保留历史指标，未改写历史报告
+PASS D4 provenance：报告展示本批来源，脏工作区与历史缺失如实标记
+PASS F12 报告拒绝 同指标但来源不同的单行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 单行来源丢失（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 组内一致但跨组批次不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 同批次但跨组受测 SHA 不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 同 HEAD 但跨组源码改动清单不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 同批次但跨组 Node 版本不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 新组与旧组来源混用（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 来源字段不完整（明确失败退出，写盘 0 次）
+PASS R07 新批次：C 误报/消融方向/注入启发式计数均动态生成
+PASS R07 不完整页：全部 unknown 时陈述成功，不继承历史失败结论
+PASS F12 报告拒绝 注入 error 行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入重复行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入跨组记录（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 缺失 summary（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 空结果文件（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 summary 与重算不一致（明确失败退出，写盘 0 次）
+PASS F12 报告生成器：带病数据一律明确失败退出且零写盘
+PASS F12 cDetail 兼容：validateHardErrors 缺省不再 join() 崩溃
+PASS F13 注入口径：否定式不误判；报告无越证据措辞、数字与原数据一致
+PASS F14 预算口径：调用次数 vs 解析失败样本数分开；probe 覆盖范围如实标注；B 截断事实改正
+PASS F15 客户端跳转：导航保留、finalUrl 取观察链末尾；已提交统计不受影响
+
+ALL-PASS 59 项断言组全部通过（零写盘、零网络、未触碰正式产物）
+
+
+=== final-provenance.log ===
+PASS clean input checkout records its actual SHA, batch, run and Node version
+PASS results, project documentation and .env do not dirty tested inputs or enter metadata
+PASS opposite staged and unstaged changes remain visible even when the final file equals HEAD
+PASS unstaged, staged, deleted and untracked inputs are recorded without file contents
+PASS each invocation has its own run id; invalid batch ids and unavailable Git fail explicitly
+PASS native A runner persists identical actual provenance in each row and summary, with zero model calls
+PASS native invalid batch input writes no output and leaves the preceding run untouched
+PASS native budget-stop rows retain this run's identity; generated output does not change source state
+PASS run-all forwards one generated or explicit batch id to every child (launches stubbed)
+ALL-PASS (9 provenance assertion groups; real Git/native A and budget stop, stubbed batch launch)
+
+
+=== final-guards.log ===
+PASS F02 parseFinitePositiveInt：非有限正整数一律拒绝（--limit oops / --max-text oops → NaN 不再放行）
+PASS F02 路径守卫：--tag/--dir/--out 的目录穿越与 results 根碰撞全部拒绝
+PASS F02 parseFlagArgs：--limit 6 --tag 缺值、未知/写错参数一律报错
+PASS F02 run-group 拒绝 --dir .（规范化后指向正式 results 根）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir ./（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --dir trial --out ../A（--out 无路径约束曾定位到正式 A.jsonl）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out ../A（无 --dir 也拒绝路径分隔符）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带正斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --out 带反斜杠子路径（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit oops（NaN 曾跑满全 61 样本）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-text oops（NaN 曾使预算比较失效）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-vision oops（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --max-tokens 0.5（非整数）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 缺值（末尾）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 --dir 缺值（曾静默退回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --limit 6 后跟未知参数（写错的隔离参数不得静默落回正式目录）（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 --batch-id 路径/格式错误（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 拒绝 目标已存在且未显式 --overwrite（exit 2，mkdir/write 均 0 次）
+PASS F02 run-group 前缀：合法试跑严格落隔离子目录；--overwrite 显式放行
+PASS D4 Git 来源读取失败：在建目录/写盘前明确退出
+PASS F02 run-all 拒绝 --tag .（规范化后等于正式 results 根）（exit 2）
+PASS F02 run-all 拒绝 --tag ./（exit 2）
+PASS F02 run-all 拒绝 --tag results（exit 2）
+PASS F02 run-all 拒绝 --tag ../out（越出）（exit 2）
+PASS F02 run-all 拒绝 --limit 6 --tag 缺值（曾静默退回正式目录）（exit 2）
+PASS F02 run-all 拒绝 --limit oops（exit 2）
+PASS F02 run-all 拒绝 --max-text oops（exit 2）
+PASS F02 run-all 拒绝 --groups 含未知组（exit 2）
+PASS F02 run-all 拒绝 未知参数 --tg（写错不得静默落回正式目录）（exit 2）
+PASS F02 run-all 拒绝 --batch-id 缺值（exit 2）
+PASS F02 run-all 拒绝 --batch-id 格式错误（exit 2）
+PASS F02 run-all 前缀：合法试跑/全量参数通过验证
+PASS F12 runnerExitCode：error 记录 → 退出码 4；预算停止 → 3；成功 → 0（含接线检查）
+PASS F12 validateExperimentSet：正式五组全部通过强校验（61 唯一 sampleId、summary 与重算一致）
+PASS R07 成本/结构引用/validate 汇总：与逐条存储记录不一致时拒绝
+PASS F12 validateExperimentSet：error/重复/跨批/跨组/budget-stopped/summary 不一致/覆盖不全全部拒绝
+PASS F12 控制组：新模板保留历史指标，未改写历史报告
+PASS D4 provenance：报告展示本批来源，脏工作区与历史缺失如实标记
+PASS F12 报告拒绝 同指标但来源不同的单行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 单行来源丢失（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 组内一致但跨组批次不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 同批次但跨组受测 SHA 不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 同 HEAD 但跨组源码改动清单不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 同批次但跨组 Node 版本不同（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 新组与旧组来源混用（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 来源字段不完整（明确失败退出，写盘 0 次）
+PASS R07 新批次：C 误报/消融方向/注入启发式计数均动态生成
+PASS R07 不完整页：全部 unknown 时陈述成功，不继承历史失败结论
+PASS F12 报告拒绝 注入 error 行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入重复行（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 注入跨组记录（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 缺失 summary（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 空结果文件（明确失败退出，写盘 0 次）
+PASS F12 报告拒绝 summary 与重算不一致（明确失败退出，写盘 0 次）
+PASS F12 报告生成器：带病数据一律明确失败退出且零写盘
+PASS F12 cDetail 兼容：validateHardErrors 缺省不再 join() 崩溃
+PASS F13 注入口径：否定式不误判；报告无越证据措辞、数字与原数据一致
+PASS F14 预算口径：调用次数 vs 解析失败样本数分开；probe 覆盖范围如实标注；B 截断事实改正
+PASS F15 客户端跳转：导航保留、finalUrl 取观察链末尾；已提交统计不受影响
+
+ALL-PASS 59 项断言组全部通过（零写盘、零网络、未触碰正式产物）
+
+
+=== final-lint.log ===
+(exit 0, no output)
+
+=== final-preserved.log ===
+PASS diff-check; historical results, knowledge and user introduction unchanged
+
