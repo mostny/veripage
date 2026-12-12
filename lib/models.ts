@@ -67,6 +67,8 @@ export interface ChatResult {
     promptTokens?: number;
     completionTokens?: number;
   };
+  /** 上游实际返回的模型标识；上游未返回时缺省 */
+  model?: string;
 }
 
 export interface ChatOptions {
@@ -307,6 +309,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         finish_reason?: unknown;
       }>;
       usage?: unknown;
+      model?: unknown;
     };
     try {
       json = await res.json();
@@ -326,6 +329,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
       toolCalls: parseToolCalls(message?.tool_calls),
       finishReason: typeof choice?.finish_reason === "string" ? choice.finish_reason : undefined,
       usage: parseUsage(json.usage),
+      model: typeof json.model === "string" ? json.model : undefined,
     };
   }
 }

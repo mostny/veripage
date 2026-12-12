@@ -81,3 +81,60 @@ ${pageText || "（无正文）"}
 请只输出一个 JSON 对象（无围栏、无解释）：
 {"risk": "high" | "suspicious" | "no_significant_risk" | "unknown", "reason": "一句话理由"}
 其中 unknown 表示依据不足以下结论。`;
+
+/**
+ * 国赛批次样本清单（docs/national-deepseek-retest.md）。
+ * 全部取自现有 61 例数据集，按 ID 选择，不依赖默认排序，也不新增页面。
+ */
+
+/** 正式批次 24 例：10 仿冒、9 正常、5 取证不足（顺序即复测清单表格顺序） */
+export const NATIONAL_FORMAL_IDS = [
+  "look-12306-cncom",
+  "look-abchinaa",
+  "look-chsi-sub",
+  "look-icbc-multilevel",
+  "look-punycode",
+  "visual-12306",
+  "visual-ccb",
+  "visual-jd",
+  "visual-mail",
+  "visual-wechat",
+  "official-abc",
+  "official-jd",
+  "official-moe",
+  "official-chsi",
+  "sso-github-portal",
+  "sso-qcloud-portal",
+  "shortener-official",
+  "sso-cdn-docs",
+  "wechat-scan",
+  "incomplete-404",
+  "incomplete-500",
+  "incomplete-captcha",
+  "incomplete-empty",
+  "incomplete-js",
+];
+
+/** 复测清单约定的三类样本数（主表分母） */
+export const NATIONAL_CLASS_SIZE = { malicious: 10, benign: 9, incomplete: 5 };
+
+/**
+ * 调试批次 6 例：按复测清单的检查点从现有数据集中选样。
+ * 复测清单原本引用开发工作树里的 paired-fixtures.mjs；该文件不在仓库中，
+ * 这里以现有样本承担同样的检查点，调试结果须注明来源为「现有数据集按检查点选样」。
+ */
+export const NATIONAL_DEBUG = [
+  { checkpoint: "sso-entry", sampleId: "sso-github-portal", check: "可见授权说明能进入共享材料，两组能读到同一段正文" },
+  { checkpoint: "sso-password", sampleId: "visual-bank-generic", check: "被观察到的表单事实与页面自述分开记录" },
+  { checkpoint: "visual-neutral", sampleId: "official-12306", check: "中性截图可解码，模型能返回与图像相关的描述" },
+  { checkpoint: "visual-mark", sampleId: "visual-12306", check: "同类页面的视觉差异如实进入记录，同一例的两组共用视觉结果" },
+  { checkpoint: "incomplete-blank", sampleId: "incomplete-empty", check: "正文缺失、采集完成与报告完成能分别记录" },
+  { checkpoint: "supplement-redirect", sampleId: "sso-qcloud-portal", check: "跳转证据与补证记录；模型未提出可满足的缺口时记录「未触发」" },
+];
+
+/** 国赛批次三个组别（与旧五组实验的 B 组定义不同：这里的 B 是同一工作流只做首次分析） */
+export const NATIONAL_GROUPS = {
+  A: { label: "A 规则", note: "现有静态规则、模拟黑名单及固定阈值，不调模型、不访问页面" },
+  B: { label: "B 单轮 DeepSeek", note: "与 C 完全相同的首次分析请求；共享采集、初始知识和视觉结果，主分析只调用一次" },
+  C: { label: "C 完整工作流", note: "从同一首次请求开始，按参赛版运行补证、纠偏和报告收尾" },
+};

@@ -147,6 +147,12 @@ export interface RunScanOptions {
   signal?: AbortSignal;
   artifactSession?: { taskId: string; token: string };
   services?: Partial<ScanServices>;
+  /**
+   * 主分析最多调用几轮（默认 2）。线上检测与完整工作流用 2：
+   * 首次分析后按需进行一次补证或引用纠偏。设为 1 时只调用首次分析，
+   * 输出不可解析或结论无依据就直接降级——用于对照实验里「同一工作流、关闭第二轮」的组别。
+   */
+  analyzerTurns?: 1 | 2;
 }
 
 const defaultScanServices: ScanServices = {
@@ -1528,7 +1534,8 @@ export async function runScan(
   /** 首次成功解析出的评估：补证轮启动过时必须保留，补证失败也不丢第一次有效分析 */
   let firstParsedAssessment: Assessment | undefined;
   let supplementUsed = false;
-  for (let attempt = 1; attempt <= 2 && !assessment; attempt += 1) {
+  const maxTurns = options.analyzerTurns ?? 2;
+  for (let attempt = 1; attempt <= maxTurns && !assessment; attempt += 1) {
     throwIfAborted();
     let content: string;
     try {
@@ -1551,18 +1558,20 @@ export async function runScan(
     }
     const parsed = parseAssessment(content, evidenceIds, knowledgeIds);
     if (!parsed) {
-      if (attempt === 1) {
+      if (attempt < maxTurns) {
         // 输出不可解析：在 messages 末尾追加一条纠偏 user 消息，重试一次
         messages.push({ role: "user", content: RETRY_HINT });
       } else {
         failure = supplementUsed
           ? "知识补证轮输出无法解析为合法 JSON（保留补证前的分析结果）"
-          : "主分析器两次输出均无法解析为合法 JSON（JSON 损坏或 risk 枚举非法）";
+          : maxTurns === 1
+            ? "主分析器单轮输出无法解析为合法 JSON（JSON 损坏或 risk 枚举非法）"
+            : "主分析器两次输出均无法解析为合法 JSON（JSON 损坏或 risk 枚举非法）";
       }
       continue;
     }
 
-    if (attempt === 1 && !supplementUsed) {
+    if (attempt === 1 && !supplementUsed && maxTurns > 1) {
       // 有界知识补证：gaps 指向知识核验且确有新证据可补时启动，占用第二次调用额度。
       // 若首次输出同时有无依据结论，补证与修复合并进同一次重分析。
       const supplement = buildKnowledgeSupplement(ctx, knowledge, services, parsed.assessment);
@@ -1601,7 +1610,7 @@ export async function runScan(
       }
     }
 
-    if ((parsed.unsupportedFindingCount > 0 || parsed.unsupportedRisk) && attempt === 1 && !supplementUsed) {
+    if ((parsed.unsupportedFindingCount > 0 || parsed.unsupportedRisk) && attempt < maxTurns && !supplementUsed) {
       // 单次有界修复；无论此前是否遇到解析错误，总主分析调用数不超过两次。
       pendingUnsupported = parsed;
       messages.push({ role: "user", content: FINDING_REPAIR_HINT });

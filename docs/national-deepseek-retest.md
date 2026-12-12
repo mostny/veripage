@@ -11,16 +11,42 @@
 
 ## 12 月 13–14 日调试用 6 例
 
-这 6 例来自本地开发工作树的 `veripage/eval/experiments/paired-fixtures.mjs`，使用单独的调试结果表。该工作树的离线脚手架可共享一次采集与视觉结果，只比较开启和关闭补证的完整分析，保留格式及引用纠偏。本轮待试通的是参赛版真实 DeepSeek、按清单选样，以及主分析只调用一次的新 B 组。评测版 [现有 W3 运行器](../eval/experiments/run-group.mjs) 的 B 组只用正文和截图，`--limit` 取默认顺序的前 N 条。
+原计划使用的本地开发工作树 `veripage/eval/experiments/paired-fixtures.mjs` 不在仓库中，本轮没有取用。改为由 [`run-paired.mjs`](../eval/experiments/run-paired.mjs) 按检查点从现有 61 例数据集中选样（清单在 [`config.mjs`](../eval/experiments/config.mjs) 的 `NATIONAL_DEBUG`），结果写单独的调试批次目录，**调试结果须注明样本来源为「现有数据集按检查点选样」**。运行器对每个样本只采集一次、做一次视觉核验，B/C 共用；B 组是同一工作流把主分析限制为一轮（`runScan` 的 `analyzerTurns=1`），C 组为两轮。评测版 [现有 W3 运行器](../eval/experiments/run-group.mjs) 的 B 组是裸多模态模型，与本轮 B 组不可比，旧结果不受影响。
 
-| 调试 ID | 检查点 |
-| --- | --- |
-| `sso-entry` | 检查可见授权说明能进入共享材料，两组能读到同一段正文。 |
-| `sso-password` | 检查被观察到的表单事实与页面自述分开记录。 |
-| `visual-neutral` | 验证中性截图可解码，模型能返回与图像相关的描述。 |
-| `visual-mark` | 检查同类页面的视觉差异如实进入记录，同一例的两组共用视觉结果。 |
-| `incomplete-blank` | 检查正文缺失、采集完成与报告完成能分别记录。 |
-| `supplement-redirect` | 检查跳转证据与补证记录。模型未提出可满足的缺口时记录「未触发」。 |
+| 调试 ID | 检查点 | 对应样本 |
+| --- | --- | --- |
+| `sso-entry` | 检查可见授权说明能进入共享材料，两组能读到同一段正文。 | `sso-github-portal` |
+| `sso-password` | 检查被观察到的表单事实与页面自述分开记录。 | `visual-bank-generic` |
+| `visual-neutral` | 验证中性截图可解码，模型能返回与图像相关的描述。 | `official-12306` |
+| `visual-mark` | 检查同类页面的视觉差异如实进入记录，同一例的两组共用视觉结果。 | `visual-12306` |
+| `incomplete-blank` | 检查正文缺失、采集完成与报告完成能分别记录。 | `incomplete-empty` |
+| `supplement-redirect` | 检查跳转证据与补证记录。模型未提出可满足的缺口时记录「未触发」。 | `sso-qcloud-portal` |
+
+## 运行方式（2026-12-12 落地）
+
+```bash
+# 调试 6 例（12-13 起）；正式批次把 --set 换成 formal
+node --env-file=.env eval/experiments/run-paired.mjs --set debug  --out debug-1213
+node --env-file=.env eval/experiments/run-paired.mjs --set formal --out formal-1218
+# 按 ID 选样；只重新生成汇总表；离线演练（不调用模型，结果标注 models.mode=fake）
+node --env-file=.env eval/experiments/run-paired.mjs --samples incomplete-captcha,look-chsi-sub --out probe
+node eval/experiments/national-table.mjs eval/experiments/results/national-formal-1218
+node --env-file=.env eval/experiments/run-paired.mjs --set formal --out dryrun --fake-model 回复脚本.mjs
+# 评审案例包（三个评审案例，取 C 组快照）
+node eval/experiments/build-case-packages.mjs --dir eval/experiments/results/national-formal-1218
+# 离线测试（假模型 + 真实浏览器采集，不联网调模型）
+node --test eval/experiments/run-paired.test.mjs
+```
+
+产物在 `eval/experiments/results/national-<批次>/`：`A/B/C.jsonl` 逐样本增量落盘；`raw/` 留存每次模型调用的请求与原始响应；`snapshots/` 留存 B、C 完整快照与截图；`run-meta.json` 登记应用 Git SHA、未提交改动、提示词与知识库版本、样本校验值、模型参数及上游返回的模型标识；`rows.jsonl` 与 `table.md` 是合并后的汇总。已有产物默认拒绝覆盖，需显式 `--overwrite`。
+
+运行器自带的行为约束：
+
+- B 与 C 的首次分析请求各算一个哈希，不一致的样本标「配对失败」，不进入改判对照并在汇总里单列。
+- 模型调用失败（鉴权、额度、网络）虽然会形成降级报告，但批次以退出码 4 结束，不能当作成绩；预算停跑退出码 3。
+- 模型失败与最终风险分别记录（`modelFailed` 与 `risk`）：模型没有给出可用判断、服务端仍形成 `unknown` 报告的行两者并存。
+- 每组单次运行有独立时限（`--timeout`，默认 180 秒），超时行标 `timeout` 并计入「未产出报告」。
+- 尚未实现：只切换补证、保留纠偏轮的单独归因批次。当前 B 组同时关闭补证与纠偏，任何第二轮结果都不会出现在 B 组。
 
 调试通过条件是至少一例同时取得 DeepSeek 的真实文本与视觉分析响应，6 例逐条留档。进入主分析的样本逐字段核对 B/C 首次请求，两组都在主分析前降级的样本记共同触发原因。遇到授权、额度、图像能力或采集阻塞时登记失败阶段，先形成可复跑记录。
 

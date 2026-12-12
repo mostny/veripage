@@ -181,6 +181,14 @@ W3 三组对照 + 两组消融（A 黑名单+规则 vs B 裸多模态模型 vs C
   - 单组重跑（例）：`node --env-file=.env eval/experiments/run-group.mjs --group C --max-tokens 6000`
   - 预算口径：正式五组统一 `--max-tokens 6000`（A 组不调模型，参数对其无效）。**不带该参数时 B 组默认 2000、C 组走编排器默认 6000，复现不了原统一条件**——历史事实与当前默认的区分见报告 0.5 节（审计 F14）。
 
+**国赛配对实验（DeepSeek 复测，2026-12 新增）**：A 规则 / B 单轮 DeepSeek / C 完整工作流，B 与 C 共用一次采集、一次视觉结果和完全相同的首次分析请求。与上面的 W3 五组不是同一套 B 组定义，结果不可混用。
+
+- 运行：`node --env-file=.env eval/experiments/run-paired.mjs --set formal --out <批次名>`（调试用 `--set debug`，按 ID 用 `--samples`）
+- 汇总：`node eval/experiments/national-table.mjs <结果目录>`，产出 `rows.jsonl`（每样本 × 每组一行）与 `table.md`
+- 评审案例包：`node eval/experiments/build-case-packages.mjs --dir <结果目录>`
+- 说明与口径：[复测清单](docs/national-deepseek-retest.md) · [降级判定表](docs/national-evidence-fallback.md) · [评审案例脚本](docs/national-review-case-scripts.md)
+- 离线测试：`node --test eval/experiments/run-paired.test.mjs`、`node eval/document-gap.smoke.ts`
+
 ## 团队与 Git 历史
 
 - **mostny（hhj）**：main 主检出链路全量实现——Next 16 脚手架、S0 访问边界、闸门①②③、模型适配层、证据契约与校验器、编排器 + SSE、前端两页、PSL 主域解析升级、知识库数据层；以及 P1 知识接线 / P2 文本线 / P3 实验 / 部署与文档等分支任务。
