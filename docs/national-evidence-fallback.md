@@ -31,7 +31,7 @@
 - **主文档形态**：闸门②（`lib/tools/fetch-page.ts`）新增 `mainDocumentStatus` 与 `documentShape`（`normal` / `blank` / `challenge` / `error`）。判定只依据标题、可见正文和表单事实：空白或加载壳为 `blank`；短页面出现验证或人机校验字样、且没有密码框或多项资料表单为 `challenge`；短页面出现错误提示字样为 `error`；主文档 HTTP 状态为 4xx/5xx 时改判 `error`。短信验证码登录这类正常用法不算验证页。
 - **发送前裁决**：`lib/agent/orchestrator.ts` 在组装快照前调用 `adjudicateDocumentGap`。主文档空白、仅验证页、仅错误提示或未取得时，模型给出的风险一律改为 `unknown`、充分度 `insufficient`，移除关于页面内容的推断，追加一条引用 `ev-document-gap` 的观察事实，并在缺口里写明原因。主分析步骤标 `partial` 并说明「服务端已改判」。
 - **一处判定表之外的例外**：可疑或高风险的判断若有不依赖页面内容的证据支撑（URL 与静态规则、跳转链），予以保留，充分度降为 `insufficient`，并写明「判断只依据域名与跳转链」。加这条例外是为了不让「仿冒域名 + 验证码页」被一并降级。正式集 5 个 `incomplete` 样本的静态规则都不命中，不受它影响。不认可时，删除 `adjudicateDocumentGap` 里的 `suspicionStandsAlone` 分支即可。
-- **取证覆盖**：导航失败且没有拿到主文档时 `gate2-fetch` 标 `failed`；只有部分产物时标 `partial`。
+- **取证覆盖**：导航失败且没有拿到主文档时 `gate2-fetch` 标 `failed`；主文档空白、仅验证页、仅错误提示时标 `partial`（已截图但页面主体不可核验，原因写进覆盖记录）；其余只有部分产物的情况同样标 `partial`。这回应了 [六例试跑记录](national-deepseek-pilot.md) 里「采集成功与证据充分需要分别表达」的问题。
 - **验证**：`node eval/document-gap.smoke.ts` 40 项通过（验证页、空白、加载壳、错误页、导航失败、仿冒域名加验证页、只丢截图、采集器未报形态）。61 个样本页经真实浏览器采集，5 个 `incomplete` 分别判为 `challenge` 1 个、`error` 2 个、`blank` 2 个，其余 56 个全部为 `normal`。
 - **未做**：真实主文档返回非 2xx 的受控回归（fixture 服务器按样本声明的状态返回，目前没有 4xx/5xx 样本）；评测站上的端到端验收。
 

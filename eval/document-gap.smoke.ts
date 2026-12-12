@@ -144,6 +144,10 @@ section("验证页");
   const fact = a.findings.find((f) => f.id === "f-document-gap");
   check("追加形态观察事实并引用 ev-document-gap", !!fact && fact.evidenceIds.includes("ev-document-gap"));
   check("证据池含 ev-document-gap", snapshot.evidence.some((e) => e.id === "ev-document-gap"));
+  // 采集成功但页面主体不可核验：取证覆盖标 partial 并写明原因
+  const fetchStep = steps.find((ev) => ev.type === "step" && ev.step === "gate2-fetch");
+  check("gate2-fetch 标 partial", fetchStep?.type === "step" && fetchStep.state === "partial", fetchStep);
+  check("gate2-fetch 原因写明仅取得验证页", fetchStep?.type === "step" && (fetchStep.reason ?? "").includes("仅取得验证页"), fetchStep);
   const visionStep = steps.find((ev) => ev.type === "step" && ev.step === "gate3-vision");
   check("gate3-vision 照常完成", visionStep?.type === "step" && visionStep.state === "completed");
   const validation = validateSnapshot(snapshot);

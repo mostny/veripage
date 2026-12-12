@@ -1432,14 +1432,20 @@ export async function runScan(
 
   if (!page.blocked) {
     const incomplete = Boolean(
-      page.error || page.warnings.length > 0 || !textEvidence || !formsCaptured || !screenshotEvidence || (shot && !storedScreenshot),
+      page.error || page.warnings.length > 0 || !textEvidence || !formsCaptured || !screenshotEvidence || (shot && !storedScreenshot) || documentGap,
     );
+    // 主文档不可核验时覆盖记录要写明原因，即使其余采集都成功
+    const documentGapReason = documentGap ? `${DOCUMENT_GAP_LABEL[documentGap.shape]}：${documentGap.reason}` : undefined;
     emitStep(
       STEP_FETCH,
       // 导航失败且没有拿到主文档：整页取证失败，而不是「部分完成」
       page.error && !textEvidence ? "failed" : incomplete ? "partial" : "completed",
       `跳转链 ${page.redirectChain.length} 跳，证据 ${pageEvidence.length} 项`,
-      page.error && !textEvidence ? page.error : incomplete ? page.error ?? warnings.join("；") : undefined,
+      page.error && !textEvidence
+        ? page.error
+        : incomplete
+          ? [page.error, documentGapReason].filter(Boolean).join("；") || warnings.join("；")
+          : undefined,
     );
   }
 
