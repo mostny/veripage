@@ -11,9 +11,11 @@
 
 ## 12 月 13–14 日调试用 6 例
 
-原计划使用的本地开发工作树 `veripage/eval/experiments/paired-fixtures.mjs` 不在仓库中，本轮没有取用。改为由 [`run-paired.mjs`](../eval/experiments/run-paired.mjs) 按检查点从现有 61 例数据集中选样（清单在 [`config.mjs`](../eval/experiments/config.mjs) 的 `NATIONAL_DEBUG`），结果写单独的调试批次目录，**调试结果须注明样本来源为「现有数据集按检查点选样」**。运行器对每个样本只采集一次、做一次视觉核验，B/C 共用；B 组是同一工作流把主分析限制为一轮（`runScan` 的 `analyzerTurns=1`），C 组为两轮。评测版 [现有 W3 运行器](../eval/experiments/run-group.mjs) 的 B 组是裸多模态模型，与本轮 B 组不可比，旧结果不受影响。
+这一步已于 12 月 12 日在评测环境提前完成。接口、余额、逐例配对与问题记录见 [DeepSeek 六例试跑记录](national-deepseek-pilot.md)。试跑用的是评测机开发目录里的六份专用 fixture（`veripage/eval/experiments/paired-fixtures.mjs`），该文件不在仓库中。
 
-| 调试 ID | 检查点 | 对应样本 |
+仓库里的可复跑实现是 [`run-paired.mjs`](../eval/experiments/run-paired.mjs)：对每个样本只采集一次、做一次视觉核验，B/C 共用；B 组是同一工作流把主分析限制为一轮（`runScan` 的 `analyzerTurns=1`），C 组为两轮；B 与 C 的首次请求各算哈希，不一致的样本标「配对失败」。它的 `--set debug` 用现有 61 例数据集里按检查点选出的样本（下表，清单在 [`config.mjs`](../eval/experiments/config.mjs) 的 `NATIONAL_DEBUG`），**与试跑用的专用 fixture 不是同一批页面，复跑结果不能和试跑记录逐例对号**，引用时须注明来源为「现有数据集按检查点选样」。评测版 [现有 W3 运行器](../eval/experiments/run-group.mjs) 的 B 组是裸多模态模型，与本轮 B 组不可比，旧结果不受影响。
+
+| 调试 ID | 检查点 | 仓库内复跑用的样本 |
 | --- | --- | --- |
 | `sso-entry` | 检查可见授权说明能进入共享材料，两组能读到同一段正文。 | `sso-github-portal` |
 | `sso-password` | 检查被观察到的表单事实与页面自述分开记录。 | `visual-bank-generic` |
@@ -25,9 +27,9 @@
 ## 运行方式（2026-12-12 落地）
 
 ```bash
-# 调试 6 例（12-13 起）；正式批次把 --set 换成 formal
-node --env-file=.env eval/experiments/run-paired.mjs --set debug  --out debug-1213
+# 正式 24 例；调试 6 例的仓库内复跑（近似样本，见上一节）
 node --env-file=.env eval/experiments/run-paired.mjs --set formal --out formal-1218
+node --env-file=.env eval/experiments/run-paired.mjs --set debug  --out debug-rerun
 # 按 ID 选样；只重新生成汇总表；离线演练（不调用模型，结果标注 models.mode=fake）
 node --env-file=.env eval/experiments/run-paired.mjs --samples incomplete-captcha,look-chsi-sub --out probe
 node eval/experiments/national-table.mjs eval/experiments/results/national-formal-1218
@@ -48,7 +50,7 @@ node --test eval/experiments/run-paired.test.mjs
 - 每组单次运行有独立时限（`--timeout`，默认 180 秒），超时行标 `timeout` 并计入「未产出报告」。
 - 尚未实现：只切换补证、保留纠偏轮的单独归因批次。当前 B 组同时关闭补证与纠偏，任何第二轮结果都不会出现在 B 组。
 
-调试通过条件是至少一例同时取得 DeepSeek 的真实文本与视觉分析响应，6 例逐条留档。进入主分析的样本逐字段核对 B/C 首次请求，两组都在主分析前降级的样本记共同触发原因。遇到授权、额度、图像能力或采集阻塞时登记失败阶段，先形成可复跑记录。
+调试通过条件是至少一例同时取得 DeepSeek 的真实文本与视觉分析响应，6 例逐条留档。进入主分析的样本逐字段核对 B/C 首次请求，两组都在主分析前降级的样本记共同触发原因。遇到授权、额度、图像能力或采集阻塞时登记失败阶段，先形成可复跑记录。12 月 12 日的试跑已满足这个条件（6 例首发一致，19 次调用全部成功）；试跑里发现的问题见试跑记录的「遇到的问题」。
 
 ## 12 月 18–20 日正式清单
 

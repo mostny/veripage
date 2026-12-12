@@ -186,7 +186,7 @@ W3 三组对照 + 两组消融（A 黑名单+规则 vs B 裸多模态模型 vs C
 - 运行：`node --env-file=.env eval/experiments/run-paired.mjs --set formal --out <批次名>`（调试用 `--set debug`，按 ID 用 `--samples`）
 - 汇总：`node eval/experiments/national-table.mjs <结果目录>`，产出 `rows.jsonl`（每样本 × 每组一行）与 `table.md`
 - 评审案例包：`node eval/experiments/build-case-packages.mjs --dir <结果目录>`
-- 说明与口径：[复测清单](docs/national-deepseek-retest.md) · [降级判定表](docs/national-evidence-fallback.md) · [评审案例脚本](docs/national-review-case-scripts.md)
+- 说明与口径：[复测清单](docs/national-deepseek-retest.md) · [DeepSeek 六例试跑记录](docs/national-deepseek-pilot.md) · [降级判定表](docs/national-evidence-fallback.md) · [评审案例脚本](docs/national-review-case-scripts.md)
 - 离线测试：`node --test eval/experiments/run-paired.test.mjs`、`node eval/document-gap.smoke.ts`
 
 ## 团队与 Git 历史
