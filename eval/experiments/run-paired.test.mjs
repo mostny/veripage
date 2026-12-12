@@ -156,7 +156,7 @@ test("配对运行器：离线端到端", () => {
     assert.equal(readJsonl(path.join(dir, "rows.jsonl")).length, 12);
     const table = readFileSync(path.join(dir, "table.md"), "utf8");
     assert.match(table, /共 12 行/);
-    assert.match(table, /\| B 单轮 DeepSeek \| 1\/10 \| 0\/9 \| 1\/5 \|/);
+    assert.match(table, /\| B 单轮模型 \| 1\/10 \| 0\/9 \| 1\/5 \|/);
     assert.match(table, /\| C 完整工作流 \| 1\/10 \| 0\/9 \| 1\/5 \|/);
     assert.match(table, /`sso-github-portal` \| no_significant_risk \| unknown \| no_significant_risk \|/);
     assert.doesNotMatch(table, /\(未知\)/, "批次信息来自 run-meta");
@@ -222,7 +222,7 @@ test("汇总表：配对失败的行单列且不进对照", () => {
     const table = readFileSync(path.join(dir, "table.md"), "utf8");
     assert.match(table, /配对失败（不进入对照）/);
     assert.match(table, /`official-abc`：测试：请求不一致/);
-    assert.match(table, /\| B 单轮 DeepSeek \| [^|]*\| [^|]*\| [^|]*\| [^|]*\| 1\/2 \| 1 \|/, "可配对样本 1/2、配对失败 1");
+    assert.match(table, /\| B 单轮模型 \| [^|]*\| [^|]*\| [^|]*\| [^|]*\| 1\/2 \| 1 \|/, "可配对样本 1/2、配对失败 1");
   } finally {
     tmp.cleanup();
   }
