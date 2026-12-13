@@ -1,0 +1,85 @@
+{
+  "group": "A",
+  "label": "A 规则",
+  "note": "现有静态规则、模拟黑名单及固定阈值，不调模型、不访问页面",
+  "analyzerTurns": null,
+  "batch": "national-debug-1212b-stepfun",
+  "startedAt": "2026-12-12T08:49:35.789Z",
+  "finishedAt": "2026-12-12T08:55:06.031Z",
+  "datasetSize": 6,
+  "completed": 6,
+  "byStatus": {
+    "ok": 6
+  },
+  "paired": null,
+  "budgetStopped": false,
+  "budget": {
+    "text": 300,
+    "vision": 100
+  },
+  "verdicts": [
+    {
+      "sampleId": "sso-github-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-bank-generic",
+      "detected": false,
+      "falsePositive": false,
+      "missed": true,
+      "undecidable": false,
+      "correct": false
+    },
+    {
+      "sampleId": "official-12306",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-12306",
+      "detected": false,
+      "falsePositive": false,
+      "missed": true,
+      "undecidable": false,
+      "correct": false
+    },
+    {
+      "sampleId": "incomplete-empty",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": false,
+      "definiteSafe": true,
+      "definiteRisk": false
+    },
+    {
+      "sampleId": "sso-qcloud-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    }
+  ],
+  "latencyMs": {
+    "sharedCollection": [],
+    "sharedVision": [],
+    "analysis": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "errors": []
+}

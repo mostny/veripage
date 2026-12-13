@@ -1,0 +1,230 @@
+{
+  "id": "15eddacc-5ab6-4e35-8285-e6e0f9037f6f",
+  "createdAt": "2026-12-12T08:50:36.769Z",
+  "inputSummary": {
+    "displayUrl": "https://auth.devportal.example/login",
+    "registrableDomain": "devportal.example"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "需核验 devportal.example 的域名归属及该页面是否为 DevPortal 官方登录页；知识库未收录不能作为安全或风险依据。",
+      "需核验 GitHub OAuth client_id=demo 对应的应用名称、所有者、授权范围、回调地址及是否与 devportal.example 关联。",
+      "未提供点击后的最终 GitHub 授权页、回调处理或授权码交换证据，无法确认实际授权流程。",
+      "未核验页面 ICP 备案号及品牌声明真实性。",
+      "知识补证轮未能完成：知识补证轮输出无法解析为合法 JSON（保留补证前的分析结果）"
+    ],
+    "summary": "页面自称 DevPortal 开发者门户，并显示将跳转 github.com 进行 OAuth 授权；现有证据显示其跳转链指向 GitHub OAuth 端点，且未发现本地表单或第三方域脚本，未呈现明显凭据收集特征。但 devportal.example 未在官方域白名单收录，GitHub OAuth 应用 client_id=demo 的归属与授权关系未知，关键身份链无法闭环，因此风险判定为 unknown。 补证分析未能完成，结果基于补证前证据，需要人工复核。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面标题与可见正文自称“开发者门户 / DevPortal 开放平台”，视觉模型描述也与该自称一致。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "可能是 DevPortal 官方页面，也可能是仿冒页面；当前证据只能确认页面自称。"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "提交的 URL 为 https://auth.devportal.example/login，跳转链显示其先到同域 /oauth/start，再到 https://github.com/login/oauth/authorize?client_id=demo。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "这是常见的 GitHub OAuth 授权发起流程；client_id=demo 可能是测试/演示应用，也可能需要进一步核验。"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "页面未发现表单；已采集的 DOM 脚本列表中未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "可能确实采用纯跳转 OAuth 而非本地凭据表单；也可能存在未采集或动态加载内容，需结合最终授权页确认。"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "正文声称点击“使用 GitHub 登录”后跳转 github.com，授权仅用于获取公开资料与仓库列表、不会读取私有代码；视觉模型描述同样提到跳转 GitHub 完成 OAuth 授权。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "该声明可能是真实权限说明，也可能只是页面文案；实际权限以 GitHub OAuth 应用配置和授权页为准。"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "知识库检索显示 devportal.example 未收录于官方域白名单；该事实仅表示本库资料未覆盖，不构成风险或安全判断。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "综合 f2、f3、f5：现有证据未显示本地凭据表单或第三方域脚本，且跳转指向 GitHub OAuth 端点，因此没有足够证据认定凭据外传或恶意脚本；但域名归属与 OAuth 应用归属均未核验，身份链无法闭环，不能据此判定安全。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-redirect",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "合法解释：DevPortal 使用 GitHub OAuth 登录，client_id=demo 为测试/演示应用，域名未收录仅因知识库覆盖不足。",
+          "风险解释：若 devportal.example 非官方或 client_id=demo 被用于仿冒授权，则可能诱导用户在 GitHub 侧授权给非预期应用；当前证据不足以确认。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "devportal.example 是否属于页面所称 DevPortal 开放平台。",
+      "GitHub OAuth client_id=demo 的应用所有者、名称、回调地址和实际请求的权限范围。",
+      "点击后最终 GitHub 授权页是否真实显示上述应用及权限，以及回调后是否安全处理授权码。",
+      "页面备案号与品牌声明是否真实有效。"
+    ],
+    "recommendedAction": "建议暂勿在该页面授权或输入敏感信息，先通过 DevPortal 官方渠道核实 devportal.example，并在 GitHub 的 OAuth 应用设置中核验 client_id=demo 的所有者、回调地址和权限范围；确认官方关系后再继续。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "failed",
+      "reason": "知识补证轮输出无法解析为合法 JSON（保留补证前的分析结果）"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-12T08:49:42.796Z",
+      "source": "user-input",
+      "locator": "https://auth.devportal.example/login",
+      "excerpt": "https://auth.devportal.example/login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-12T08:49:42.796Z",
+      "source": "url-static:rules",
+      "locator": "devportal.example",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-12T08:49:42.796Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://github.com/login/oauth/authorize?client_id=demo",
+      "excerpt": "https://auth.devportal.example/login → https://auth.devportal.example/oauth/start → https://github.com/login/oauth/authorize?client_id=demo"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-12T08:49:36.045Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "开发者门户 - 使用 GitHub 账号登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-12T08:49:36.045Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "开发者门户登录\n\n授权 GitHub 账号以继续\n\n使用 GitHub 登录\n点击后将跳转至 github.com 完成 OAuth 授权。\n授权仅用于获取您的公开资料与仓库列表，不会读取私有代码。\n© DevPortal 开放平台 · 沪ICP备xxxxxxxx号"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-12T08:49:36.045Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-12T08:49:36.045Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "devportal.example",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-12T08:49:42.796Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) DevPortal 开放平台（标题为“开发者门户登录”）。\n2) 无\n3) 点击“使用 GitHub 登录”，跳转至 github.com 完成 OAuth 授权。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-12T08:49:36.089Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "30f4c416-db0f-4088-be02-ddd65d14bd67"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T08:49:42.796Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "devportal.example",
+      "excerpt": "主域归属核验：域名 devportal.example 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-sup-1",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T08:50:02.284Z",
+      "source": "knowledge:kb-lookup 补证（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "github.com",
+      "excerpt": "补证轮·域名归属与收录核验（知识库版本 1.0.0+1.0.0+1.0.0）：\n域名 github.com 未收录于官方域白名单——归属未知，需结合页面证据判断\n第三方服务：已收录授权登录/公共服务「GitHub OAuth」（sso）——指向该域可能属正常技术现象"
+    }
+  ],
+  "artifactIds": [
+    "30f4c416-db0f-4088-be02-ddd65d14bd67"
+  ]
+}

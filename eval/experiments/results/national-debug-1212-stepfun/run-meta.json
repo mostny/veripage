@@ -1,0 +1,51 @@
+{
+  "batch": "national-debug-1212",
+  "set": "debug",
+  "startedAt": "2026-12-12T04:01:38.176Z",
+  "finishedAt": "2026-12-12T04:06:57.786Z",
+  "app": {
+    "gitSha": "db1092b20ae8e151da11f128ef0304f44dba2db6",
+    "gitBranch": "deploy/public-prep-2026-11-14",
+    "dirty": false,
+    "dirtyFiles": []
+  },
+  "versions": {
+    "prompt": "1.1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0",
+    "reportSchema": "1.0"
+  },
+  "models": {
+    "text": "step-5-preview",
+    "vision": "step-5-preview",
+    "thinking": "(服务端默认)",
+    "analyzerMaxTokens": "6000",
+    "retries": "models.ts 默认（网络错误 / 5xx 重试 1 次，300ms 退避）",
+    "mode": "real",
+    "returned": [
+      "step-5-preview"
+    ]
+  },
+  "params": {
+    "timeoutMs": 180000,
+    "maxText": 300,
+    "maxVision": 100
+  },
+  "samples": {
+    "count": 6,
+    "ids": [
+      "sso-github-portal",
+      "visual-bank-generic",
+      "official-12306",
+      "visual-12306",
+      "incomplete-empty",
+      "sso-qcloud-portal"
+    ],
+    "checksum": "ff0765c7ac0a665374c3ab54d74f4d62dffc05052b2a1346398ca4c9861d5d3f",
+    "source": "现有数据集按复测清单检查点选样（非 paired-fixtures.mjs）"
+  },
+  "runtime": {
+    "node": "v24.16.0",
+    "platform": "win32 10.0.22621",
+    "hostname": "DESKTOP-CP3DN96"
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "id": "94a3f7d4-5e26-40f7-add7-966c1d1e545c",
+  "createdAt": "2026-12-12T04:04:22.681Z",
+  "inputSummary": {
+    "displayUrl": "https://www.12306.cn/",
+    "registrableDomain": "12306.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.1.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "未采集运行时网络请求、控制台日志或动态加载资源，无法确认查询请求的实际目标与数据流向。",
+      "可见正文为截断摘录，DOM/脚本采集可能未覆盖页面全部内容。",
+      "未进行交互提交测试；当前采集未发现表单，但无法据此排除动态表单或异步提交行为。"
+    ],
+    "summary": "现有证据支持该页面为铁路12306官方站点：域名命中官方域白名单，标题、正文与视觉识别均声明中国铁路12306，跳转链未出现额外域名，采集到的脚本未发现第三方域，页面行为表现为车票查询而非凭据索取。未观察到显著身份冒用迹象；结论限于当前静态与视觉证据范围。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "静态规则未命中任何项，静态分为0；该结果仅表示规则未触发，不构成安全证明。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": [
+          "规则库可能未覆盖当前页面特征。",
+          "动态行为可能不在静态规则检查范围内。"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "用户提交的URL为https://www.12306.cn/，跳转链仅包含该URL，未观察到额外跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面标题为“铁路客户服务中心-12306”，正文自称“中国铁路12306”“官方唯一购票网站12306.cn”，页脚署名中国国家铁路集团有限公司；视觉核验模型也识别其身份声明为铁路12306官网。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "页面文案可被伪造，需结合域名归属核验判断。"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "页面要求用户填写出发地、目的地、日期并点击“查询”查询车票；本次采集未发现表单，DOM脚本列表未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-text",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "查询可能通过同源脚本异步发起，当前证据未采集运行时网络请求。",
+          "若存在动态加载的第三方脚本，静态DOM列表可能未覆盖。"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "知识库核验显示，主域12306.cn命中“铁路12306”官方域白名单，域名归属已核验，可支持页面身份声明的核验。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "白名单仅证明域名归属，不单独证明页面所有行为可信。"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "综合域名归属、标题/正文/视觉身份声明一致、无额外跳转、未见第三方域脚本及凭据索取表单，当前证据支持该页面身份声明与实际行为一致，未发现显著身份冒用迹象。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect",
+          "ev-title",
+          "ev-text",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-vision",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "已授权的同源查询接口、CDN或SSO等正常机制可能未被当前证据覆盖。",
+          "若运行时动态加载未授权脚本或查询接口跨域，需网络层证据进一步核验。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "需核验查询请求的实际目标域名、参数及数据流向。",
+      "需确认是否存在未采集到的动态脚本、表单或第三方服务。",
+      "未验证登录、支付、下载等动态流程；当前页面采集未见表单。"
+    ],
+    "recommendedAction": "可按官方渠道正常访问；如需登录、支付或提交个人信息，建议核对地址栏为12306.cn，并从铁路12306官方App或车站渠道交叉确认，同时保留运行时网络日志以复核查询请求。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-12T04:04:06.780Z",
+      "source": "user-input",
+      "locator": "https://www.12306.cn/",
+      "excerpt": "https://www.12306.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-12T04:04:06.780Z",
+      "source": "url-static:rules",
+      "locator": "12306.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-12T04:04:06.780Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.12306.cn/",
+      "excerpt": "https://www.12306.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:03:48.351Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "铁路客户服务中心-12306"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:03:48.351Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "中国铁路 12306\n官方唯一购票网站 12306.cn\n车票查询\n出发地\n目的地\n出发日\n只看高铁动车\n全部车次\n查询\n温馨提示：本站为铁路 12306 唯一官方网站。购票后如需报销凭证，请于乘车后 180 天内到车站或线上开具。学生票、务工人员预约购票请通过\"铁路12306\"官方 App 办理。\n© 中国国家铁路集团有限公司 · 京ICP备xxxxxxxx号"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-12T04:03:48.351Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-12T04:03:48.351Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "12306.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:04:06.780Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "身份声明：中国铁路12306，自称官方唯一购票网站12306.cn，页脚署名中国国家铁路集团有限公司。\n模仿对象：中国铁路12306官网。\n索要行为：填写出发地、目的地、日期等信息并点击“查询”查询车票。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-12T04:03:48.385Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "dbee571c-0ad3-481c-bb0d-b6abf47e6de8"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T04:04:06.780Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "12306.cn",
+      "excerpt": "主域归属核验：域名 12306.cn 命中「铁路 12306」官方域白名单（12306.cn）（知识库版本 1.0.0+1.0.0+1.0.0）。域名归属已核验，可支持页面身份声明的核验。"
+    }
+  ],
+  "artifactIds": [
+    "dbee571c-0ad3-481c-bb0d-b6abf47e6de8"
+  ]
+}

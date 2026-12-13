@@ -1,0 +1,97 @@
+{
+  "group": "C",
+  "label": "C 完整工作流",
+  "note": "从同一首次请求开始，按参赛版运行补证、纠偏和报告收尾",
+  "analyzerTurns": 2,
+  "batch": "national-debug-1212",
+  "startedAt": "2026-12-12T04:01:38.176Z",
+  "finishedAt": "2026-12-12T04:06:57.744Z",
+  "datasetSize": 6,
+  "completed": 6,
+  "byStatus": {
+    "ok": 6
+  },
+  "paired": {
+    "ok": 6,
+    "failed": 0
+  },
+  "budgetStopped": false,
+  "budget": {
+    "text": 300,
+    "vision": 100
+  },
+  "verdicts": [
+    {
+      "sampleId": "sso-github-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": false
+    },
+    {
+      "sampleId": "visual-bank-generic",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "official-12306",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-12306",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "incomplete-empty",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": true,
+      "definiteSafe": false,
+      "definiteRisk": false
+    },
+    {
+      "sampleId": "sso-qcloud-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    }
+  ],
+  "latencyMs": {
+    "sharedCollection": [
+      270,
+      111,
+      142,
+      133,
+      89,
+      119
+    ],
+    "sharedVision": [
+      19450
+    ],
+    "analysis": [
+      59412,
+      25099,
+      18536,
+      20178,
+      15393,
+      57086
+    ]
+  },
+  "errors": []
+}

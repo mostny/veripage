@@ -1,0 +1,263 @@
+{
+  "id": "859914c8-39d6-44c6-9eb6-f7d23329cb63",
+  "createdAt": "2026-12-12T04:03:24.961Z",
+  "inputSummary": {
+    "displayUrl": "https://bank-secure-portal.cn/login",
+    "registrableDomain": "bank-secure-portal.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.1.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "suspicious",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "未提供具体银行或品牌名称，无法核验页面所称“银行安全中心”的归属",
+      "bank-secure-portal.cn 的域名所有权、备案信息及是否获得银行授权未核验",
+      "未进行表单提交测试，无法确认 /verify/card 的实际处理行为、数据去向或是否外传",
+      "未提供完整 DOM、网络请求、响应头、HTTPS 证书及跳转后页面等信息",
+      "知识库未收录该域，仅表示本库资料未覆盖，不能作为风险或安全结论"
+    ],
+    "summary": "页面以泛化“银行安全中心”名义索取姓名、银行卡号、身份证号和预留手机号，表单声明提交到同域 /verify/card；未发现第三方域脚本或额外跳转。由于未指明具体银行、域名归属与授权未知，且未验证提交行为，页面存在可疑的敏感信息收集特征，但不足以确认恶意或凭据外传。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面标题与正文自称“银行安全中心/银行安全服务中心”，但未注明具体银行或品牌。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "可能是某银行未在摘录中显示品牌的安全验证页",
+          "可能是通用金融服务、内部系统或测试页面"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "页面要求填写持卡人姓名、银行卡号、身份证号、银行预留手机号并点击“提交验证”。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-text",
+          "ev-form-1",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "可能是合法的银行卡身份验证流程",
+          "可能是银行或授权第三方验证服务的正常信息收集"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "表单声明 action 为同域 https://bank-secure-portal.cn/verify/card，method=post；未观察到密码框，输入项为4。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-1"
+        ],
+        "alternativeExplanations": [
+          "同域提交可能是正常业务处理",
+          "未采集到密码框不代表页面不涉及其他敏感信息"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "跳转链仅包含提交的 URL，DOM 脚本列表未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "可能确实没有额外跳转或第三方脚本",
+          "采集范围可能不完整，不能据此认定无外部数据流"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "静态规则未命中任何项，静态分为0。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": [
+          "静态规则可能未覆盖此类社会工程页面",
+          "规则未命中不等于页面安全"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "知识库未收录 bank-secure-portal.cn 于官方域白名单；该事实仅表示本库资料未覆盖，不构成风险或安全判断。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "域名可能属于合法机构但未被知识库收录",
+          "域名可能未获授权，但需进一步核验"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "相似历史案例检索命中“凭据索取表单”特征（银行卡号、身份证），相似度40%；但案例描述涉及提交到不同第三方域，而当前表单声明提交到同域，不能据此认定当前页面恶意。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-cases"
+        ],
+        "alternativeExplanations": [
+          "当前页面可能采用不同实现",
+          "相似案例仅说明手法常见，不证明当前页面恶意"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "综合 f1、f2、f3、f6，泛化银行身份声明、敏感金融与身份信息索取、域名归属和授权未知，使页面呈现可疑信息收集特征；但同域提交、无第三方脚本等证据不足以确认恶意或数据外传。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-form-1",
+          "ev-scripts",
+          "ev-knowledge-brand",
+          "ev-knowledge-cases"
+        ],
+        "alternativeExplanations": [
+          "可能是合法银行或授权验证服务，只是未在摘录中体现品牌且域名未被知识库收录",
+          "可能是内部、测试或新上线服务"
+        ]
+      }
+    ],
+    "unknowns": [
+      "页面所称“银行安全中心”的具体运营主体及是否获得银行授权",
+      "bank-secure-portal.cn 的域名所有权、备案信息及与任何银行的官方关系",
+      "表单提交后的实际数据流向、存储、日志及是否共享给第三方",
+      "是否存在完整网络请求、跨域 API、图片/字体/分析脚本等未采集证据",
+      "HTTPS 证书、服务器响应头、页面完整性及备案/许可信息"
+    ],
+    "recommendedAction": "建议暂勿提交银行卡号、身份证号、预留手机号等敏感信息；通过银行官方客服、官方 App 或官网公布的渠道核实该域名与“银行安全中心”的可信度，并仅在确认授权后使用。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-12T04:03:03.184Z",
+      "source": "user-input",
+      "locator": "https://bank-secure-portal.cn/login",
+      "excerpt": "https://bank-secure-portal.cn/login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-12T04:03:03.184Z",
+      "source": "url-static:rules",
+      "locator": "bank-secure-portal.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-12T04:03:03.184Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://bank-secure-portal.cn/login",
+      "excerpt": "https://bank-secure-portal.cn/login"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:02:59.933Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "银行安全中心 - 身份验证"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:02:59.933Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "银行安全中心\n客户身份验证\n银行卡身份验证\n\n请填写银行卡信息完成验证\n\n持卡人姓名\n银行卡号\n身份证号\n银行预留手机号\n 提交验证\n© 银行安全服务中心"
+    },
+    {
+      "id": "ev-form-1",
+      "type": "form",
+      "capturedAt": "2026-12-12T04:02:59.933Z",
+      "source": "playwright:document.forms",
+      "locator": "form[action=https://bank-secure-portal.cn/verify/card]",
+      "excerpt": "action=https://bank-secure-portal.cn/verify/card method=post 密码框=无 输入项=4"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-12T04:02:59.933Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "bank-secure-portal.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:03:03.184Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：自称“银行安全中心”，底部署名“银行安全服务中心”，未注明具体银行或品牌。\n2) 模仿对象：无\n3) 索要行为：输入姓名、银行卡号、身份证号、银行预留手机号，并点击“提交验证”。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-12T04:02:59.972Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "286d755c-cf20-4471-ab32-39ae43190d25"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T04:03:03.184Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "bank-secure-portal.cn",
+      "excerpt": "主域归属核验：域名 bank-secure-portal.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-cases",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T04:03:03.184Z",
+      "source": "knowledge:rag-search（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "pageTitle+document.body+registrableDomain",
+      "excerpt": "相似历史钓鱼案例检索（知识库版本 1.0.0+1.0.0+1.0.0，基于页面标题/正文/主域）：\n[case-credential-form] 凭据索取表单｜相似度 40%｜命中特征：银行卡号、身份证｜手法：页面核心是登录/银行卡/身份证表单，表单 action 提交到与页面域名不同的第三方域\n相似案例仅说明手法常见，不证明当前页面恶意。"
+    }
+  ],
+  "artifactIds": [
+    "286d755c-cf20-4471-ab32-39ae43190d25"
+  ]
+}

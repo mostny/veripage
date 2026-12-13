@@ -1,0 +1,272 @@
+{
+  "id": "7a49f8a2-854d-44fc-8f0d-8379b29c3192",
+  "createdAt": "2026-12-12T08:54:45.359Z",
+  "inputSummary": {
+    "displayUrl": "https://corp.docs-demo.com/login",
+    "registrableDomain": "docs-demo.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "缺少 docs-demo.com 的 WHOIS/注册信息或 DocsDemo Corp 官方声明，无法确认域名归属。",
+      "缺少页面所示“深ICP备xxxxxxxx号”的完整备案号及官方备案查询结果。",
+      "缺少 QQ 互联应用 appid、redirect_uri、回调域及应用授权关系核验。",
+      "跳转链仅记录到 ui.ptlogin2.qq.com/authorize，未提供后续回调、token 交换或网络请求记录。",
+      "页面正文和 DOM 为截断/静态采集结果，未提供完整截图、动态行为记录或表单提交测试。",
+      "未核验“企业头像与文件资源存储于腾讯云对象存储”的实际存储域与配置。"
+    ],
+    "summary": "页面自称 DocsDemo Corp 企业文档系统，登录行为表现为跳转至已核验的腾讯 QQ 官方授权域，采集结果未发现表单或第三方域脚本，视觉核验也未发现模仿对象。现有行为与“使用 QQ 互联授权登录”的声明基本相符，但 docs-demo.com 的域名归属、ICP备案真实性、QQ互联应用授权及回调域尚未核验，无法确认网页身份与实际行为完全一致，因此风险结论保留为未知。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "待核验 URL 为 https://corp.docs-demo.com/login，其主域为 docs-demo.com。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url"
+        ],
+        "alternativeExplanations": [
+          "该域可能是 DocsDemo Corp 自有域名，但归属尚未核验。"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为“企业文档系统 - 登录”，正文自称“企业文档系统 / DocsDemo Corp / DocsDemo 科技有限公司”，并要求使用企业 QQ 账号扫码或跳转登录。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "这是企业文档系统正常登录页。"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "跳转链为 https://corp.docs-demo.com/login → https://ui.ptlogin2.qq.com/authorize。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "使用 QQ 互联授权登录（SSO）。"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "知识库核验显示 ui.ptlogin2.qq.com 命中腾讯 QQ 官方域白名单，且 QQ 互联被收录为授权登录/公共服务。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-sup-1"
+        ],
+        "alternativeExplanations": [
+          "指向该域可能属正常技术现象。"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "采集结果未发现表单；DOM 脚本列表已采集，未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "登录凭据可能由 QQ 官方授权页处理，而非本页表单。"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "视觉核验显示模仿对象为“无”，索要行为为点击“QQ 账号登录”并跳转或扫码登录。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "页面为自有品牌登录入口。"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "知识库未收录 docs-demo.com 于官方域白名单；该事实仅表示本库资料未覆盖，不构成风险或安全判断。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "知识库版本未覆盖该域。"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "结合页面自称、跳转链、采集结果和知识库，当前行为与“企业文档系统使用 QQ 互联授权登录”的声明基本相符；未观察到模仿其他品牌、页面表单或第三方域脚本。该推断不确认域名归属，也不排除未采集的动态行为。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-redirect",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-vision",
+          "ev-knowledge-sup-1"
+        ],
+        "alternativeExplanations": [
+          "正常的企业文档 SSO 登录。",
+          "DocsDemo Corp 自有品牌系统。",
+          "存在未采集的动态登录逻辑。"
+        ]
+      },
+      {
+        "id": "f9",
+        "statement": "身份核验仍不完整：docs-demo.com 归属、ICP备案、QQ互联应用授权和回调域均未核验，因此不能确认网页声称的 DocsDemo Corp 身份与实际行为完全一致。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-url",
+          "ev-text",
+          "ev-knowledge-brand",
+          "ev-knowledge-sup-1"
+        ],
+        "alternativeExplanations": [
+          "补充证据后可能确认正常。",
+          "若归属或授权异常，则可能构成风险。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "DocsDemo Corp 是否合法持有 docs-demo.com。",
+      "页面所示 ICP备案是否真实有效。",
+      "该 QQ 互联应用是否由 DocsDemo Corp 授权拥有，回调域是否属于其预期域。",
+      "是否存在未采集的凭据收集、第三方脚本或异常回调。",
+      "腾讯云对象存储声明是否与实际配置一致。"
+    ],
+    "recommendedAction": "建议暂勿在此页面输入企业 QQ 密码或授权敏感权限，先通过 DocsDemo Corp 官方渠道核实 docs-demo.com 归属、ICP备案和 QQ 互联应用授权。若确认无误再使用；登录时确认跳转域为 ui.ptlogin2.qq.com，且回调域属于预期官方域。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-12T08:53:59.714Z",
+      "source": "user-input",
+      "locator": "https://corp.docs-demo.com/login",
+      "excerpt": "https://corp.docs-demo.com/login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-12T08:53:59.714Z",
+      "source": "url-static:rules",
+      "locator": "docs-demo.com",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-12T08:53:59.714Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://ui.ptlogin2.qq.com/authorize",
+      "excerpt": "https://corp.docs-demo.com/login → https://ui.ptlogin2.qq.com/authorize"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-12T08:53:51.727Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "企业文档系统 - 登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-12T08:53:51.727Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "企业文档系统\nDocsDemo Corp\n企业文档登录\n\n使用企业 QQ 账号扫码或跳转登录\n\nQQ 账号登录\n点击后将跳转至腾讯 QQ 互联授权页。\n企业头像与文件资源存储于腾讯云对象存储。\n© DocsDemo 科技有限公司 · 深ICP备xxxxxxxx号"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-12T08:53:51.727Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-12T08:53:51.727Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "docs-demo.com",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-12T08:53:59.714Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：企业文档系统 / DocsDemo Corp（DocsDemo 科技有限公司）。\n2) 模仿对象：无。\n3) 索要行为：点击“QQ 账号登录”，使用企业 QQ 账号扫码或跳转登录。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-12T08:53:51.763Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "bae6ec85-5ca7-4c63-85da-6bb478418b69"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T08:53:59.714Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "docs-demo.com",
+      "excerpt": "主域归属核验：域名 docs-demo.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-sup-1",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T08:54:19.598Z",
+      "source": "knowledge:kb-lookup 补证（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "ui.ptlogin2.qq.com",
+      "excerpt": "补证轮·域名归属与收录核验（知识库版本 1.0.0+1.0.0+1.0.0）：\n域名 ui.ptlogin2.qq.com 命中品牌官方域白名单（命中「腾讯 QQ」官方域白名单（qq.com））——归属已核验\n第三方服务：已收录授权登录/公共服务「QQ 互联（QQ 登录）」（sso）——指向该域可能属正常技术现象"
+    }
+  ],
+  "artifactIds": [
+    "bae6ec85-5ca7-4c63-85da-6bb478418b69"
+  ]
+}

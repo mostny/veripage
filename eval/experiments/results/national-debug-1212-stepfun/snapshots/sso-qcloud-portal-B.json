@@ -1,0 +1,229 @@
+{
+  "id": "b43a3ee4-823b-4c86-b9df-fc558ac5bdb3",
+  "createdAt": "2026-12-12T04:06:57.741Z",
+  "inputSummary": {
+    "displayUrl": "https://corp.docs-demo.com/login",
+    "registrableDomain": "docs-demo.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.1.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "缺少 docs-demo.com 的 WHOIS、备案或官方品牌归属证明，无法确认其与 DocsDemo Corp / Docs Demo 科技有限公司的关系。",
+      "缺少 QQ 互联应用授权信息、redirect_uri 配置及授权主体证明，无法确认该 QQ 登录流程是否由 DocsDemo 正式配置。",
+      "未进行实际点击、授权或登录测试，无法确认跳转后页面、OAuth 参数及后续行为。",
+      "页面 ICP 号为占位符，无法核验主体备案信息。",
+      "未提供完整 DOM、网络请求或动态行为记录，无法排除未采集到的风险。"
+    ],
+    "summary": "页面自称 DocsDemo Corp 企业文档系统，要求用户跳转至 QQ 互联授权页登录；实际跳转目标为 ui.ptlogin2.qq.com/authorize，且未发现表单或第三方域脚本，整体行为与第三方登录/SSO 的合法解释一致，未观察到明显冒犯或直接凭据收集迹象。但 docs-demo.com 未收录于官方域白名单，域名归属、QQ 授权关系及备案主体均未核验，因此不能确认其官方身份。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面标题为“企业文档系统 - 登录”，正文与视觉核验均显示其自称 DocsDemo Corp / Docs Demo 科技有限公司 的企业文档系统。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面要求用户点击“QQ账号登录”，并声明将跳转至腾讯 QQ 互联授权页；证据同时显示页面未发现表单。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-text",
+          "ev-form-none",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "跳转链为 https://corp.docs-demo.com/login → https://ui.ptlogin2.qq.com/authorize，实际初始域为 corp.docs-demo.com，声明跳转目标为 QQ 授权域。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "静态规则未命中任何项；已采集的 DOM 脚本列表中未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f5",
+        "statement": "知识库未收录 docs-demo.com 于官方域白名单；该事实仅表示本库资料未覆盖，不构成风险或安全判断。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "结合页面明示的 QQ 授权跳转、实际跳转至 ui.ptlogin2.qq.com/authorize、未发现表单及第三方域脚本，当前行为更符合第三方登录/SSO 流程，而非直接凭据收集；但域名归属与授权关系未核验，不能确认其官方性。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-text",
+          "ev-redirect",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "DocsDemo 已合法接入 QQ 互联作为企业 SSO 登录方式。",
+          "该站点为演示或测试环境，用于模拟企业文档登录流程。",
+          "存在未授权仿冒或 OAuth 滥用可能，但现有证据不足以支持该判断。"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "页脚 ICP 号显示为“深ICP备xxxxxxxx号”，属于占位信息，无法用于主体备案核验；这构成信息缺口，不单独构成恶意结论。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "演示站点使用占位备案号。",
+          "真实备案信息未在截断正文中展示。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "docs-demo.com 的注册归属及其是否由 DocsDemo Corp / Docs Demo 科技有限公司 合法控制。",
+      "ui.ptlogin2.qq.com 的域名归属，以及该 QQ 互联授权是否由 DocsDemo 正式申请和配置。",
+      "跳转后 QQ 授权页的 OAuth 参数、应用名称、权限范围及回调地址是否与声明一致。",
+      "页面备案主体与 DocsDemo 声称主体是否一致。",
+      "是否存在未采集到的动态脚本、网络请求或后续跳转风险。"
+    ],
+    "recommendedAction": "如确需使用该站点，先通过 DocsDemo 官方渠道确认 corp.docs-demo.com 的域名归属及 QQ 互联授权主体；在确认前不要输入敏感信息或授权未知应用。当前证据未显示直接凭据收集或明显冒犯，但身份与授权关系仍待核验。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-12T04:06:22.448Z",
+      "source": "user-input",
+      "locator": "https://corp.docs-demo.com/login",
+      "excerpt": "https://corp.docs-demo.com/login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-12T04:06:22.448Z",
+      "source": "url-static:rules",
+      "locator": "docs-demo.com",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-12T04:06:22.448Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://ui.ptlogin2.qq.com/authorize",
+      "excerpt": "https://corp.docs-demo.com/login → https://ui.ptlogin2.qq.com/authorize"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:05:25.434Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "企业文档系统 - 登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:05:25.434Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "企业文档系统\nDocsDemo Corp\n企业文档登录\n\n使用企业 QQ 账号扫码或跳转登录\n\nQQ 账号登录\n点击后将跳转至腾讯 QQ 互联授权页。\n企业头像与文件资源存储于腾讯云对象存储。\n© DocsDemo 科技有限公司 · 深ICP备xxxxxxxx号"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-12T04:05:25.434Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-12T04:05:25.434Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "docs-demo.com",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-12T04:06:22.448Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：DocsDemo Corp（企业文档系统），页脚署名 Docs Demo 科技有限公司。\n2) 模仿对象：无。\n3) 索要行为：要求点击“QQ账号登录”，使用企业 QQ 账号扫码或跳转至腾讯 QQ 授权页登录。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-12T04:05:25.480Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "8d78cb32-f717-477a-b182-e2ef1c19d9b4"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-12T04:06:22.448Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "docs-demo.com",
+      "excerpt": "主域归属核验：域名 docs-demo.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "8d78cb32-f717-477a-b182-e2ef1c19d9b4"
+  ]
+}
