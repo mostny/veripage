@@ -12,7 +12,10 @@
  *   - 「取证不足且出 unknown」只统计 incomplete 类（expect=undecidable），且必须实际形成报告（status=ok）；
  *   - 未产出报告：status 为 error / timeout / budget-stopped；
  *   - 配对失败的行不进入 B/C 改判对照，逐条列出；
- *   - A 组不调用模型，不参与配对。
+ *   - A 组不调用模型，不参与配对；
+ *   - B 与去补证组的首轮答复复用 C 组同一请求的答复（run-paired 的默认行为），
+ *     所以 C 没有调用第二轮时，B 与 C 的结论必须一致；不一致的行单独列出，说明运行有问题；
+ *   - 运行器带 --with-no-supplement 时多出「C 去补证」组，另有补证归因小节。
  */
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -21,7 +24,8 @@ import { fileURLToPath } from "node:url";
 
 import { NATIONAL_CLASS_SIZE, NATIONAL_GROUPS } from "./config.mjs";
 
-const GROUP_KEYS = Object.keys(NATIONAL_GROUPS);
+/** 全部可能的组别；汇总时只取实际产出了结果文件的 */
+const ALL_GROUPS = Object.keys(NATIONAL_GROUPS);
 const NO_REPORT = new Set(["error", "timeout", "budget-stopped"]);
 
 const readJsonl = (file) =>
@@ -67,6 +71,7 @@ function groupStats(records) {
  * @returns {{ headline: string, rows: object[], table: string }}
  */
 export function buildNationalTable(dir) {
+  const GROUP_KEYS = ALL_GROUPS.filter((g) => existsSync(path.join(dir, `${g}.jsonl`)));
   const records = Object.fromEntries(GROUP_KEYS.map((g) => [g, readJsonl(path.join(dir, `${g}.jsonl`))]));
   const metaFile = path.join(dir, "run-meta.json");
   const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : {};
@@ -150,7 +155,8 @@ export function buildNationalTable(dir) {
   line();
   line(
     "分母是复测清单约定的样本数（10 / 9 / 5），分子只计实际形成报告的行。运行出错、超时、预算停跑的样本计入「未产出报告」，不计入分子。" +
-      "调试批次和自定义样本不足 24 例时，请以下面「实际样本」表的分母为准。",
+      "调试批次和自定义样本不足 24 例时，请以下面「实际样本」表的分母为准。" +
+      (records.B?.some((r) => r.firstTurnReplayed) ? "B" + (records["C-no-supplement"] ? " 与去补证组" : "") + "的首轮分析复用 C 组同一请求的答复，调用数与 token 只在 C 组计一次。" : ""),
   );
   line();
 
@@ -168,6 +174,17 @@ export function buildNationalTable(dir) {
   }
   line();
 
+  // 自检：首轮答复共用时，C 没有第二轮的样本，B 与 C 必须同结论
+  const replayedWithoutSecondTurn = order.filter((sampleId) => {
+    const b = records.B?.find((r) => r.sampleId === sampleId);
+    const cRun = records.C?.find((r) => r.sampleId === sampleId);
+    return b && cRun && b.firstTurnReplayed && cRun.secondTurn && !cRun.secondTurn.called;
+  });
+  const inconsistent = replayedWithoutSecondTurn.filter((sampleId) => {
+    const b = records.B.find((r) => r.sampleId === sampleId);
+    return b.risk !== records.C.find((r) => r.sampleId === sampleId).risk;
+  });
+
   line("## B/C 改判样本");
   line();
   const changed = [];
@@ -181,19 +198,27 @@ export function buildNationalTable(dir) {
       continue;
     }
     if (b.risk !== c.risk) {
-      changed.push({ sampleId, expect: c.expectRisk, b: b.risk, c: c.risk, secondTurn: c.secondTurn?.called ?? false });
+      changed.push({ sampleId, expect: c.expectRisk, b: b.risk, c: c.risk, secondTurn: c.secondTurn?.called ?? false, replayed: b.firstTurnReplayed === true });
     }
   }
   if (changed.length === 0) {
     line("配对成功的样本里，B 与 C 的最终风险全部一致。");
   } else {
-    line("| 样本 | 预期 | B 单轮 | C 完整工作流 | C 是否调用第二轮 | 人工核查（支持 / 部分支持 / 缺乏支持）及依据 |");
+    line("| 样本 | 预期 | B 单轮 | C 完整工作流 | C 是否调用第二轮 | B 首轮是否复用 C 的答复 | 人工核查（支持 / 部分支持 / 缺乏支持）及依据 |");
     line("| --- | --- | --- | --- | --- | --- |");
     for (const item of changed) {
-      line(`| \`${item.sampleId}\` | ${item.expect} | ${item.b} | ${item.c} | ${item.secondTurn ? "是" : "否"} | （待填） |`);
+      line(`| \`${item.sampleId}\` | ${item.expect} | ${item.b} | ${item.c} | ${item.secondTurn ? "是" : "否"} | ${item.replayed ? "是" : "否（首轮各自采样）"} | （待填） |`);
     }
   }
   line();
+  if (replayedWithoutSecondTurn.length > 0) {
+    line(
+      inconsistent.length === 0
+        ? `自检通过：${replayedWithoutSecondTurn.length} 例共用首轮答复且 C 未调用第二轮，B 与 C 结论全部一致。`
+        : `自检未通过：${inconsistent.length} 例共用首轮答复、C 未调用第二轮，但 B 与 C 结论不一致：${inconsistent.map((id) => `\`${id}\``).join("、")}。这些行说明运行或解析有问题，查明前不能引用。`,
+    );
+    line();
+  }
   if (pairFailures.length > 0) {
     line("### 配对失败（不进入对照）");
     line();
@@ -259,6 +284,30 @@ export function buildNationalTable(dir) {
     line(`| \`${r.sampleId}\` | ${r.secondTurn.called ? "是" : "否（未触发）"} | ${prompt} | ${r.secondTurn.addedEvidenceIds.join(", ") || "—"} |`);
   }
   line();
+
+  if (records["C-no-supplement"]) {
+    line("## 补证归因（C 去补证 vs C）");
+    line();
+    line("两组首轮答复相同。只有 C 调用了第二轮补证、且两组结论不同的样本，才是补证改变了结论；去补证组的第二轮只可能是格式纠偏或无依据结论修复。");
+    line();
+    line("| 样本 | 预期 | C 去补证 | C 完整工作流 | C 是否补证 | 去补证组是否调用第二轮 | 结论 |");
+    line("| --- | --- | --- | --- | --- | --- | --- |");
+    let attributed = 0;
+    for (const r of records["C-no-supplement"]) {
+      const cRun = records.C.find((x) => x.sampleId === r.sampleId);
+      if (!cRun) continue;
+      const differs = r.risk !== cRun.risk;
+      const supplemented = cRun.secondTurn?.called === true && (cRun.secondTurn.addedEvidenceIds?.length ?? 0) > 0;
+      const verdict = differs && supplemented ? "补证改变了结论" : differs ? "结论不同但 C 未补证（第二轮为纠偏）" : "结论相同";
+      if (differs && supplemented) attributed += 1;
+      line(
+        `| \`${r.sampleId}\` | ${cRun.expectRisk} | ${r.status === "ok" ? r.risk : `**${r.status}**`} | ${cRun.status === "ok" ? cRun.risk : `**${cRun.status}**`} | ${supplemented ? "是" : "否"} | ${r.secondTurn?.called ? "是" : "否"} | ${verdict} |`,
+      );
+    }
+    line();
+    line(`补证改变了 ${attributed} 例的结论。C 未补证的样本里两组结论相同属于预期，不能说明补证有效。`);
+    line();
+  }
 
   line("## 逐样本结果");
   line();

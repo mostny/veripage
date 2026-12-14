@@ -29,6 +29,8 @@
 ```bash
 # 正式 24 例；调试 6 例的仓库内复跑（近似样本，见上一节）
 node --env-file=.env eval/experiments/run-paired.mjs --set formal --out formal-1218
+# 需要单独衡量补证贡献时，额外产出「C 去补证」组
+node --env-file=.env eval/experiments/run-paired.mjs --set formal --out formal-1218 --with-no-supplement
 node --env-file=.env eval/experiments/run-paired.mjs --set debug  --out debug-rerun
 # 按 ID 选样；只重新生成汇总表；离线演练（不调用模型，结果标注 models.mode=fake）
 node --env-file=.env eval/experiments/run-paired.mjs --samples incomplete-captcha,look-chsi-sub --out probe
@@ -48,7 +50,9 @@ node --test eval/experiments/run-paired.test.mjs
 - 模型调用失败（鉴权、额度、网络）虽然会形成降级报告，但批次以退出码 4 结束，不能当作成绩；预算停跑退出码 3。
 - 模型失败与最终风险分别记录（`modelFailed` 与 `risk`）：模型没有给出可用判断、服务端仍形成 `unknown` 报告的行两者并存。
 - 每组单次运行有独立时限（`--timeout`，默认 180 秒），超时行标 `timeout` 并计入「未产出报告」。
-- 尚未实现：只切换补证、保留纠偏轮的单独归因批次。当前 B 组同时关闭补证与纠偏，任何第二轮结果都不会出现在 B 组。
+- **首轮答复复用**（2026-12-14，回应审核 2026-12-13）：C 组先运行，B 组的首次请求与 C 逐字一致时直接复用 C 的首轮答复，不再独立调用模型。两组的差别因此只来自第二轮；C 没有调用第二轮的样本，B 与 C 的结论必须一致，汇总表里有这项自检，不一致的行会单列。行记录的 `firstTurnReplayed` 标明是否复用；B 组的调用数与 token 因此为 0，成本只在 C 组计一次。首次请求对不上的样本仍各调各的，并标配对失败。
+- **补证归因**：加 `--with-no-supplement` 额外产出「C 去补证」组（文件 `C-no-supplement.jsonl`，不占 24 × 3 主表）。该组与 C 的区别只是关闭第二轮的知识补证，格式纠偏与无依据结论修复保留，首轮答复同样复用。汇总表「补证归因」小节逐样本对比：只有 C 确实补了证、且两组结论不同的样本，才算补证改变了结论。
+- StepFun 调试批次 `results/national-debug-1214-stepfun/` 是这套口径的一次真实运行：6 例的首轮全部复用，自检通过，`sso-qcloud-portal` 一例由补证把结论从 `unknown` 改为 `no_significant_risk`。它是 StepFun 单次运行，只说明链路成立，不代表 DeepSeek 的结果。
 
 调试通过条件是至少一例同时取得 DeepSeek 的真实文本与视觉分析响应，6 例逐条留档。进入主分析的样本逐字段核对 B/C 首次请求，两组都在主分析前降级的样本记共同触发原因。遇到授权、额度、图像能力或采集阻塞时登记失败阶段，先形成可复跑记录。12 月 12 日的试跑已满足这个条件（6 例首发一致，19 次调用全部成功）；试跑里发现的问题见试跑记录的「遇到的问题」。
 

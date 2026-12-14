@@ -183,7 +183,8 @@ W3 三组对照 + 两组消融（A 黑名单+规则 vs B 裸多模态模型 vs C
 
 **国赛配对实验（DeepSeek 复测，2026-12 新增）**：A 规则 / B 单轮 DeepSeek / C 完整工作流，B 与 C 共用一次采集、一次视觉结果和完全相同的首次分析请求。与上面的 W3 五组不是同一套 B 组定义，结果不可混用。
 
-- 运行：`node --env-file=.env eval/experiments/run-paired.mjs --set formal --out <批次名>`（调试用 `--set debug`，按 ID 用 `--samples`）
+- 运行：`node --env-file=.env eval/experiments/run-paired.mjs --set formal --out <批次名>`（调试用 `--set debug`，按 ID 用 `--samples`；加 `--with-no-supplement` 额外产出「C 去补证」组做补证归因）
+- B 组复用 C 组同一请求的首轮答复，两组差别只来自第二轮；C 没有第二轮时两组结论必须一致，汇总表自带这项自检
 - 汇总：`node eval/experiments/national-table.mjs <结果目录>`，产出 `rows.jsonl`（每样本 × 每组一行）与 `table.md`
 - 评审案例包：`node eval/experiments/build-case-packages.mjs --dir <结果目录>`
 - 说明与口径：[复测清单](docs/national-deepseek-retest.md) · [DeepSeek 六例试跑记录](docs/national-deepseek-pilot.md) · [降级判定表](docs/national-evidence-fallback.md) · [评审案例脚本](docs/national-review-case-scripts.md)

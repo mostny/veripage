@@ -154,6 +154,11 @@ export interface RunScanOptions {
    * 输出不可解析或结论无依据就直接降级——用于对照实验里「同一工作流、关闭第二轮」的组别。
    */
   analyzerTurns?: 1 | 2;
+  /**
+   * 是否启用第二轮的知识补证（默认启用）。设为 false 时格式纠偏与无依据结论的修复轮仍然保留，
+   * 只是不再去知识库补证——用于对照实验里单独衡量补证这一步的贡献。
+   */
+  supplementEnabled?: boolean;
 }
 
 const defaultScanServices: ScanServices = {
@@ -1587,7 +1592,7 @@ export async function runScan(
       continue;
     }
 
-    if (attempt === 1 && !supplementUsed && maxTurns > 1) {
+    if (attempt === 1 && !supplementUsed && maxTurns > 1 && (options.supplementEnabled ?? true)) {
       // 有界知识补证：gaps 指向知识核验且确有新证据可补时启动，占用第二次调用额度。
       // 若首次输出同时有无依据结论，补证与修复合并进同一次重分析。
       const supplement = buildKnowledgeSupplement(ctx, knowledge, services, parsed.assessment);

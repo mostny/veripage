@@ -3,7 +3,7 @@
  * 运行：node --test eval/experiments/run-paired.test.mjs（需已安装 playwright chromium；不调用真实模型）
  *
  * 用 --fake-model 回复脚本代替模型，实际起 fixture 服务和浏览器采集，检查：
- *   - B 组主分析只调用一次、C 组最多两次；B/C 首次请求一致（配对 ok）；
+ *   - B 组只做一轮分析，且复用 C 组同一请求的首轮答复（不独立采样）；C 组最多两次；B/C 首次请求一致（配对 ok）；
  *   - 主文档不可核验的样本，即使模型给低风险也出 unknown；
  *   - 汇总表行数、分母、改判清单、模型模式标注；
  *   - 预算停跑、参数校验、拒绝覆盖；配对失败的行单列。
@@ -26,7 +26,7 @@ const RESULTS = path.join(HERE, "results");
  * 假模型：按样本与组别给出可控回复。
  *   incomplete-captcha → 低风险（验证服务端裁决会改判）
  *   official-abc       → 首轮输出损坏的 JSON（验证 C 组会重试、B 组不会）
- *   sso-github-portal  → B 组答 unknown、C 组答正常（制造一条改判记录）
+ *   sso-github-portal  → B、C 各自采样时会答出不同结论（用于确认复用首轮答复后不再出现这类改判）
  *   其余               → 可疑并引用 ev-url
  */
 const FAKE_MODEL = `
@@ -95,10 +95,12 @@ test("配对运行器：离线端到端", () => {
       assert.equal(r.paired, "n/a");
     }
 
-    // B 组只调用一次；C 组最多两次；首次请求逐字一致；视觉结果共享
+    // B 组复用 C 的首轮答复；C 组最多两次；首次请求逐字一致；视觉结果共享
     for (let i = 0; i < b.length; i += 1) {
       const sampleId = b[i].sampleId;
-      assert.equal(b[i].calls.chat, 1, `B ${sampleId} 只调用一次`);
+      assert.equal(b[i].calls.chat, 0, `B ${sampleId} 不独立调用，复用 C 的首轮答复`);
+      assert.equal(b[i].firstTurnReplayed, true);
+      assert.equal(c[i].firstTurnReplayed, false);
       assert.ok(c[i].calls.chat >= 1 && c[i].calls.chat <= 2, `C ${sampleId} 调用次数`);
       assert.equal(b[i].paired, "ok", `${sampleId} 配对`);
       assert.equal(c[i].paired, "ok");
@@ -107,6 +109,8 @@ test("配对运行器：离线端到端", () => {
       assert.equal(c[i].calls.vision, 1, "视觉结果由 C 组先取得");
       assert.equal(b[i].calls.vision, 0, "B 组复用视觉结果");
       assert.equal(c[i].latencyMs.collection > 0, true, "采集耗时记在 C 组");
+      // 首轮答复相同且 C 没有第二轮：两组结论必须一致（审核 2026-12-13 P2）
+      if (!c[i].secondTurn.called) assert.equal(b[i].risk, c[i].risk, `${sampleId} 共用首轮答复且无第二轮，结论应一致`);
       assert.equal(b[i].latencyMs.collection, 0);
     }
 
@@ -116,7 +120,7 @@ test("配对运行器：离线端到端", () => {
     assert.equal(cBroken.calls.chat, 2);
     assert.equal(cBroken.risk, "no_significant_risk");
     assert.equal(cBroken.modelFailed, false);
-    assert.equal(bBroken.calls.chat, 1);
+    assert.equal(bBroken.calls.chat, 0);
     assert.equal(bBroken.risk, "unknown");
     assert.equal(bBroken.modelFailed, true, "B 组单轮不可解析即模型失败");
 
@@ -158,7 +162,10 @@ test("配对运行器：离线端到端", () => {
     assert.match(table, /共 12 行/);
     assert.match(table, /\| B 单轮模型 \| 1\/10 \| 0\/9 \| 1\/5 \|/);
     assert.match(table, /\| C 完整工作流 \| 1\/10 \| 0\/9 \| 1\/5 \|/);
-    assert.match(table, /`sso-github-portal` \| no_significant_risk \| unknown \| no_significant_risk \|/);
+    assert.match(table, /自检通过：3 例共用首轮答复且 C 未调用第二轮，B 与 C 结论全部一致/);
+    // 唯一的改判来自 C 的第二轮纠偏，而不是首轮采样差异
+    assert.match(table, /`official-abc` \| no_significant_risk \| unknown \| no_significant_risk \| 是 \| 是 \|/);
+    assert.doesNotMatch(table, /配对成功的样本里，B 与 C 的最终风险全部一致。\n\n### `sso-github-portal`/);
     assert.doesNotMatch(table, /\(未知\)/, "批次信息来自 run-meta");
     // 审核 2026-12-13 P2：模拟批次的汇总表不能写成真实调用
     assert.match(table, /离线模拟批次/);
@@ -172,13 +179,14 @@ test("配对运行器：离线端到端", () => {
 test("配对运行器：预算停跑、拒绝覆盖与参数校验", () => {
   const tmp = makeTemp();
   try {
-    // 每样本最多 3 次文本调用：上限 4 时第 2 例即停
+    // 预算预估按每样本最坏 3 次文本调用（C 2 次 + B 未复用时 1 次）：上限 4 时跑完第 2 例即停
     const dir = tmp.dir("budget");
     const stopped = node([RUNNER, "--samples", SAMPLES.join(","), "--out", `budget-${tmp.token}`, "--fake-model", tmp.script, "--max-text", "4"]);
     assert.equal(stopped.code, 3, stopped.stderr);
     const c = readJsonl(path.join(dir, "C.jsonl"));
     assert.equal(c[0].status, "ok");
-    assert.ok(c.slice(1).every((r) => r.status === "budget-stopped" && r.risk === null));
+    assert.ok(c.slice(2).every((r) => r.status === "budget-stopped" && r.risk === null), c.map((r) => r.status).join(","));
+    assert.ok(c.slice(0, 2).every((r) => r.status === "ok"));
     const table = readFileSync(path.join(dir, "table.md"), "utf8");
     assert.match(table, /未产出报告/);
     assert.match(table, /budget-stopped/);
@@ -231,3 +239,51 @@ test("汇总表：配对失败的行单列且不进对照", () => {
     tmp.cleanup();
   }
 });
+
+test("配对运行器：去补证组只关闭知识补证", () => {
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("supp");
+    // 首轮回复带一个指向知识库的缺口，且引用一个不存在的证据：C 会把补证与修复合并进第二轮
+    const script = path.join(os.tmpdir(), `veripage-fake-model-supp-${tmp.token}.mjs`);
+    writeFileSync(script, `
+      const first = JSON.stringify({
+        risk: "unknown", evidenceSufficiency: "insufficient", gaps: ["该站点是否收录于官方域白名单未知"], summary: "测试",
+        findings: [{ id: "f1", statement: "页面属于某品牌", kind: "observed_fact", evidenceIds: ["ev-not-exist"], alternativeExplanations: [] }],
+        unknowns: ["品牌归属待核验"], recommendedAction: "测试",
+      });
+      const second = JSON.stringify({
+        risk: "no_significant_risk", evidenceSufficiency: "partial", gaps: [], summary: "测试",
+        findings: [{ id: "f1", statement: "测试结论", kind: "observed_fact", evidenceIds: ["ev-url"], alternativeExplanations: [] }],
+        unknowns: [], recommendedAction: "测试",
+      });
+      export default ({ kind, turn }) => (kind === "vision" ? "截图显示一个测试页面" : turn === 1 ? first : second);
+    `);
+    const result = node([RUNNER, "--samples", "sso-qcloud-portal", "--out", `supp-${tmp.token}`, "--fake-model", script, "--with-no-supplement"]);
+    assert.equal(result.code, 0, `${result.stdout}\n${result.stderr}`);
+    const c = readJsonl(path.join(dir, "C.jsonl"))[0];
+    const d = readJsonl(path.join(dir, "C-no-supplement.jsonl"))[0];
+    assert.equal(c.secondTurn.called, true, "C 触发第二轮");
+    assert.ok(c.secondTurn.addedEvidenceIds.length > 0, "C 的第二轮补了知识证据");
+    assert.match(c.secondTurn.prompt, /补证轮/);
+    assert.equal(d.secondTurn.called, true, "去补证组仍可用第二轮做引用修复");
+    assert.doesNotMatch(d.secondTurn.prompt ?? "", /补证轮/, "去补证组的第二轮不是补证");
+    assert.equal(d.secondTurn.addedEvidenceIds.length, 0);
+    assert.equal(d.firstTurnReplayed, true, "去补证组复用 C 的首轮答复");
+    assert.equal(d.calls.chat, 1);
+    assert.equal(d.validateOk, true);
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /共 4 行/);
+    assert.match(table, /## 补证归因（C 去补证 vs C）/);
+    assert.match(table, /结论不同但 C 未补证（第二轮为纠偏）|补证改变了结论|结论相同/);
+    // 默认不带该参数时不产出这一组
+    const plain = tmp.dir("plain");
+    assert.equal(node([RUNNER, "--samples", "official-abc", "--out", `plain-${tmp.token}`, "--fake-model", script]).code, 0);
+    assert.ok(!existsSync(path.join(plain, "C-no-supplement.jsonl")));
+    assert.match(readFileSync(path.join(plain, "table.md"), "utf8"), /共 3 行/);
+    rmSync(script, { force: true });
+  } finally {
+    tmp.cleanup();
+  }
+});
+
