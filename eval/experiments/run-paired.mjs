@@ -334,12 +334,12 @@ function noteModelFailure(kind, err) {
   });
 }
 
-const countedChat = async (messages, opts = {}) => {
+const countedChat = async (messages, opts = {}, turn = currentRun.chatTurn) => {
   noteBudget("text");
   counters.text += 1;
   let res;
   try {
-    res = fakeReply ? fakeResult("chat", currentRun.chatTurn++, messages) : await realChat(messages, opts);
+    res = fakeReply ? fakeResult("chat", turn, messages) : await realChat(messages, opts);
   } catch (err) {
     noteModelFailure("chat", err);
     throw err;
@@ -443,6 +443,8 @@ async function runModelGroup(group, sample) {
     // 编排器会在两轮之间修改 messages 数组，必须在调用当下留档
     const record = { messages: structuredClone(messages), opts: withMaxTokens(opts) };
     calls.push(record);
+    // 轮次按发出的请求计：被复用的首轮也占一轮，否则模拟模型会把它后面的纠偏当成首轮
+    const turn = currentRun.chatTurn++;
     // 首次分析与 C 组同一请求时复用 C 的答复，不再独立采样
     const fingerprint = requestFingerprint(record);
     const replay = calls.length === 1 ? firstTurnReplay.get(fingerprint) : undefined;
@@ -451,7 +453,7 @@ async function runModelGroup(group, sample) {
       return replay.res;
     }
     try {
-      const res = await countedChat(messages, withMaxTokens({ ...opts, signal: controller.signal }));
+      const res = await countedChat(messages, withMaxTokens({ ...opts, signal: controller.signal }), turn);
       record.response = {
         content: res.content,
         finishReason: res.finishReason ?? null,

@@ -293,19 +293,35 @@ export function buildNationalTable(dir) {
     line("| 样本 | 预期 | C 去补证 | C 完整工作流 | C 是否补证 | 去补证组是否调用第二轮 | 结论 |");
     line("| --- | --- | --- | --- | --- | --- | --- |");
     let attributed = 0;
+    let replayable = 0;
     for (const r of records["C-no-supplement"]) {
       const cRun = records.C.find((x) => x.sampleId === r.sampleId);
       if (!cRun) continue;
       const differs = r.risk !== cRun.risk;
       const supplemented = cRun.secondTurn?.called === true && (cRun.secondTurn.addedEvidenceIds?.length ?? 0) > 0;
-      const verdict = differs && supplemented ? "补证改变了结论" : differs ? "结论不同但 C 未补证（第二轮为纠偏）" : "结论相同";
-      if (differs && supplemented) attributed += 1;
+      // 无效对照（任一组没形成报告、去补证组没有复用 C 的首轮答复、配对失败）不能算补证改判
+      const invalid =
+        r.status !== "ok" ? `无效对照：去补证组${r.status}${r.error ? `（${r.error}）` : ""}`
+        : cRun.status !== "ok" ? `无效对照：C 组${cRun.status}`
+        : r.paired !== "ok" || cRun.paired !== "ok" ? "无效对照：配对失败"
+        : r.firstTurnReplayed !== true ? "无效对照：去补证组未复用 C 的首轮答复"
+        : r.modelFailed === true ? "无效对照：去补证组模型未给出可用判断"
+        : null;
+      const verdict = invalid ??
+        (differs && supplemented ? "补证改变了结论" : differs ? "结论不同但 C 未补证（第二轮为纠偏）" : "结论相同");
+      if (!invalid && r.firstTurnReplayed === true) replayable += 1;
+      if (invalid === null && differs && supplemented) attributed += 1;
       line(
         `| \`${r.sampleId}\` | ${cRun.expectRisk} | ${r.status === "ok" ? r.risk : `**${r.status}**`} | ${cRun.status === "ok" ? cRun.risk : `**${cRun.status}**`} | ${supplemented ? "是" : "否"} | ${r.secondTurn?.called ? "是" : "否"} | ${verdict} |`,
       );
     }
     line();
-    line(`补证改变了 ${attributed} 例的结论。C 未补证的样本里两组结论相同属于预期，不能说明补证有效。`);
+    const invalidCount = (records["C-no-supplement"] ?? []).filter((r) => records.C.some((x) => x.sampleId === r.sampleId)).length - replayable;
+    line(
+      `补证改变了 ${attributed} 例的结论。` +
+        (invalidCount > 0 ? `另有 ${invalidCount} 例是无效对照（超时、模型失败或配对失败），不计入。` : "") +
+        "C 未补证的样本里两组结论相同属于预期，不能说明补证有效。",
+    );
     line();
   }
 

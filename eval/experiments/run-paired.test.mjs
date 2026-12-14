@@ -51,8 +51,8 @@ export default ({ sampleId, group, turn, kind }) => {
 
 const SAMPLES = ["incomplete-captcha", "official-abc", "sso-github-portal", "look-chsi-sub"];
 
-function node(args) {
-  const result = spawnSync(process.execPath, args, { cwd: REPO, encoding: "utf8" });
+function node(args, env = {}) {
+  const result = spawnSync(process.execPath, args, { cwd: REPO, encoding: "utf8", env: { ...process.env, ...env } });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -245,21 +245,28 @@ test("配对运行器：去补证组只关闭知识补证", () => {
   try {
     const dir = tmp.dir("supp");
     // 首轮回复带一个指向知识库的缺口，且引用一个不存在的证据：C 会把补证与修复合并进第二轮
+    // 假模型把自己收到的组别与轮次写进日志，用来核对「复用首轮后纠偏是第 2 轮」
+    const turnLog = path.join(os.tmpdir(), `veripage-turns-${tmp.token}.log`);
     const script = path.join(os.tmpdir(), `veripage-fake-model-supp-${tmp.token}.mjs`);
     writeFileSync(script, `
+      import { appendFileSync } from "node:fs";
       const first = JSON.stringify({
         risk: "unknown", evidenceSufficiency: "insufficient", gaps: ["该站点是否收录于官方域白名单未知"], summary: "测试",
         findings: [{ id: "f1", statement: "页面属于某品牌", kind: "observed_fact", evidenceIds: ["ev-not-exist"], alternativeExplanations: [] }],
         unknowns: ["品牌归属待核验"], recommendedAction: "测试",
       });
       const second = JSON.stringify({
-        risk: "no_significant_risk", evidenceSufficiency: "partial", gaps: [], summary: "测试",
+        risk: "no_significant_risk", evidenceSufficiency: "partial", gaps: ["受控缺口"], summary: "测试",
         findings: [{ id: "f1", statement: "测试结论", kind: "observed_fact", evidenceIds: ["ev-url"], alternativeExplanations: [] }],
         unknowns: [], recommendedAction: "测试",
       });
-      export default ({ kind, turn }) => (kind === "vision" ? "截图显示一个测试页面" : turn === 1 ? first : second);
+      export default ({ group, turn, kind }) => {
+        if (kind === "chat") appendFileSync(process.env.VP_FAKE_TURN_LOG, group + ":" + turn + "\\n");
+        return kind === "vision" ? "截图显示一个测试页面" : turn === 1 ? first : second;
+      };
     `);
-    const result = node([RUNNER, "--samples", "sso-qcloud-portal", "--out", `supp-${tmp.token}`, "--fake-model", script, "--with-no-supplement"]);
+    const env = { VP_FAKE_TURN_LOG: turnLog };
+    const result = node([RUNNER, "--samples", "sso-qcloud-portal", "--out", `supp-${tmp.token}`, "--fake-model", script, "--with-no-supplement"], env);
     assert.equal(result.code, 0, `${result.stdout}\n${result.stderr}`);
     const c = readJsonl(path.join(dir, "C.jsonl"))[0];
     const d = readJsonl(path.join(dir, "C-no-supplement.jsonl"))[0];
@@ -271,19 +278,33 @@ test("配对运行器：去补证组只关闭知识补证", () => {
     assert.equal(d.secondTurn.addedEvidenceIds.length, 0);
     assert.equal(d.firstTurnReplayed, true, "去补证组复用 C 的首轮答复");
     assert.equal(d.calls.chat, 1);
-    assert.equal(d.validateOk, true);
+    assert.equal(d.validateOk, true, JSON.stringify(d.validateErrors));
+    // 复审 2026-12-14 P3：复用首轮后，纠偏请求是第 2 轮；被复用的首轮不占实际调用
+    const turns = readFileSync(turnLog, "utf8").trim().split("\n");
+    assert.deepEqual(turns, ["C:1", "C:2", "C-no-supplement:2"], turns.join(" "));
+    assert.equal(d.risk, c.risk, "同一份首轮答复，C 补证后与去补证组结论相同");
     const table = readFileSync(path.join(dir, "table.md"), "utf8");
     assert.match(table, /共 4 行/);
     assert.match(table, /## 补证归因（C 去补证 vs C）/);
-    assert.match(table, /结论不同但 C 未补证（第二轮为纠偏）|补证改变了结论|结论相同/);
+    assert.match(table, /`sso-qcloud-portal` \| no_significant_risk \| no_significant_risk \| no_significant_risk \| 是 \| 是 \| 结论相同 \|/);
+    assert.match(table, /补证改变了 0 例的结论。C 未补证/);
+
+    // 复审 2026-12-14 P2：去补证组没形成报告时是无效对照，不能算补证改判
+    const dFile = path.join(dir, "C-no-supplement.jsonl");
+    writeFileSync(dFile, `${JSON.stringify({ ...d, status: "timeout", risk: null, error: "超过单组时限" })}\n`);
+    assert.equal(node([TABLE, dir]).code, 0);
+    const invalidTable = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(invalidTable, /无效对照：去补证组timeout（超过单组时限）/);
+    assert.match(invalidTable, /补证改变了 0 例的结论。另有 1 例是无效对照/);
+
     // 默认不带该参数时不产出这一组
     const plain = tmp.dir("plain");
-    assert.equal(node([RUNNER, "--samples", "official-abc", "--out", `plain-${tmp.token}`, "--fake-model", script]).code, 0);
+    assert.equal(node([RUNNER, "--samples", "official-abc", "--out", `plain-${tmp.token}`, "--fake-model", script], env).code, 0);
     assert.ok(!existsSync(path.join(plain, "C-no-supplement.jsonl")));
     assert.match(readFileSync(path.join(plain, "table.md"), "utf8"), /共 3 行/);
     rmSync(script, { force: true });
+    rmSync(turnLog, { force: true });
   } finally {
     tmp.cleanup();
   }
 });
-

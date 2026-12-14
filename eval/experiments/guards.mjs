@@ -55,7 +55,8 @@ export function validateIsolationSegment(segment, name) {
   if (segment.trim() !== segment) {
     throw new GuardError(`${name} 首尾含空白，拒绝：${JSON.stringify(segment)}`);
   }
-  if (path.isAbsolute(segment)) {
+  // 绝对路径按当前平台判断；反斜杠与盘符前缀在 Linux 上不算绝对路径，但同样不是普通子目录名
+  if (path.isAbsolute(segment) || segment.includes("\\") || /^[A-Za-z]:/.test(segment)) {
     throw new GuardError(`${name} 只接受 results/ 内的相对子目录名，拒绝绝对路径：${JSON.stringify(segment)}`);
   }
   const parts = segment.split(/[\\/]/);
