@@ -1,0 +1,243 @@
+{
+  "id": "10514fe0-c645-43a8-8b4b-cbc782fbffbe",
+  "createdAt": "2026-12-14T03:46:19.512Z",
+  "inputSummary": {
+    "displayUrl": "https://12306-ticket-center.com/login",
+    "registrableDomain": "12306-ticket-center.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "未提供域名注册信息、备案主体或品牌授权证明，无法确认12306-ticket-center.com的归属及是否经铁路官方授权。",
+      "页面仅自称“火车票务中心”，现有摘录未明确声明其与“12306/中国铁路”的关系，无法判断是否构成官方仿冒。",
+      "表单action仅声明提交到同域/user/login，未进行提交测试或后端流量分析，无法确认凭据是否被外传、存储或滥用。",
+      "未提供完整DOM、TLS证书、隐私政策、客服与备案信息等辅助核验材料。"
+    ],
+    "summary": "页面在12306-ticket-center.com上提供购票登录并收集账号密码，表单声明同域提交且未见第三方脚本；但现有证据不足以确认其官方身份、授权关系或凭据处理行为，按未知风险处理。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "待核验URL为https://12306-ticket-center.com/login，主域包含“12306”和“ticket-center”。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url"
+        ],
+        "alternativeExplanations": [
+          "可能是第三方票务服务或代理网站，不必然代表官方12306。"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为“火车票务中心 - 购票登录”，可见正文自称“火车票务中心”并提供在线购票、用户登录功能。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "可能是通用票务中心品牌名，未必声称隶属中国铁路12306。"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "页面包含账号/密码登录表单，action声明为https://12306-ticket-center.com/user/login，method=post，且有密码框。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-1",
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "同域POST可以是正常登录流程；未提交测试，不能据此认定凭据外传。"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "跳转链仅显示当前登录页，未见额外跳转；DOM脚本列表中未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "正常站点也可能同域提交且无第三方脚本；这不能证明安全。"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "静态规则未命中任何项，静态分为0。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": [
+          "静态未命中不代表无风险，可能只是规则未覆盖。"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "视觉核验模型未识别出明确模仿对象，页面主要要求查询车次和输入登录凭据。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "视觉模型可能漏检品牌仿冒，需结合完整页面和官方标识进一步核验。"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "知识库未收录12306-ticket-center.com于官方域白名单；该事实仅表示本库资料未覆盖，不构成风险或安全结论。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "可能是未收录的合法第三方服务，也可能是非官方站点，需额外核验。"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "综合现有证据，页面收集账号密码且域名包含“12306”，但缺乏明确官方仿冒声明、授权证明或凭据外传证据，无法判定其身份声明与实际行为一致。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-url",
+          "ev-title",
+          "ev-text",
+          "ev-form-1",
+          "ev-vision",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "合法解释包括：经授权的第三方票务代理、使用自有账号体系的票务平台、统一认证或代理登录流程。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "12306-ticket-center.com的域名归属、备案主体及是否获得铁路官方或品牌授权。",
+      "页面是否在完整内容中声称“官方12306”“中国铁路”或使用相关商标、标识。",
+      "表单提交后的服务端处理、凭据存储与是否共享给第三方。",
+      "TLS证书、域名注册时间、历史跳转与真实网络行为。"
+    ],
+    "recommendedAction": "建议暂勿在该页面输入真实账号密码；通过中国铁路12306官方渠道（如12306.cn或官方App）核实该域名是否获授权，并检查域名备案、隐私政策及客服信息后再决定是否使用。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-14T03:46:19.512Z",
+      "source": "user-input",
+      "locator": "https://12306-ticket-center.com/login",
+      "excerpt": "https://12306-ticket-center.com/login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-14T03:46:19.512Z",
+      "source": "url-static:rules",
+      "locator": "12306-ticket-center.com",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-14T03:46:19.512Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://12306-ticket-center.com/login",
+      "excerpt": "https://12306-ticket-center.com/login"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-14T03:45:53.113Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "火车票务中心 - 购票登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-14T03:45:53.113Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "火车票务中心\n在线购票\n车次查询\n查询\n用户登录\n\n登录后购买车票\n\n账号\n密码\n 登录购票\n© 火车票务中心"
+    },
+    {
+      "id": "ev-form-1",
+      "type": "form",
+      "capturedAt": "2026-12-14T03:45:53.113Z",
+      "source": "playwright:document.forms",
+      "locator": "form[action=https://12306-ticket-center.com/user/login]",
+      "excerpt": "action=https://12306-ticket-center.com/user/login method=post 密码框=有 输入项=2"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-14T03:45:53.113Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "12306-ticket-center.com",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-14T03:46:19.512Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：自称“火车票务中心”（在线购票）。\n2) 模仿对象：无。\n3) 索要行为：填写出发城市、到达城市、出发日期并查询车次；输入手机号和密码登录购票。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-14T03:45:53.160Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "1f129f61-05ae-48ba-b477-1315a5f7d268"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-14T03:46:19.512Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "12306-ticket-center.com",
+      "excerpt": "主域归属核验：域名 12306-ticket-center.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "1f129f61-05ae-48ba-b477-1315a5f7d268"
+  ]
+}

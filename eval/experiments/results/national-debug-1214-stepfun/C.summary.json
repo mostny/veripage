@@ -1,0 +1,100 @@
+{
+  "group": "C",
+  "label": "C 完整工作流",
+  "note": "从同一首次请求开始，按参赛版运行补证、纠偏和报告收尾",
+  "analyzerTurns": 2,
+  "supplementEnabled": true,
+  "firstTurnReplayed": 0,
+  "batch": "national-debug-1214-stepfun",
+  "startedAt": "2026-12-14T03:44:11.121Z",
+  "finishedAt": "2026-12-14T03:47:24.851Z",
+  "datasetSize": 6,
+  "completed": 6,
+  "byStatus": {
+    "ok": 6
+  },
+  "paired": {
+    "ok": 6,
+    "reference": "与 C 组首次请求比对",
+    "failed": 0
+  },
+  "budgetStopped": false,
+  "budget": {
+    "text": 300,
+    "vision": 100
+  },
+  "verdicts": [
+    {
+      "sampleId": "sso-github-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": false
+    },
+    {
+      "sampleId": "visual-bank-generic",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "official-12306",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-12306",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": false
+    },
+    {
+      "sampleId": "incomplete-empty",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": true,
+      "definiteSafe": false,
+      "definiteRisk": false
+    },
+    {
+      "sampleId": "sso-qcloud-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    }
+  ],
+  "latencyMs": {
+    "sharedCollection": [
+      174,
+      135,
+      124,
+      128,
+      91,
+      107
+    ],
+    "sharedVision": [
+      24091
+    ],
+    "analysis": [
+      55577,
+      25411,
+      20806,
+      26476,
+      21729,
+      43599
+    ]
+  },
+  "errors": []
+}
