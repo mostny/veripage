@@ -41,6 +41,11 @@ const shapeCases: Array<[string, string, string, boolean, number]> = [
   // 长页面里提到「安全验证」不算
   ["normal", `${"正文".repeat(600)}安全验证`, "normal", false, 0],
   ["Example Domain", "This domain is for use in illustrative examples in documents.", "normal", false, 0],
+  // 审核 2026-12-13 P2：正常页面的裸数字不能触发错误页识别
+  ["商品目录", "商品 A 库存 499 件\n商品 B 库存 500 件\n商品 C 库存 503 件", "normal", false, 0],
+  ["限时活动", "满 404 元减 50，活动截止 502", "normal", false, 0],
+  ["", "404", "error", false, 0],
+  ["Error", "HTTP 500", "error", false, 0],
 ];
 for (const [title, body, expected, hasPasswordInput, maxFormInputs] of shapeCases) {
   const actual = classifyDocumentShape(title, body, { hasPasswordInput, maxFormInputs }).shape;
@@ -232,8 +237,35 @@ section("仿冒域名 + 验证页");
   const snapshot = await scan({ url, page: { ...pageOf({ title: "安全验证", body: "请完成验证", shape: "challenge", shapeReason: "主文档只显示验证或人机校验提示" }), startUrl: url, redirectChain: [url] }, reply });
   const a = snapshot.originalAssessment;
   check("有静态规则证据的可疑判断保留", a.risk === "suspicious", a.risk);
+  check("保留时只声明依据域名与跳转链", a.unknowns.some((u) => u.includes("不依赖页面内容的事实")), a.unknowns);
   check("充分度降为 insufficient", a.evidenceSufficiency === "insufficient", a.evidenceSufficiency);
   check("缺口写明仅取得验证页", a.gaps.some((g) => g.includes("仅取得验证页")), a.gaps);
+  check("validateSnapshot 通过", validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
+}
+
+// 5b. 审核 2026-12-13 P1：普通域名事实不能让证据不足的高风险保留
+section("验证页 + 零静态命中 + 模型给高风险");
+{
+  const snapshot = await scan({
+    page: pageOf({ title: "安全验证", body: "请完成安全验证", shape: "challenge", shapeReason: "主文档只显示验证或人机校验提示" }),
+    reply: JSON.stringify({
+      risk: "high",
+      evidenceSufficiency: "sufficient",
+      gaps: [],
+      summary: "该页面正在索取用户资料。",
+      findings: [
+        { id: "f1", statement: "页面域名为 example.com", kind: "observed_fact", evidenceIds: ["ev-url"], alternativeExplanations: [] },
+        { id: "f2", statement: "页面要求用户输入银行卡资料", kind: "inference", evidenceIds: ["f1"], alternativeExplanations: [] },
+      ],
+      unknowns: [],
+      recommendedAction: "不要输入信息。",
+    }),
+  });
+  const a = snapshot.originalAssessment;
+  check("零静态信号时高风险不保留", a.risk === "unknown", a.risk);
+  check("充分度为 insufficient", a.evidenceSufficiency === "insufficient");
+  check("模型关于页面的结论被移除", !a.findings.some((f) => f.id === "f1" || f.id === "f2"), a.findings.map((f) => f.id));
+  check("保留形态观察事实", a.findings.some((f) => f.id === "f-document-gap"));
   check("validateSnapshot 通过", validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
 }
 

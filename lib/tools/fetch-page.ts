@@ -238,8 +238,13 @@ const SHAPE_SHORT_CHARS = 800;
 const CHALLENGE_PATTERN =
   /验证码|安全验证|人机验证|行为验证|滑动验证|完成[^。\n]{0,8}验证|拖动[^。\n]{0,10}(滑|拼图)|captcha|are you (a )?(human|robot)|verify (that )?you are|human verification|security check|bot detection/i;
 
-const ERROR_PATTERN =
-  /\b(403|404|410|500|502|503|504)\b|not found|页面(不存在|未找到|已被移除)|找不到(该|此)?(页|网页|页面)|internal server error|服务器(遇到|内部)错误|服务(暂|器)不可用|service unavailable|bad gateway|gateway timeout|forbidden|access denied|http ERROR/i;
+/** 错误提示页的文字特征（不含裸状态码） */
+const ERROR_WORDS =
+  /not found|页面(不存在|未找到|已被移除)|找不到(该|此)?(页|网页|页面)|internal server error|服务器(遇到|内部)错误|服务(暂|器)不可用|service unavailable|bad gateway|gateway timeout|forbidden|access denied|http ERROR/i;
+/** 裸状态码：必须同时出现错误语境，或整页只有这个数字。「库存 500 件」不算错误页 */
+const ERROR_STATUS = /\b(403|404|410|500|502|503|504)\b/;
+const ERROR_CONTEXT = /error|not found|错误|异常|失败|超时|unavailable|forbidden|denied|timeout|exception|无法访问|无法完成请求/i;
+const ONLY_STATUS = /^\W*(403|404|410|500|502|503|504)\W*$/;
 
 const LOADING_PATTERN = /loading|加载中|正在加载|请稍候/i;
 
@@ -279,7 +284,10 @@ export function classifyDocumentShape(
   ) {
     return { shape: "challenge", reason: "主文档只显示验证或人机校验提示" };
   }
-  if (short && ERROR_PATTERN.test(sample)) {
+  const errorPage =
+    ERROR_WORDS.test(sample) ||
+    (ERROR_STATUS.test(sample) && (ERROR_CONTEXT.test(sample) || ONLY_STATUS.test(sample.replace(/\s+/g, ""))));
+  if (short && errorPage) {
     return { shape: "error", reason: "主文档只显示错误提示" };
   }
   return { shape: "normal", reason: "" };

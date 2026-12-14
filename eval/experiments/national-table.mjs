@@ -118,6 +118,10 @@ export function buildNationalTable(dir) {
   const nominal = NATIONAL_CLASS_SIZE;
 
   line(`# 国赛配对实验汇总：${meta.batch ?? path.basename(dir)}`);
+  if (meta.models?.mode === "fake") {
+    line();
+    line("> **离线模拟批次**：模型输出由 --fake-model 回复脚本提供，不是真实模型结果。");
+  }
   line();
   line(`- 批次：\`${meta.batch ?? "(未知)"}\`，样本 ${order.length} 例，共 ${rows.length} 行`);
   line(
@@ -273,7 +277,11 @@ export function buildNationalTable(dir) {
   line("## 实验壳偏离");
   line();
   line("- fixture 全部在本机，S0 访问边界以放行桩代替（真实 S0 会拒绝回环地址）。");
-  line("- 模型为真实调用；采集与视觉结果在 B/C 之间共享，三组使用同一份应用版本。");
+  line(
+    meta.models?.mode === "fake"
+      ? "- **模型为离线模拟（--fake-model），本表不是真实模型调用的结果，不能作为成绩引用**；采集为真实浏览器采集，在 B/C 之间共享。"
+      : "- 模型为真实调用；采集与视觉结果在 B/C 之间共享，三组使用同一份应用版本。",
+  );
   line("- 采集耗时与视觉耗时记在 C 组行上（C 先运行并触发共享采集），B 组行对应字段为 0。");
 
   const table = `${out.join("\n")}\n`;

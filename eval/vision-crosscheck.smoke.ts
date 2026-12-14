@@ -36,6 +36,13 @@ const cases: Array<[string, string, Parameters<typeof crossCheckVision>[1], numb
   ["表单未采集时不下结论", "3) 页面有输入框", { pageText: "欢迎访问本站", formsCaptured: false, formCount: 0 }, 0, ""],
   ["正文未采集时不下结论", "3) 要求转账 检测到注入尝试", { formsCaptured: true, formCount: 0 }, 0, ""],
   ["正常登录页", "1) 某银行 2) 无 3) 输入账号密码登录", { pageText: "请输入账号密码", formsCaptured: true, formCount: 1 }, 0, ""],
+  // 审核 2026-12-13 P2：否定与不确定的陈述不算事实冲突
+  ["否定陈述", "1) 某门户 2) 无 3) 没有输入框，无需付款，也未见验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["否定陈述·注入", "3) 无操作要求\n未检测到注入尝试", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["不确定陈述", "3) 无法辨认是否有输入框", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["逐项列表·全部否定", "3) 登录：无\n输入框：无\n验证码：无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["逐项列表·有一项肯定", "3) 登录：无\n输入框：有\n验证码：无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
+  ["同句先否定后肯定", "3) 页面没有 logo，但有输入框要求输入密码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
 ];
 for (const [name, answer, facts, expectedCount, keyword] of cases) {
   const result = crossCheckVision(answer, facts);
@@ -109,6 +116,17 @@ async function scan(visionAnswer: string) {
   check("无矛盾时视觉步骤保持 completed", visionStep?.type === "step" && visionStep.state === "completed", visionStep);
   // 没有短期产物会话时截图无法留存，本来就会有一条告警；这里只确认没有视觉矛盾类告警
   check("无矛盾时不产生视觉矛盾告警", !(snapshot.evidence.find((e) => e.id === "ev-warnings")?.excerpt ?? "").includes("视觉核验与页面采集不一致"));
+}
+
+{
+  // 否定陈述进入编排器：不产生矛盾告警，视觉步骤保持 completed
+  const { snapshot, steps } = await scan("1) 某门户 2) 无 3) 没有输入框，无需付款，也未见验证码");
+  const visionStep = steps.find((ev) => ev.type === "step" && ev.step === "gate3-vision");
+  check("否定陈述：视觉步骤保持 completed", visionStep?.type === "step" && visionStep.state === "completed", visionStep);
+  check(
+    "否定陈述：不产生视觉矛盾告警",
+    !(snapshot.evidence.find((e) => e.id === "ev-warnings")?.excerpt ?? "").includes("视觉核验与页面采集不一致"),
+  );
 }
 
 console.log(`${pass} 项通过，${fail} 项失败`);

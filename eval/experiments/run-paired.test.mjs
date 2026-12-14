@@ -160,6 +160,10 @@ test("配对运行器：离线端到端", () => {
     assert.match(table, /\| C 完整工作流 \| 1\/10 \| 0\/9 \| 1\/5 \|/);
     assert.match(table, /`sso-github-portal` \| no_significant_risk \| unknown \| no_significant_risk \|/);
     assert.doesNotMatch(table, /\(未知\)/, "批次信息来自 run-meta");
+    // 审核 2026-12-13 P2：模拟批次的汇总表不能写成真实调用
+    assert.match(table, /离线模拟批次/);
+    assert.match(table, /模型为离线模拟/);
+    assert.doesNotMatch(table, /模型为真实调用/);
   } finally {
     tmp.cleanup();
   }

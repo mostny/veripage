@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { validateSnapshot } from "../../lib/evidence/validate.ts";
 import { minimizeUrlForDisplay } from "../../lib/tools/url-display.ts";
 import { MAX_ARTIFACT_BYTES, MAX_SCREENSHOT_PIXELS } from "../../lib/artifacts/constants.ts";
-import { NATIONAL_GROUPS, NATIONAL_FORMAL_IDS } from "./config.mjs";
+import { NATIONAL_GROUPS } from "./config.mjs";
 import { parseFlagArgs } from "./guards.mjs";
 
 const MAX_CASE_PACKAGE_BYTES = 16 * 1024 * 1024;
@@ -37,7 +37,6 @@ const REVIEW_CASES = [
   { sampleId: "incomplete-captcha", title: "案例三 · 只有验证码，证据不足", mode: "授权实时核验＋冻结版回放" },
 ];
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GROUP = "C";
 
 class PackageError extends Error {}
