@@ -244,7 +244,13 @@ const ERROR_WORDS =
 /** 裸状态码：必须同时出现错误语境，或整页只有这个数字。「库存 500 件」不算错误页 */
 const ERROR_STATUS = /\b(403|404|410|500|502|503|504)\b/;
 const ERROR_CONTEXT = /error|not found|错误|异常|失败|超时|unavailable|forbidden|denied|timeout|exception|无法访问|无法完成请求/i;
-const ONLY_STATUS = /^\W*(403|404|410|500|502|503|504)\W*$/;
+/**
+ * 整页只有一个状态码：除状态码外不能有任何文字或数字（只允许空白与标点）。
+ * 不能用 \W 判断——中文字符也属于 \W，「库存 500 件」会被当成整页只有 500。
+ */
+function isOnlyStatus(text: string): boolean {
+  return ERROR_STATUS.test(text) && !/[\p{L}\p{N}]/u.test(text.replace(/\d+/g, ""));
+}
 
 const LOADING_PATTERN = /loading|加载中|正在加载|请稍候/i;
 
@@ -286,7 +292,7 @@ export function classifyDocumentShape(
   }
   const errorPage =
     ERROR_WORDS.test(sample) ||
-    (ERROR_STATUS.test(sample) && (ERROR_CONTEXT.test(sample) || ONLY_STATUS.test(sample.replace(/\s+/g, ""))));
+    (ERROR_STATUS.test(sample) && (ERROR_CONTEXT.test(sample) || isOnlyStatus(sample)));
   if (short && errorPage) {
     return { shape: "error", reason: "主文档只显示错误提示" };
   }

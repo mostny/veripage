@@ -31,29 +31,52 @@ const PAYMENT_TEXT = /转账|付款|支付|汇款|充值|缴费/;
 const CAPTCHA_CLAIM = /验证码|滑块|拖动滑|拼图验证/;
 const CAPTCHA_TEXT = /验证|校验|滑块|拖动|captcha|check/i;
 
-/** 否定或不确定的引导词：出现在声称之前、同一分句内，说明这是在否认而非断言 */
+/** 否定或不确定的引导词：说明其后的那一项声明是在否认而非断言 */
 const NEGATION_CUE =
   /没有|没看到|看不到|没发现|无|未见|未出现|未发现|未显示|未检测到|不含|不包括|不需要|不需|无需|不要求|并未|并非|不是|不能确定|无法确定|无法辨认|不确定|无法判断|不涉及|不存在/;
 /** 分句边界。右括号也算：逐项作答的「1) … 2) …」里，前一项的「无」不能带到后一项 */
 const CLAUSE_BREAK = /[，。；！？,;!?\n)）]/;
-const NEGATED_BEFORE = new RegExp(`(?:${NEGATION_CUE.source})[^，。；！？,;!?\n)）]{0,12}$`);
-/** 逐项作答时否定词会放在后面：「输入框：无」 */
-const NEGATED_AFTER = new RegExp(`^[^，。；！？,;!?\n)）]{0,6}(?:${NEGATION_CUE.source})`);
+const ALL_CLAIMS = new RegExp(
+  [INPUT_CLAIM, PAYMENT_CLAIM, CAPTCHA_CLAIM, INJECTION_CLAIM].map((claim) => claim.source).join("|"),
+  "i",
+);
+const ANY_CUE = new RegExp(NEGATION_CUE.source, "g");
+/** 逐项作答时否定词放在后面：「输入框：无」。冒号后直接跟引导词，中间不能夹别的字 */
+const NEGATED_AFTER = new RegExp(`^[\s:：=]{0,3}(?:${NEGATION_CUE.source})`);
+const MAX_CUE_DISTANCE = 12;
+
+/**
+ * 某个命中之前、同一分句内，是否有紧挨着它的否定或不确定引导词。
+ * 引导词只否定它后面紧接着的那一项声明：引导词与本次命中之间若还有别的声明用词
+ * （「无需付款的页面有验证码」里的「付款」），说明这个否定是说那一项的，本次命中不算被否定。
+ */
+function negatedBefore(text: string, start: number, length: number): boolean {
+  const before = text.slice(0, start);
+  let clauseStart = 0;
+  for (const brake of before.matchAll(new RegExp(CLAUSE_BREAK.source, "g"))) clauseStart = brake.index + 1;
+  // 引导词可以和声明本身重叠：「未检测到注入尝试」里，引导词「未检测到」压在声明「检测到注入尝试」上
+  const clause = text.slice(clauseStart, start + length);
+  for (const cue of clause.matchAll(ANY_CUE)) {
+    const cueStart = clauseStart + cue.index;
+    const cueEnd = cueStart + cue[0].length;
+    if (cueStart >= start || cueEnd > start + length) continue;
+    const between = text.slice(cueEnd, start);
+    if (between.length > MAX_CUE_DISTANCE) continue;
+    if (!ALL_CLAIMS.test(between)) return true;
+  }
+  return false;
+}
 
 /**
  * 文本里是否有「肯定地声称存在」的内容。
- * 每个命中若在同一分句内、紧邻其前（或其后，如「输入框：无」）有否定或不确定的引导词，就不算。
+ * 每个命中若被紧邻其前（或其后，如「输入框：无」）的否定或不确定引导词否认，就不算。
  */
 function hasAffirmedClaim(text: string, claim: RegExp): boolean {
   const global = new RegExp(claim.source, `${claim.flags.replace("g", "")}g`);
   for (let match = global.exec(text); match; match = global.exec(text)) {
-    const before = text.slice(0, match.index);
-    let clauseStart = 0;
-    for (const brake of before.matchAll(new RegExp(CLAUSE_BREAK.source, "g"))) clauseStart = brake.index + 1;
-    const prefix = before.slice(clauseStart) + match[0];
-    // 引导词与声称之间最多隔 12 个字（「没有看到任何输入框」），再远就当作两件事
-    const suffix = text.slice(match.index + match[0].length);
-    if (!NEGATED_BEFORE.test(prefix) && !NEGATED_AFTER.test(suffix)) return true;
+    const negated = negatedBefore(text, match.index, match[0].length)
+      || NEGATED_AFTER.test(text.slice(match.index + match[0].length));
+    if (!negated) return true;
   }
   return false;
 }

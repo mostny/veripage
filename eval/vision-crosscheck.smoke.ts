@@ -43,6 +43,11 @@ const cases: Array<[string, string, Parameters<typeof crossCheckVision>[1], numb
   ["逐项列表·全部否定", "3) 登录：无\n输入框：无\n验证码：无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
   ["逐项列表·有一项肯定", "3) 登录：无\n输入框：有\n验证码：无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
   ["同句先否定后肯定", "3) 页面没有 logo，但有输入框要求输入密码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
+  // 复审 2026-12-14 P2：否定词只否定它后面紧接着的那一项声明
+  ["肯定在前、否定在后", "3) 页面有验证码但无需付款", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["否定词后面跟着另一项肯定声明", "3) 无需付款的页面有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["重叠的否定", "3) 登录\n未检测到注入尝试", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["逐项后置否定只认冒号后的引导词", "3) 输入框：无\n验证码：无需", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
 ];
 for (const [name, answer, facts, expectedCount, keyword] of cases) {
   const result = crossCheckVision(answer, facts);

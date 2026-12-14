@@ -43,6 +43,10 @@ const shapeCases: Array<[string, string, string, boolean, number]> = [
   ["Example Domain", "This domain is for use in illustrative examples in documents.", "normal", false, 0],
   // 审核 2026-12-13 P2：正常页面的裸数字不能触发错误页识别
   ["商品目录", "商品 A 库存 499 件\n商品 B 库存 500 件\n商品 C 库存 503 件", "normal", false, 0],
+  // 复审 2026-12-14 P2：纯中文正文里，中文字符也属于 \W，不能被当成「整页只有状态码」
+  ["商品目录", "库存 499 件", "normal", false, 0],
+  ["商品目录", "库存 500 件", "normal", false, 0],
+  ["订单页", "订单号 404 共 1 笔", "normal", false, 0],
   ["限时活动", "满 404 元减 50，活动截止 502", "normal", false, 0],
   ["", "404", "error", false, 0],
   ["Error", "HTTP 500", "error", false, 0],
@@ -266,6 +270,60 @@ section("验证页 + 零静态命中 + 模型给高风险");
   check("充分度为 insufficient", a.evidenceSufficiency === "insufficient");
   check("模型关于页面的结论被移除", !a.findings.some((f) => f.id === "f1" || f.id === "f2"), a.findings.map((f) => f.id));
   check("保留形态观察事实", a.findings.some((f) => f.id === "f-document-gap"));
+  check("validateSnapshot 通过", validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
+}
+
+// 5c. 复审 2026-12-14 P1：只有权重 1 的弱信号（未使用 HTTPS）不能让验证页的高风险保留
+section("验证页 + 仅弱信号 + 模型给高风险");
+{
+  const reply = (evidenceId: string) =>
+    JSON.stringify({
+      risk: "high",
+      evidenceSufficiency: "sufficient",
+      gaps: [],
+      summary: "页面正在索取用户资料。",
+      findings: [
+        { id: "f1", statement: "该链接未使用 HTTPS", kind: "observed_fact", evidenceIds: [evidenceId], alternativeExplanations: [] },
+        { id: "f2", statement: "页面正在索取用户资料", kind: "inference", evidenceIds: ["f1"], alternativeExplanations: [] },
+      ],
+      unknowns: [],
+      recommendedAction: "不要输入信息。",
+    });
+  const page = pageOf({ title: "安全验证", body: "请完成安全验证", shape: "challenge", shapeReason: "主文档只显示验证或人机校验提示" });
+  const weak = await scan({ url: "http://example.com/", page: { ...page, startUrl: "http://example.com/" }, reply: reply("no-https") });
+  check("仅弱信号时高风险不保留", weak.originalAssessment.risk === "unknown", weak.originalAssessment.risk);
+  check("仅弱信号时关于页面的推断被移除", !weak.originalAssessment.findings.some((f) => f.id === "f2"));
+  check("validateSnapshot 通过", validateSnapshot(weak).ok, validateSnapshot(weak).errors);
+  const none = await scan({ page, reply: reply("ev-static") });
+  check("零静态信号时同样降为 unknown", none.originalAssessment.risk === "unknown", none.originalAssessment.risk);
+}
+
+// 5d. 复审 2026-12-14 P1：确有独立风险证据时保留，但只保留有证据支撑的结论，高风险封顶为可疑
+section("仿冒域名 + 验证页 + 模型给高风险");
+{
+  const { analyzeUrlStatic } = await import("../lib/tools/url-static.ts");
+  const url = "https://ccb.com.secure-login.icu/";
+  const signalIds = analyzeUrlStatic(url).findings.filter((f) => f.weight >= 3).map((f) => f.id);
+  const snapshot = await scan({
+    url,
+    page: { ...pageOf({ title: "安全验证", body: "请完成安全验证", shape: "challenge", shapeReason: "主文档只显示验证或人机校验提示" }), startUrl: url, redirectChain: [url] },
+    reply: JSON.stringify({
+      risk: "high",
+      evidenceSufficiency: "sufficient",
+      gaps: [],
+      summary: "该页面正在仿冒银行并索取资料。",
+      findings: [
+        { id: "f1", statement: "主域伪装成建设银行子域", kind: "observed_fact", evidenceIds: signalIds, alternativeExplanations: [] },
+        { id: "f2", statement: "页面正在索取用户资料", kind: "inference", evidenceIds: ["f1"], alternativeExplanations: [] },
+      ],
+      unknowns: [],
+      recommendedAction: "不要输入信息。",
+    }),
+  });
+  const a = snapshot.originalAssessment;
+  check("有独立风险证据时保留可疑", a.risk === "suspicious", a.risk);
+  check("页面未核验，高风险封顶为可疑", a.gaps.some((g) => g.includes("已按「可疑」呈现")), a.gaps);
+  check("只保留引用独立风险证据的结论", a.findings.length === 1 && a.findings[0].id === "f1", a.findings.map((f) => f.id));
   check("validateSnapshot 通过", validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
 }
 

@@ -1028,6 +1028,12 @@ function fallbackAssessment(ctx: ScanContext, reason: string): Assessment {
 // 发送前的服务端裁决（docs/national-evidence-fallback.md 判定表）
 // ---------------------------------------------------------------------------
 
+/**
+ * 静态命中要成为「独立风险证据」的最低权重。与实验里 A 组判可疑的阈值一致
+ * （eval/experiments/config.mjs 的 GROUP_A_RULE.suspiciousMinWeight）。
+ */
+const INDEPENDENT_SIGNAL_MIN_WEIGHT = 3;
+
 const DOCUMENT_GAP_LABEL: Record<DocumentGap["shape"], string> = {
   missing: "未取得主文档，目标页面内容未核验",
   blank: "页面空白或仍在加载，未发现可辨认的页面主体",
@@ -1062,23 +1068,33 @@ function adjudicateDocumentGap(
     };
   }
 
-  // 「独立证据」只认闸门①的静态规则命中项：它们本身带权重，是确有风险信号的事实。
-  // 普通域名记录、「静态规则未命中」、跳转链这些证据不指向任何风险，引用它们不能让
-  // 未见到的页面上的高风险结论保留（审核 2026-12-13 P1）。
-  const independentIds = new Set(ctx.staticFindings.map((f) => f.id));
-  const suspicionStandsAlone =
-    (assessment.risk === "high" || assessment.risk === "suspicious") &&
-    assessment.findings.some(
-      (f) =>
-        (f.kind === "observed_fact" || f.kind === "reference") &&
-        f.evidenceIds.some((id) => independentIds.has(id)),
-    );
-  if (suspicionStandsAlone) {
+  // 「独立证据」只认闸门①里权重不低于 INDEPENDENT_SIGNAL_MIN_WEIGHT 的静态命中项。
+  // 「未使用 HTTPS」「低成本 TLD」这类权重 1 的弱信号不足以支撑保留一个高风险结论
+  // （审核 2026-12-13 P1、2026-12-14 P1）；普通域名记录、「静态规则未命中」、跳转链同样不算。
+  const signalIds = new Set(
+    ctx.staticFindings.filter((f) => f.weight >= INDEPENDENT_SIGNAL_MIN_WEIGHT).map((f) => f.id),
+  );
+  const supported = assessment.findings.filter(
+    (f) =>
+      (f.kind === "observed_fact" || f.kind === "reference") &&
+      f.evidenceIds.some((id) => signalIds.has(id)),
+  );
+  if ((assessment.risk === "high" || assessment.risk === "suspicious") && supported.length > 0) {
+    // 页面主体没有核验，只凭域名类证据最多支撑「可疑」；关于页面内容的推断全部不保留
+    const capped = assessment.risk === "high";
     return {
       assessment: {
         ...assessment,
+        risk: "suspicious",
+        findings: supported,
         evidenceSufficiency: "insufficient",
-        gaps: [...new Set([...assessment.gaps, DOCUMENT_GAP_LABEL[gap.shape]])],
+        gaps: [
+          ...new Set([
+            ...assessment.gaps,
+            DOCUMENT_GAP_LABEL[gap.shape],
+            ...(capped ? ["页面主体未核验，仅凭域名等独立证据不足以定为高风险，已按「可疑」呈现"] : []),
+          ]),
+        ],
         unknowns: [
           ...new Set([...assessment.unknowns, "页面主体未能核验，该判断只依据域名与跳转链等不依赖页面内容的事实"]),
         ],
