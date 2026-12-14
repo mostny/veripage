@@ -274,7 +274,22 @@ const exerciseScreenshotReader = async (page, name, expectedSource, expectedWidt
   await page.screenshot({ path: `${outputDirectory}/veripage-${name}-zoom-fit-mobile.png` });
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
-  check(`${name}: Escape closes the modal, releases its image and restores the opener`, await opener.evaluate((element) => element === document.activeElement) && await page.locator("dialog img").count() === 0);
+  {
+    // 窗口隐藏、浏览器恢复焦点、界面释放图片不是同一时刻（原代码上多轮实测都会晚一拍）：
+    // 两项都等到为止再判定，要求不变——超时仍算失败
+    const settled = await page.waitForFunction((element) => element === document.activeElement && document.querySelectorAll("dialog img").length === 0, await opener.elementHandle(), { timeout: 3000 }).then(() => true, () => false);
+    const restoredFocus = settled;
+    const releasedImage = settled;
+    if (!restoredFocus || !releasedImage) {
+      console.log("MODAL-CLOSE-DIAGNOSTIC", JSON.stringify(await page.evaluate(() => ({
+        active: { tag: document.activeElement?.tagName, text: document.activeElement?.textContent?.trim().slice(0, 60) },
+        zoomButtons: [...document.querySelectorAll("button")].filter((button) => button.textContent.trim() === "放大查看截图").length,
+        openDialogs: document.querySelectorAll("dialog[open]").length,
+        dialogImages: document.querySelectorAll("dialog img").length,
+      }))));
+    }
+    check(`${name}: Escape closes the modal, releases its image and restores the opener`, restoredFocus && releasedImage);
+  }
   await opener.click();
   await modal.waitFor();
   await modal.getByRole("button", { name: "原始尺寸", exact: true }).waitFor();

@@ -11,7 +11,7 @@ import { ReviewPanel } from "./ReviewPanel";
 import { CaseExport } from "./PackageTransfer";
 
 type DetailState = { status: "loading" | "missing" | "error" }
-  | { status: "ready"; record: StoredCase; imageUrl: string | null; retention: ArtifactRetention[] };
+  | { status: "ready"; record: StoredCase; images: Record<string, string>; retention: ArtifactRetention[] };
 
 export function CaseDetail({ id }: { id: string }) {
   const router = useRouter();
@@ -23,7 +23,7 @@ export function CaseDetail({ id }: { id: string }) {
 
   useEffect(() => {
     const current = ++generation.current;
-    let objectUrl: string | null = null;
+    const objectUrls: string[] = [];
     void (async () => {
       try {
         const record = await getCase(id);
@@ -31,16 +31,19 @@ export function CaseDetail({ id }: { id: string }) {
         setDeleting(false);
         setDeleteError("");
         if (!record) { setState({ status: "missing" }); return; }
-        const screenshotId = record.snapshot.evidence.find((item) => item.type === "screenshot")?.artifactId;
+        // 一个案例可以有多张截图：全部读出，显示哪一张由当前选中的证据决定
+        const screenshotIds = [...new Set(record.snapshot.evidence.filter((item) => item.type === "screenshot" && item.artifactId).map((item) => item.artifactId as string))];
         let retention = record.retention;
-        if (screenshotId && retention.some((item) => item.artifactId === screenshotId && item.state === "saved")) {
+        const images: Record<string, string> = {};
+        for (const artifactId of screenshotIds) {
+          if (!retention.some((item) => item.artifactId === artifactId && item.state === "saved")) continue;
           let artifact;
-          try { artifact = await getArtifact(id, screenshotId); } catch { /* Keep the report readable when its image cannot be read. */ }
+          try { artifact = await getArtifact(id, artifactId); } catch { /* Keep the report readable when its image cannot be read. */ }
           if (current !== generation.current) return;
-          if (artifact) objectUrl = URL.createObjectURL(artifact.blob);
-          else retention = retention.map((item) => item.artifactId === screenshotId ? { artifactId: screenshotId, state: "missing", reason: "本机截图已不可用，原始报告仍保留" } : item);
+          if (artifact) { objectUrls.push(URL.createObjectURL(artifact.blob)); images[artifactId] = objectUrls[objectUrls.length - 1]; }
+          else retention = retention.map((item) => item.artifactId === artifactId ? { artifactId, state: "missing", reason: "本机截图已不可用，原始报告仍保留" } : item);
         }
-        if (current === generation.current) setState({ status: "ready", record, imageUrl: objectUrl, retention });
+        if (current === generation.current) setState({ status: "ready", record, images, retention });
       } catch {
         if (current === generation.current) {
           setState({ status: "error" });
@@ -49,7 +52,7 @@ export function CaseDetail({ id }: { id: string }) {
         }
       }
     })();
-    return () => { generation.current += 1; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    return () => { generation.current += 1; for (const url of objectUrls) URL.revokeObjectURL(url); };
   }, [id, revision]);
 
   async function remove() {
@@ -78,7 +81,7 @@ export function CaseDetail({ id }: { id: string }) {
           <section aria-label="本机留存清单" className="mb-4 rounded-xl border border-line bg-white p-4 text-xs leading-6 text-ink-soft"><p className="font-semibold text-ink">本机留存清单</p><p>已保留 {state.retention.filter((item) => item.state === "saved").length} 项截图；原始模型判断未被更改。</p><ul>{state.retention.filter((item) => item.state !== "saved").map((item) => <li key={item.artifactId}>{item.state === "missing" ? "缺失：" : "有意省略："}{item.reason}</li>)}</ul></section>
           <ReviewPanel caseId={id} modelRisk={state.record.snapshot.originalAssessment.risk} />
           <CaseExport caseId={id} />
-          <ReportWorkbench snapshot={state.record.snapshot} source={{ kind: "local", imageUrl: state.imageUrl, retention: state.retention }} />
+          <ReportWorkbench snapshot={state.record.snapshot} source={{ kind: "local", images: state.images, retention: state.retention }} />
           <p className="mt-5 break-words text-xs leading-6 text-ink-faint">model={state.record.snapshot.versions.model} · prompt={state.record.snapshot.versions.prompt} · knowledge={state.record.snapshot.versions.knowledge}。历史结果仅供辅助核验，不构成安全保证；文件内容的来源不由结构校验认证。</p>
         </>}
       </div>

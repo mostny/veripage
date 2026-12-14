@@ -12,7 +12,8 @@ import { indexEvidenceRelations, resolveEvidenceIdsForFinding } from "./evidence
 
 type ReportSource =
   | { kind: "temporary"; taskId: string }
-  | { kind: "local"; imageUrl: string | null; retention: ArtifactRetention[] };
+  /** 本机案例：artifactId → 对象 URL；一个案例可以有多张截图 */
+  | { kind: "local"; images: Record<string, string>; retention: ArtifactRetention[] };
 
 export function ReportWorkbench({ snapshot, source }: { snapshot: CaseSnapshot; source: ReportSource }) {
   const root = useRef<HTMLDivElement>(null);
@@ -20,10 +21,13 @@ export function ReportWorkbench({ snapshot, source }: { snapshot: CaseSnapshot; 
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
   const assessment = snapshot.originalAssessment;
   const relations = useMemo(() => indexEvidenceRelations(snapshot.originalAssessment.findings, snapshot.evidence), [snapshot]);
-  const screenshot = snapshot.evidence.find((item) => item.type === "screenshot");
-  const imageUrl = source.kind === "local" ? source.imageUrl
-    : source.taskId && screenshot?.artifactId
-      ? `/api/scans/${encodeURIComponent(source.taskId)}/artifacts/${encodeURIComponent(screenshot.artifactId)}` : null;
+  const screenshots = snapshot.evidence.filter((item) => item.type === "screenshot" && item.artifactId);
+  // 显示哪张截图：选中的证据是截图就显示那一张（本机没留存时如实显示缺失）；否则显示第一张有图的截图
+  const selectedScreenshot = screenshots.find((item) => item.id === selectedEvidenceId);
+  const firstAvailable = screenshots.find((item) => source.kind !== "local" || source.images[item.artifactId as string]);
+  const shown = selectedScreenshot ?? firstAvailable ?? screenshots[0];
+  const imageUrl = !shown?.artifactId ? null : source.kind === "local" ? source.images[shown.artifactId] ?? null
+    : source.taskId ? `/api/scans/${encodeURIComponent(source.taskId)}/artifacts/${encodeURIComponent(shown.artifactId)}` : null;
 
   const selectFinding = useCallback((finding: Finding) => {
     setSelectedFindingId(finding.id);
@@ -51,7 +55,7 @@ export function ReportWorkbench({ snapshot, source }: { snapshot: CaseSnapshot; 
       <div className="xl:col-span-3 xl:row-start-1"><ReportSummary assessment={assessment} coverage={snapshot.coverage} /></div>
       <div className="xl:col-start-1 xl:row-span-2 xl:row-start-2"><CoverageTimeline coverage={snapshot.coverage} /></div>
       <div className="xl:col-start-2 xl:row-start-2">
-        <ScreenshotViewer mode={source.kind} imageUrl={imageUrl} evidence={snapshot.evidence} selectedEvidenceId={selectedEvidenceId} onSelectEvidence={(id) => {
+        <ScreenshotViewer mode={source.kind} imageUrl={imageUrl} screenshot={shown} selectedEvidenceId={selectedEvidenceId} onSelectEvidence={(id) => {
           const item = snapshot.evidence.find((entry) => entry.id === id);
           if (item) selectEvidence(item);
         }} />

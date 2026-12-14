@@ -8,13 +8,14 @@ import { useEffect, useId, useRef, useState } from "react";
 export function ScreenshotViewer({
   mode,
   imageUrl,
-  evidence,
+  screenshot,
   selectedEvidenceId,
   onSelectEvidence,
 }: {
   mode: "temporary" | "local";
   imageUrl: string | null;
-  evidence: EvidenceItem[];
+  /** 当前显示的那一张截图证据；一个报告可以有多张，由上层按选中的证据决定 */
+  screenshot: EvidenceItem | undefined;
   selectedEvidenceId: string | null;
   onSelectEvidence: (id: string) => void;
 }) {
@@ -27,7 +28,6 @@ export function ScreenshotViewer({
   const closeButton = useRef<HTMLButtonElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
   const dialogTitle = useId();
-  const screenshot = evidence.find((item) => item.type === "screenshot");
   const artifactUrl = imageUrl;
   const screenshotUnavailable = artifactUrl !== null && failedSrc === artifactUrl;
   const expandedSource = zoomSource === artifactUrl ? zoomSource : null;
