@@ -1,0 +1,386 @@
+/**
+ * 通知截图核验 · 浏览器端到端测试
+ * 先构建，再运行：node --experimental-strip-types eval/notice.e2e.mjs
+ *
+ * 走真实的首页截图入口与 /scan 页面；二维码在浏览器里用真实解码库解码。
+ * /api/scan 用本地的流式响应夹具代替（模式同 eval/workbench.e2e.mjs）：
+ * 夹具收下请求体后交给测试逐段推送事件，报告由真实的对照规则代码（applyNoticeCheck）生成，
+ * 只把模型读图换成固定答复。不调用真实模型，也不访问外部站点。
+ *
+ * 覆盖：
+ *   1. 首页选图 → 本机解码 → 预览链接；确认之前没有任何请求发出；
+ *   2. 确认送检 → 请求体带 url 与 PNG 截图；进度面板多一格「通知身份核对」；
+ *   3. 报告页：状态、结论、缺口、对照明细、从结论点回通知原图、放大；
+ *   4. 自动存为本机案例 → 案例详情仍能看通知核对与原图 → 导出案例包 → 改号后导入，核对记录仍在；
+ *   5. 反例：没有二维码、二维码不是网页链接、不支持的图片格式、超大图片缩放、手动输入链接不沿用截图。
+ */
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawn, execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { chromium } from "playwright";
+import QRCode from "qrcode";
+import { installReviewerFixture } from "./reviewer-fixture.ts";
+import { REVIEWER_COOKIE } from "../lib/auth/reviewer.ts";
+import { applyNoticeCheck } from "../lib/agent/notice-check.ts";
+import { NOTICE_PROMPT_VERSION } from "../lib/prompts/notice.ts";
+import { noticeImagePath } from "./experiments/notice-set.mjs";
+
+const STAMP = "2026-12-15T00:00:00.000Z";
+const NOTICE_FILE = noticeImagePath("notice-school-portal");
+const NOTICE_URL = "https://portal.school-demo.cn/login";
+const TASK_ID = "11111111-1111-4111-8111-111111111111";
+const NOTICE_ARTIFACT = "22222222-2222-4222-8222-222222222222";
+const PAGE_ARTIFACT = "33333333-3333-4333-8333-333333333333";
+const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+
+/** 链接检测对校园门户页的输出（与真实流程的证据格式一致；主流程本身不在这个测试里跑） */
+function linkSnapshot(url) {
+  const evidence = [
+    { id: "ev-url", type: "url", capturedAt: STAMP, source: "user-input", locator: url, excerpt: url },
+    { id: "ev-title", type: "text", capturedAt: STAMP, source: "playwright:document.title", locator: "document.title", excerpt: "校园信息门户 - 统一身份认证登录" },
+    { id: "ev-text", type: "text", capturedAt: STAMP, source: "playwright:document.body.innerText", locator: "document.body", excerpt: "请输入校园网账号，或使用 QQ 账号快捷登录" },
+    { id: "ev-form-1", type: "form", capturedAt: STAMP, source: "playwright:document.forms", locator: "form[action=(当前页)]", excerpt: "action=(空，提交到当前页) method=post 密码框=有 输入项=3" },
+    { id: "ev-knowledge-brand", type: "knowledge", capturedAt: STAMP, source: "knowledge:kb-lookup（版本 fixture）", locator: "school-demo.cn", excerpt: "未收录于官方域白名单——未收录不等于未授权，需其他证据判断" },
+    { id: "ev-screenshot", type: "screenshot", capturedAt: STAMP, source: "playwright:page.screenshot(fullPage)", locator: "fullPage 1280x900", excerpt: "[截图已保存为短期证据产物]", artifactId: PAGE_ARTIFACT },
+  ];
+  return {
+    id: `notice-e2e-${Date.now().toString(36)}`, createdAt: STAMP,
+    inputSummary: { displayUrl: url, registrableDomain: "school-demo.cn" },
+    versions: { reportSchema: "1.0", model: "fixture", prompt: "1.2.0", policy: "1.0", knowledge: "fixture" },
+    originalAssessment: {
+      risk: "no_significant_risk", evidenceSufficiency: "sufficient", gaps: [], summary: "页面未发现明显仿冒特征。",
+      findings: [{ id: "f1", statement: "页面标题为「校园信息门户 - 统一身份认证登录」。", kind: "observed_fact", evidenceIds: ["ev-title"], alternativeExplanations: [] }],
+      unknowns: [], recommendedAction: "可正常访问。",
+    },
+    coverage: [
+      { step: "s0-guard", state: "completed" }, { step: "gate1-static", state: "completed" }, { step: "gate2-fetch", state: "completed" },
+      { step: "gate3-vision", state: "completed" }, { step: "gate3-analyzer", state: "completed" }, { step: "validate", state: "completed" },
+    ],
+    evidence, artifactIds: [PAGE_ARTIFACT],
+  };
+}
+
+/** 模型读图的固定答复（示例学校门户通知）；对照与报告组装都走真实代码 */
+function noticeReport(url) {
+  return applyNoticeCheck(linkSnapshot(url), {
+    artifactId: NOTICE_ARTIFACT,
+    qrUrl: url,
+    capturedAt: STAMP,
+    outcome: {
+      ok: true, attempts: 1, model: "fixture-vision",
+      reading: {
+        institution: { name: "示例学校 信息中心", quote: "示例学校 信息中心" },
+        actions: [{ kind: "login", quote: "请扫描下方二维码登录校园信息门户。" }],
+        printedUrls: [], pressureCues: [], notes: "",
+      },
+    },
+  });
+}
+
+const serialize = (event) => `data: ${JSON.stringify(event)}\n\n`;
+function pngSize(base64) {
+  const bytes = Buffer.from(base64, "base64");
+  if (!PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)) return null;
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), byteLength: bytes.length };
+}
+
+// --- 起本地生产服务 ---------------------------------------------------------------------------
+const probe = createServer(); probe.listen(0, "127.0.0.1"); await once(probe, "listening");
+const port = probe.address().port;
+await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
+const origin = `http://127.0.0.1:${port}`;
+const outputDirectory = await mkdtemp(join(process.env.VERIPAGE_E2E_OUTPUT_DIR ?? tmpdir(), "veripage-notice-e2e-"));
+const reviewer = await installReviewerFixture(origin);
+let server;
+let streamServer;
+let browser;
+/** 仍开着的流式响应；收尾时逐个结束，避免夹具连接悬挂 */
+const openResponses = new Set();
+let failed = 0;
+let passed = 0;
+const check = (name, ok, detail) => {
+  if (ok) passed += 1;
+  else { failed += 1; console.log(`FAIL  ${name}${detail === undefined ? "" : `（实际 ${JSON.stringify(detail)}）`}`); }
+};
+
+async function stopServer() {
+  if (!server || server.exitCode !== null) return;
+  try { process.kill(server.pid, "SIGTERM"); } catch {}
+  await Promise.race([once(server, "exit").catch(() => undefined), new Promise((resolve) => { const timer = setTimeout(resolve, 5000); timer.unref(); })]);
+  if (server.exitCode === null && process.platform === "win32") {
+    try { execFileSync("taskkill", ["/pid", String(server.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
+  }
+}
+
+try {
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
+    cwd: process.cwd(),
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", VERIPAGE_AGNES_BASE_URL: "http://127.0.0.1:1", VERIPAGE_AGNES_API_KEY: "offline-fixture-key" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => server.kill("SIGTERM"), 30_000);
+    server.stdout.on("data", (chunk) => { output += chunk.toString(); if (output.includes("Ready in")) { clearTimeout(timer); resolve(); } });
+    server.stderr.on("data", (chunk) => { output += chunk.toString(); });
+    server.once("error", reject);
+    server.once("exit", (code) => { clearTimeout(timer); reject(new Error(`next start exited ${code}: ${output.slice(-1500)}`)); });
+  });
+
+  browser = await chromium.launch({ headless: true, chromiumSandbox: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "zh-CN", acceptDownloads: true });
+  await context.addCookies([{ name: REVIEWER_COOKIE, value: reviewer.cookie.slice(REVIEWER_COOKIE.length + 1), url: origin, httpOnly: true, secure: false, sameSite: "Lax" }]);
+  context.on("dialog", (dialog) => void dialog.accept());
+  const pageErrors = [];
+  context.on("page", (opened) => opened.on("pageerror", (error) => pageErrors.push(error.message)));
+
+  // --- /api/scan 的流式夹具：收到请求体后由测试逐段推送 ------------------------------------
+  const noticePng = await readFile(NOTICE_FILE);
+  const slots = new Map();
+  streamServer = createServer((request, response) => {
+    const headers = {
+      "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Cache-Control": "no-store",
+    };
+    if (request.method === "OPTIONS") { response.writeHead(204, headers); response.end(); return; }
+    const slot = slots.get(request.url);
+    if (request.method !== "POST" || !slot) { response.writeHead(404, headers); response.end(); return; }
+    let body = "";
+    request.on("data", (chunk) => { body += chunk; });
+    request.on("end", () => {
+      slot.posts.push(JSON.parse(body));
+      response.writeHead(200, { ...headers, "Content-Type": "text/event-stream; charset=utf-8" });
+      response.flushHeaders();
+      openResponses.add(response);
+      response.once("close", () => openResponses.delete(response));
+      slot.connect({ send: (event) => response.write(serialize(event)), end: () => response.end() });
+    });
+  });
+  await new Promise((resolve) => streamServer.listen(0, "127.0.0.1", resolve));
+  const streamOrigin = `http://127.0.0.1:${streamServer.address().port}`;
+
+  /** 打开一个带夹具的页面；返回 { 连接, 请求体 } */
+  async function openFixture(name) {
+    const slot = { posts: [], connect: null };
+    const connected = new Promise((resolve) => { slot.connect = resolve; });
+    slots.set(`/${name}`, slot);
+    const fixturePage = await context.newPage();
+    let scanPosts = 0;
+    await fixturePage.route("**/api/scan", (route) => {
+      scanPosts += 1;
+      return route.fulfill({ status: 307, headers: { Location: `${streamOrigin}/${name}` }, body: "" });
+    });
+    await fixturePage.route(`**/api/scans/${TASK_ID}/artifacts/*`, (route) => route.fulfill({ status: 200, headers: { "Content-Type": "image/png" }, body: noticePng }));
+    const stats = () => scanPosts;
+    return { page: fixturePage, connected, slot, stats };
+  }
+
+  const pickerOf = (target) => target.getByLabel("选择通知截图");
+  const pick = async (target, file) => {
+    await pickerOf(target).setInputFiles(file);
+  };
+
+  // --- 1. 首页：选图 → 本机解码 → 预览；确认之前不发请求 ------------------------------------
+  {
+    const { page: home, connected, stats } = await openFixture("home");
+    await home.goto(`${origin}/`);
+    await home.getByRole("heading", { name: "收到带二维码的通知截图？" }).waitFor();
+    check("首页入口说明二维码只在本机解码", (await home.getByText("二维码只在本机解码", { exact: false }).count()) > 0);
+    await pick(home, NOTICE_FILE);
+    const status = home.getByRole("status").filter({ hasText: "识别到二维码，指向：" });
+    await status.waitFor({ timeout: 20_000 });
+    check("解码出清单登记的链接", (await status.getByText(NOTICE_URL, { exact: true }).count()) === 1);
+    check("展示二维码指向的域名", (await status.getByText("portal.school-demo.cn", { exact: true }).count()) === 1);
+    check("确认之前没有向 /api/scan 发出任何请求", stats() === 0, stats());
+    const preview = home.getByAltText("用户选择的通知截图预览");
+    await home.waitForFunction(() => { const image = document.querySelector('img[alt="用户选择的通知截图预览"]'); return image?.complete && image.naturalWidth > 0; }, null, { timeout: 10_000 });
+    check("预览图已加载", await preview.evaluate((image) => image.naturalWidth === 820));
+    const points = await home.locator("svg polygon").getAttribute("points");
+    check("预览图上标出了二维码的三个定位角", Boolean(points) && points.trim().split(/\s+/).length === 6, points);
+    check("确认前写明截图将随链接提交", (await home.getByText("点击核验后，截图会随链接一起提交", { exact: false }).count()) === 1);
+    void connected;
+    await home.close();
+  }
+
+  // --- 2 + 3 + 4：确认送检 → 进度 → 报告 → 本机案例 ------------------------------------------
+  let reportId = "";
+  let exportedPath = "";
+  {
+    const { page: scanPage, connected, slot } = await openFixture("scan");
+    await scanPage.goto(`${origin}/`);
+    await pick(scanPage, NOTICE_FILE);
+    const status = scanPage.getByRole("status").filter({ hasText: "识别到二维码，指向：" });
+    await status.waitFor({ timeout: 20_000 });
+    await scanPage.getByRole("button", { name: "核验这个二维码链接" }).click();
+    const connection = await connected;
+
+    // 进度：通知核对那一格在读图与检测并行时显示说明，而不是「尚未收到」
+    connection.send({ type: "started", taskId: TASK_ID });
+    connection.send({ type: "step", step: "s0-guard", state: "completed" });
+    connection.send({ type: "step", step: "gate1-static", state: "completed" });
+    await scanPage.getByText("已收到 2 / 7 条阶段记录", { exact: false }).waitFor();
+    check("带截图送检：进度面板有 7 格", (await scanPage.getByRole("list").filter({ hasText: "通知身份核对" }).locator("li").count()) === 7);
+    check("通知核对一格写明与链接检测同时进行", (await scanPage.getByText("与链接检测同时进行，结果随报告一起返回", { exact: true }).count()) === 1);
+    check("扫描页写明链接来自通知截图", (await scanPage.getByText("链接来自通知截图里的二维码，已在本机解码", { exact: true }).count()) === 1);
+
+    const body = slot.posts[0];
+    check("请求体的 url 是二维码解码出的链接", body?.url === NOTICE_URL, body?.url);
+    const size = pngSize(body?.noticeImage?.data ?? "");
+    check("请求体带 PNG 截图", Boolean(size), body?.noticeImage ? Object.keys(body.noticeImage) : body);
+    check("截图长边不超过 2000 像素且与声明尺寸一致", Boolean(size) && Math.max(size.width, size.height) <= 2000 && size.width === body.noticeImage.width && size.height === body.noticeImage.height, { size, declared: [body?.noticeImage?.width, body?.noticeImage?.height] });
+
+    const report = noticeReport(body.url);
+    reportId = report.id;
+    for (const entry of report.coverage) connection.send({ type: "step", step: entry.step, state: entry.state, reason: entry.reason });
+    connection.send({ type: "report", snapshot: report });
+    connection.end();
+
+    const summary = scanPage.getByRole("heading", { name: "本次核验结论", exact: true });
+    await summary.waitFor({ timeout: 15_000 });
+    check("通知身份核对一栏出现", (await scanPage.getByRole("heading", { name: "来自通知截图的二维码 · 通知身份核对" }).count()) === 1);
+    check("状态为待核实", (await scanPage.getByText("通知身份：待核实", { exact: true }).count()) === 1);
+    check("待核实：风险从「暂未发现显著风险」调整为「无法判断」", (await scanPage.getByText("链接检测原结论「暂未发现显著风险」，按本次核对调整为「无法判断」", { exact: true }).count()) === 1 && report.originalAssessment.risk === "unknown");
+    check("结论句如实写明待核实的原因", (await scanPage.getByText(/通知身份待核实：落地域名 school-demo\.cn 在本库没有与「示例学校 信息中心」对应的官方域名记录/).count()) >= 1);
+    check("读到的发出机构", (await scanPage.getByRole("listitem").filter({ hasText: "发出机构：「示例学校 信息中心」" }).count()) === 1);
+    check("读到的操作要求", (await scanPage.getByRole("listitem").filter({ hasText: "要求登录：「请扫描下方二维码登录校园信息门户。」" }).count()) === 1);
+    check("对照明细：行为相符", (await scanPage.getByText(/通知要求与页面行为相符：通知要求登录，页面确有密码输入框/).count()) === 1);
+    check("待补项进了证据缺口", (await scanPage.getByText(/缺少落地域名（school-demo\.cn）与通知所称机构「示例学校 信息中心」之间的授权依据/).count()) >= 1);
+    check("覆盖表里有通知身份核对", (await scanPage.getByText("通知身份核对", { exact: true }).count()) >= 1);
+    check("页脚登记读图提示词版本", (await scanPage.getByText(`通知读图 prompt=${NOTICE_PROMPT_VERSION}`, { exact: false }).count()) === 1);
+
+    // 默认显示的是沙箱采集的网页截图；点「查看通知原图」切到用户导入的那张
+    const caption = scanPage.locator("figure figcaption span").first();
+    await scanPage.waitForFunction(() => [...document.images].some((image) => image.alt.startsWith("隔离环境采集") && image.complete && image.naturalWidth > 0), null, { timeout: 10_000 });
+    check("默认显示网页截图", (await caption.textContent()) === "fullPage 1280x900");
+    await scanPage.getByRole("button", { name: "查看通知原图" }).click();
+    await scanPage.waitForFunction(() => [...document.images].some((image) => image.alt.startsWith("用户导入的通知截图") && image.complete && image.naturalWidth > 0), null, { timeout: 10_000 });
+    check("点「查看通知原图」后显示通知截图", (await caption.textContent()) === "通知截图（用户导入，二维码已在本机解码）");
+    check("查看器标题改为通知截图", (await scanPage.getByRole("heading", { name: "通知截图", exact: true }).count()) === 1);
+    check("证据清单里标注为通知截图", (await scanPage.getByRole("button", { name: /通知截图.*\[用户导入的通知截图已保存为短期证据产物\]/ }).count()) === 1);
+    await scanPage.getByRole("button", { name: "放大查看截图", exact: true }).click();
+    await scanPage.getByRole("heading", { name: "放大查看截图", exact: true }).waitFor();
+    const zoomed = await scanPage.locator('img[alt^="放大后的通知截图"]').evaluate((image) => image.complete && image.naturalWidth === 820);
+    check("放大的是通知原图", zoomed);
+    await scanPage.getByRole("button", { name: "关闭截图", exact: true }).click();
+
+    // 从通知核对一栏点结论 → 结论列表里选中，并定位到证据
+    await scanPage.locator("#notice-summary-title").locator("xpath=ancestor::section").getByRole("button", { name: /^落地域名 school-demo\.cn 在本库没有/ }).click();
+    check("点通知结论后，结论列表里对应条目被选中", (await scanPage.locator('#finding-f-notice-identity').getAttribute("aria-pressed")) === "true");
+
+    // 自动保存到本机
+    const saveState = scanPage.getByRole("region", { name: "本地保存状态" });
+    await saveState.getByText("已保存到本机", { exact: true }).waitFor({ timeout: 15_000 });
+    check("报告与两张截图（网页 + 通知）写入本机", (await saveState.getByText("报告与 2 张截图已写入当前浏览器", { exact: false }).count()) === 1);
+
+    // 案例详情：核对记录与原图都还在
+    const detail = await context.newPage();
+    await detail.route(`**/api/scans/${TASK_ID}/artifacts/*`, (route) => route.fulfill({ status: 200, headers: { "Content-Type": "image/png" }, body: noticePng }));
+    await detail.goto(`${origin}/cases/${encodeURIComponent(reportId)}`);
+    await detail.getByRole("heading", { name: "来自通知截图的二维码 · 通知身份核对" }).waitFor();
+    check("本机案例里仍有通知身份核对一栏", (await detail.getByText("通知身份：待核实", { exact: true }).count()) === 1);
+    await detail.getByRole("button", { name: "查看通知原图" }).click();
+    await detail.waitForFunction(() => [...document.images].some((image) => image.alt.startsWith("本机保存的通知截图") && image.complete && image.naturalWidth > 0), null, { timeout: 10_000 });
+    check("本机案例里能看通知原图", true);
+
+    // 导出 → 核对记录与图片都在包里 → 改号后导入仍然完整
+    const downloadReady = detail.waitForEvent("download");
+    await detail.getByRole("button", { name: "导出案例包", exact: true }).click();
+    const download = await downloadReady;
+    exportedPath = join(outputDirectory, "exported.json");
+    await download.saveAs(exportedPath);
+    const exported = JSON.parse(await readFile(exportedPath, "utf8"));
+    check("案例包里有通知核对记录", exported.record.snapshot.notice?.status === "unverified" && exported.record.snapshot.notice.riskBefore === "no_significant_risk", exported.record.snapshot.notice);
+    const packaged = exported.record.snapshot.evidence.find((item) => item.id === "ev-notice-image");
+    check("案例包里有通知截图证据", packaged?.artifactId === NOTICE_ARTIFACT && exported.artifacts.some((item) => item.artifactId === NOTICE_ARTIFACT), exported.artifacts.map((item) => item.artifactId));
+
+    const freshId = `${reportId}-imported`;
+    exported.record.id = freshId;
+    exported.record.snapshot.id = freshId;
+    const importFile = join(outputDirectory, "imported.json");
+    await writeFile(importFile, JSON.stringify(exported));
+    const imported = await context.newPage();
+    await imported.goto(`${origin}/cases`);
+    await imported.getByRole("region", { name: "导入案例包", exact: true }).locator('input[type="file"]').setInputFiles(importFile);
+    await imported.getByRole("status").filter({ hasText: "已导入本机案例。" }).waitFor();
+    await imported.getByRole("link", { name: "查看导入快照", exact: true }).click();
+    await imported.getByRole("heading", { name: "来自通知截图的二维码 · 通知身份核对" }).waitFor();
+    check("导入的案例包里通知核对记录完整", (await imported.getByText("通知身份：待核实", { exact: true }).count()) === 1 && (await imported.getByText("通知身份待核实：", { exact: false }).count()) >= 1);
+    await imported.getByRole("button", { name: "查看通知原图" }).click();
+    await imported.waitForFunction(() => [...document.images].some((image) => image.alt.startsWith("本机保存的通知截图") && image.complete && image.naturalWidth > 0), null, { timeout: 10_000 });
+    check("导入的案例包里通知原图可看", true);
+
+    check("全程没有未捕获的脚本错误", pageErrors.length === 0, pageErrors);
+    await Promise.all([scanPage.close(), detail.close(), imported.close()]);
+  }
+
+  // --- 5. 反例 ----------------------------------------------------------------------------------
+  {
+    const { page: negative, stats, slot, connected } = await openFixture("negative");
+    await negative.goto(`${origin}/`);
+    await negative.getByRole("heading", { name: "收到带二维码的通知截图？" }).waitFor();
+
+    await pick(negative, noticeImagePath("notice-no-qr"));
+    await negative.getByText(/没有识别到二维码/).waitFor({ timeout: 20_000 });
+    check("没有二维码：如实说明，不提供送检按钮", (await negative.getByRole("button", { name: "核验这个二维码链接" }).count()) === 0);
+    check("没有二维码：没有发出请求", stats() === 0, stats());
+    await negative.getByRole("button", { name: "换一张" }).click();
+    await negative.getByRole("button", { name: /选择通知截图，或把图片拖到这里/ }).waitFor();
+    check("换一张：回到初始状态", (await negative.getByText(/没有识别到二维码/).count()) === 0);
+
+    const wifiFile = join(outputDirectory, "wifi.png");
+    await writeFile(wifiFile, await QRCode.toBuffer("WIFI:T:WPA;S:campus;P:secret;;", { type: "png", width: 360, margin: 2 }));
+    await pick(negative, wifiFile);
+    await negative.getByText("二维码里不是网页链接，无法按链接核验。").waitFor({ timeout: 20_000 });
+    check("非网页链接的二维码：展示内容但不提供送检按钮", (await negative.getByText("WIFI:T:WPA;S:campus;P:secret;;", { exact: true }).count()) === 1 && (await negative.getByRole("button", { name: "核验这个二维码链接" }).count()) === 0);
+    await negative.getByRole("button", { name: "换一张" }).click();
+
+    const textFile = join(outputDirectory, "not-image.txt");
+    await writeFile(textFile, "这不是图片");
+    await negative.getByLabel("选择通知截图").setInputFiles(textFile);
+    await negative.getByRole("alert").filter({ hasText: "图片格式不支持" }).waitFor({ timeout: 10_000 });
+    check("不支持的格式：说明原因", true);
+
+    // 超大图片：先缩到长边 2000 以内再提交，二维码仍可解
+    const bigFile = join(outputDirectory, "big.png");
+    await writeFile(bigFile, await QRCode.toBuffer("https://www.chsi.com.cn/", { type: "png", width: 2400, margin: 2 }));
+    await negative.getByRole("button", { name: "换一张" }).click().catch(() => undefined);
+    await pick(negative, bigFile);
+    const ready = negative.getByRole("status").filter({ hasText: "识别到二维码，指向：" });
+    await ready.waitFor({ timeout: 30_000 });
+    check("超大二维码图也能解码", (await ready.getByText("https://www.chsi.com.cn/", { exact: true }).count()) === 1);
+    await negative.getByRole("button", { name: "核验这个二维码链接" }).click();
+    await connected;
+    const big = slot.posts[0];
+    const bigSize = pngSize(big?.noticeImage?.data ?? "");
+    check("超大图提交前已缩到长边 2000 以内", Boolean(bigSize) && Math.max(bigSize.width, bigSize.height) <= 2000, bigSize);
+    await negative.close();
+
+    // 已识别出二维码时改为手动输入链接：这次检测不沿用截图
+    const { page: manual, slot: manualSlot, connected: manualConnected } = await openFixture("manual");
+    await manual.goto(`${origin}/`);
+    await pick(manual, NOTICE_FILE);
+    await manual.getByRole("status").filter({ hasText: "识别到二维码，指向：" }).waitFor({ timeout: 20_000 });
+    await manual.getByLabel("待核验链接").fill("https://www.example.com/");
+    await manual.getByRole("button", { name: "开始核验", exact: true }).click();
+    await manualConnected;
+    check("手动输入链接：请求体不带截图", Boolean(manualSlot.posts[0]) && manualSlot.posts[0].url === "https://www.example.com/" && !("noticeImage" in manualSlot.posts[0]), manualSlot.posts[0]);
+    check("手动输入链接：进度面板仍是 6 格", (await manual.getByText("条阶段记录", { exact: false }).textContent())?.includes("/ 6 ") === true, await manual.getByText("条阶段记录", { exact: false }).textContent());
+    await manual.close();
+  }
+
+  console.log(`${passed} 项通过，${failed} 项失败`);
+  console.log(failed === 0 ? "ALL-PASS" : "FAIL");
+} catch (error) {
+  console.error(error instanceof Error ? error.stack : String(error));
+  failed += 1;
+  console.log("FAIL");
+} finally {
+  await browser?.close().catch(() => undefined);
+  for (const response of openResponses) response.end();
+  await new Promise((resolve) => streamServer ? streamServer.close(() => resolve()) : resolve());
+  try { await stopServer(); } finally { reviewer.restore(); }
+  await rm(outputDirectory, { recursive: true, force: true }).catch(() => undefined);
+}
+process.exit(failed === 0 ? 0 : 1);
