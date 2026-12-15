@@ -8,6 +8,7 @@ import { minimizeUrlForDisplay } from "../tools/url-display";
 import { assertReviewEvent, assertReviewTransition, reviewStatus } from "./review";
 import { insertCaseBundle, readCaseBundle } from "./repository";
 import type { ArtifactRetention, CaseBundle, LocalArtifact } from "./types";
+import { NOTICE_ACTION_KINDS, NOTICE_STATUSES, type NoticeCheck } from "../notice/types";
 
 export const MAX_CASE_PACKAGE_BYTES = 16 * 1024 * 1024;
 const MAX_ITEMS = 1000;
@@ -60,6 +61,53 @@ function choice<T extends string>(value: unknown, choices: readonly T[], field: 
 }
 function unique(values: string[], field: string): void { if (new Set(values).size !== values.length) fail(field); }
 
+function natural(value: unknown, field: string): number {
+  if (!Number.isInteger(value) || Number(value) < 0) fail(field);
+  return Number(value);
+}
+
+/**
+ * 通知身份核对记录（快照的可选字段）。结构与生成时一致（lib/notice/types.ts）：
+ * 只接受声明过的字段与枚举值，其余内容一律拒收，不进入本机记录。
+ */
+function noticeFrom(value: unknown): NoticeCheck {
+  const notice = object(value, "notice");
+  const reading = object(notice.reading, "notice.reading");
+  const institution = notice.institution == null ? null : (() => {
+    const item = object(notice.institution, "notice.institution");
+    return { name: text(item.name, "notice.institution.name", false, 64), quote: text(item.quote, "notice.institution.quote", false, 256) };
+  })();
+  if (typeof notice.riskChanged !== "boolean") fail("notice.riskChanged");
+  return {
+    schema: 1,
+    status: choice(notice.status, NOTICE_STATUSES, "notice.status"),
+    institution,
+    actions: list(notice.actions, "notice.actions").map((raw) => {
+      const item = object(raw, "notice.action");
+      return { kind: choice(item.kind, NOTICE_ACTION_KINDS, "notice.action.kind"), quote: text(item.quote, "notice.action.quote", false, 256) };
+    }),
+    printedUrls: texts(notice.printedUrls, "notice.printedUrls").map((item) => text(item, "notice.printedUrls", false, 256)),
+    pressureCues: texts(notice.pressureCues, "notice.pressureCues").map((item) => text(item, "notice.pressureCues", false, 256)),
+    comparisons: list(notice.comparisons, "notice.comparisons").map((raw) => {
+      const item = object(raw, "notice.comparison");
+      return {
+        aspect: choice(item.aspect, ["printed_url", "action"] as const, "notice.comparison.aspect"),
+        verdict: choice(item.verdict, ["consistent", "inconsistent", "not_comparable"] as const, "notice.comparison.verdict"),
+        statement: text(item.statement, "notice.comparison.statement"),
+      };
+    }),
+    conclusion: text(notice.conclusion, "notice.conclusion"),
+    riskBefore: choice(notice.riskBefore, RISK_LEVELS, "notice.riskBefore"),
+    riskChanged: notice.riskChanged,
+    reading: {
+      promptVersion: text(reading.promptVersion, "notice.reading.promptVersion"),
+      ...(reading.model === undefined ? {} : { model: text(reading.model, "notice.reading.model") }),
+      attempts: natural(reading.attempts, "notice.reading.attempts"),
+      ...(reading.note === undefined ? {} : { note: text(reading.note, "notice.reading.note") }),
+    },
+  };
+}
+
 /** Select declared fields only; unknown JSON properties never enter persistent records. */
 function snapshotFrom(value: unknown): CaseSnapshot {
   const root = object(value, "snapshot");
@@ -97,6 +145,8 @@ function snapshotFrom(value: unknown): CaseSnapshot {
       };
     }),
     artifactIds: ids(root.artifactIds, "artifactIds"),
+    // 通知身份核对是可选字段：没有就不写，旧案例包与本机记录完全不受影响
+    ...(root.notice === undefined ? {} : { notice: noticeFrom(root.notice) }),
   };
   unique(snapshot.artifactIds, "artifactIds 重复");
   try { if (!["http:", "https:"].includes(new URL(snapshot.inputSummary.displayUrl).protocol)) fail("displayUrl"); } catch { fail("displayUrl"); }
