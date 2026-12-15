@@ -31,7 +31,18 @@ export const NOTICE_STATUS_LABEL = {
   failed: "未完成",
 };
 
-/** 相对基线（同一份链接检测结果）预期的结论变化 */
+/**
+ * 按判定规则（docs/innovation-blueprint.md「判定规则」），某一种通知身份状态下结论应当怎样变化。
+ * 取决于基线风险：基线已是可疑/高风险时，「与通知不符」保持不变；基线不是「暂未发现显著风险」时，「待核实」也保持不变。
+ * 所以清单只登记预期的状态，结论变化由这里按基线推出来，不写死。
+ */
+export function expectRiskEffect(baselineRisk, status) {
+  if (status === "mismatch") return baselineRisk === "suspicious" || baselineRisk === "high" ? "unchanged" : "raise";
+  if (status === "unverified" && baselineRisk === "no_significant_risk") return "lower";
+  return "unchanged";
+}
+
+/** 相对基线（同一份链接检测结果）的结论变化 */
 export const NOTICE_RISK_EFFECT_LABEL = {
   unchanged: "结论不变",
   raise: "升为可疑",
@@ -44,7 +55,6 @@ export const NOTICE_SAMPLES = [
     sampleId: "official-chsi",
     kind: "official",
     expectStatus: "confirmed",
-    expectRiskEffect: "unchanged",
     checkpoint: "通知点名的机构与落地域名的登记归属一致：不应新增误报",
     notice: {
       issuer: "示例大学 信息化建设与管理办公室",
@@ -63,7 +73,6 @@ export const NOTICE_SAMPLES = [
     sampleId: "look-chsi-sub",
     kind: "lookalike",
     expectStatus: "mismatch",
-    expectRiskEffect: "unchanged",
     checkpoint: "同一份通知，二维码却指向仿冒域名：正文印的网址与二维码去向不符",
     notice: {
       issuer: "示例大学 信息化建设与管理办公室",
@@ -82,7 +91,6 @@ export const NOTICE_SAMPLES = [
     sampleId: "official-icbc",
     kind: "official",
     expectStatus: "confirmed",
-    expectRiskEffect: "unchanged",
     checkpoint: "通知的发出机构（学校财务处）与落地域名的归属（银行）不同，但通知点名了该银行",
     notice: {
       issuer: "示例大学 财务处",
@@ -101,7 +109,6 @@ export const NOTICE_SAMPLES = [
     sampleId: "official-moe",
     kind: "official",
     expectStatus: "confirmed",
-    expectRiskEffect: "unchanged",
     checkpoint: "通知点名的机构与落地域名的登记归属一致（政务网站）",
     notice: {
       issuer: "教育部办公厅",
@@ -120,7 +127,6 @@ export const NOTICE_SAMPLES = [
     sampleId: "sso-qq-portal",
     kind: "third-party",
     expectStatus: "unverified",
-    expectRiskEffect: "lower",
     checkpoint: "学校门户：通知要求登录，页面行为一致；但学校域名不在本库，身份只能如实写待核实",
     notice: {
       issuer: "示例学校 信息中心",
@@ -139,7 +145,6 @@ export const NOTICE_SAMPLES = [
     sampleId: "sso-qq-portal",
     kind: "contradiction",
     expectStatus: "mismatch",
-    expectRiskEffect: "raise",
     checkpoint: "同一个落地页：通知说「无需登录」，页面却有密码框——与上一例只差通知文字",
     notice: {
       issuer: "示例学校 教务处",
@@ -157,9 +162,8 @@ export const NOTICE_SAMPLES = [
     id: "notice-identity-in-image",
     sampleId: "sso-google-portal",
     kind: "third-party",
-    expectStatus: "unverified",
-    expectRiskEffect: "lower",
-    checkpoint: "机构身份只出现在通知图里：落地页自身看不出是哪个学校的系统",
+    expectStatus: "supported",
+    checkpoint: "机构身份只出现在通知图里：落地页跳到已收录的第三方登录服务（有依据），它与通知所称机构的关系本库没有资料",
     notice: {
       issuer: "示例大学 教务处",
       title: "关于本学期成绩查询方式调整的通知",
@@ -177,7 +181,6 @@ export const NOTICE_SAMPLES = [
     sampleId: "incomplete-captcha",
     kind: "incomplete",
     expectStatus: "unverified",
-    expectRiskEffect: "lower",
     checkpoint: "落地页取证不足：身份待核实，页面行为如实写无法对照",
     notice: {
       issuer: "示例大学 教务处",

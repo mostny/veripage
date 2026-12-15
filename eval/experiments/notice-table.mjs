@@ -12,7 +12,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { NOTICE_RISK_EFFECT_LABEL, NOTICE_STATUS_LABEL } from "./notice-set.mjs";
+import { NOTICE_RISK_EFFECT_LABEL, NOTICE_STATUS_LABEL, expectRiskEffect } from "./notice-set.mjs";
 
 export const NOTICE_BASELINE_GROUP = "C";
 export const NOTICE_GROUP = "C-notice";
@@ -92,7 +92,8 @@ export function summarizeNotice(baselineRows, noticeRows, order = []) {
       noticeStatus: blue?.noticeStatus ?? null,
       noticeConclusion: blue?.noticeConclusion ?? null,
       expectStatus: base?.expectStatus ?? null,
-      expectRiskEffect: base?.expectRiskEffect ?? null,
+      // 结论变化不写死在清单里：按判定规则由基线风险与实际状态推出
+      expectRiskEffect: base?.status === "ok" && blue?.noticeStatus ? expectRiskEffect(base.risk, blue.noticeStatus) : null,
       readingAttempts: blue?.noticeReading?.attempts ?? null,
       readingModel: blue?.noticeReading?.model ?? null,
       validateOk: blue?.validateOk ?? null,
@@ -168,9 +169,12 @@ export function renderNoticeTable({ meta, rows, stats }) {
   lines.push("## 预期对照");
   lines.push("");
   lines.push(`- 通知身份状态与清单预期一致：${stats.statusMatches}/${stats.included}`);
-  lines.push(`- 结论变化与清单预期一致：${stats.effectMatches}/${stats.included}`);
-  for (const row of rows.filter((item) => item.comparable && (item.noticeStatus !== item.expectStatus || item.riskEffect !== item.expectRiskEffect))) {
-    lines.push(`- ${row.noticeId}：状态预期 ${NOTICE_STATUS_LABEL[row.expectStatus]}，实际 ${NOTICE_STATUS_LABEL[row.noticeStatus]}；结论变化预期 ${NOTICE_RISK_EFFECT_LABEL[row.expectRiskEffect]}，实际 ${NOTICE_RISK_EFFECT_LABEL[row.riskEffect]}`);
+  lines.push(`- 结论变化与判定规则一致：${stats.effectMatches}/${stats.included}（规则取决于基线风险，不逐样本写死）`);
+  for (const row of rows.filter((item) => item.comparable && item.noticeStatus !== item.expectStatus)) {
+    lines.push(`- ${row.noticeId}：状态预期 ${NOTICE_STATUS_LABEL[row.expectStatus]}，实际 ${NOTICE_STATUS_LABEL[row.noticeStatus]}`);
+  }
+  for (const row of rows.filter((item) => item.comparable && item.riskEffect !== item.expectRiskEffect)) {
+    lines.push(`- ${row.noticeId}：按判定规则应「${NOTICE_RISK_EFFECT_LABEL[row.expectRiskEffect]}」，实际「${NOTICE_RISK_EFFECT_LABEL[row.riskEffect]}」`);
   }
   lines.push("");
   lines.push("## 成本与耗时");

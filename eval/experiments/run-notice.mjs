@@ -170,13 +170,18 @@ const modelFailures = [];
 let budgetStopped = false;
 let errorRows = 0;
 
+// 模块在启动时一次性加载，所以应用版本也只在启动时登记一次：运行中工作区的变化不属于这一批
+const appAtStart = { gitSha: git("rev-parse HEAD"), gitBranch: git("rev-parse --abbrev-ref HEAD") };
+const dirtyFiles = (git("status --porcelain --untracked-files=no") ?? "").split("\n").filter(Boolean);
+appAtStart.dirty = dirtyFiles.length > 0;
+appAtStart.dirtyFiles = dirtyFiles;
+
 function writeRunMeta(finished) {
-  const dirtyFiles = (git("status --porcelain --untracked-files=no") ?? "").split("\n").filter(Boolean);
   writeFileSync(path.join(RESULTS_DIR, "run-meta.json"), `${JSON.stringify({
     batch: outSegment,
     startedAt,
     ...(finished ? { finishedAt: new Date().toISOString() } : {}),
-    app: { gitSha: git("rev-parse HEAD"), gitBranch: git("rev-parse --abbrev-ref HEAD"), dirty: dirtyFiles.length > 0, dirtyFiles },
+    app: appAtStart,
     versions: { prompt: PROMPT_VERSION, noticePrompt: NOTICE_PROMPT_VERSION, knowledge: KNOWLEDGE_VERSION, reportSchema: "1.0" },
     models: {
       text: env("VERIPAGE_TEXT_MODEL") ?? "agnes-2.5-flash",
@@ -313,6 +318,9 @@ const saveArtifact = async (taskId, token, bytes, metadata) => {
 /** S0 放行桩：fixture 全在 127.0.0.1，真实 S0 会拒绝回环地址（实验壳偏离，须在结果里写明） */
 const allowGuard = async () => ({ allowed: true, resolvedIps: ["127.0.0.1"] });
 
+// 行里的文件引用与配对运行器同一约定：相对批次目录、正斜杠（build-case-packages.mjs 等按此读取）
+const inside = (file) => path.relative(RESULTS_DIR, file).split(path.sep).join("/");
+
 function persistSnapshot(snapshot, fileStem) {
   const snapshotFile = path.join(SNAPSHOT_DIR, `${fileStem}.json`);
   writeFileSync(snapshotFile, `${JSON.stringify(snapshot, null, 2)}\n`);
@@ -322,12 +330,12 @@ function persistSnapshot(snapshot, fileStem) {
     if (stored?.metadata.mediaType !== "image/png") continue;
     writeFileSync(path.join(SNAPSHOT_DIR, `${fileStem}-${artifactId}.png`), stored.bytes);
   }
-  return rel(snapshotFile);
+  return inside(snapshotFile);
 }
 const persistRaw = (name, payload) => {
   const file = path.join(RAW_DIR, `${name}.json`);
   writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`);
-  return rel(file);
+  return inside(file);
 };
 const appendRow = (group, row) => appendFileSync(groupPath(group), `${JSON.stringify(row)}\n`);
 
@@ -370,7 +378,6 @@ for (const entry of selection) {
     checkpoint: entry.checkpoint,
     url: entry.notice.qrUrl,
     expectStatus: entry.expectStatus,
-    expectRiskEffect: entry.expectRiskEffect,
   };
 
   // --- 预算不够跑完一个样本：如实记为 budget-stopped，不在样本中途截断 ---

@@ -19,6 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NOTICE_SAMPLES, noticeImagePath } from "./notice-set.mjs";
+import { expectRiskEffect } from "./notice-set.mjs";
 import { summarizeNotice, renderNoticeTable } from "./notice-table.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -131,9 +132,11 @@ test("通知对照运行器：离线端到端与汇总表", () => {
       assert.equal(row.noticeReading.model, "fake-model");
       assert.equal(row.modelFailed, undefined, "蓝图组行不单独记 modelFailed（沿用基线）");
 
-      // 蓝图组的快照 = 基线快照 + 通知核对追加的内容
-      const baseSnapshot = JSON.parse(readFileSync(path.join(REPO, base.snapshot), "utf8"));
-      const noticeSnapshot = JSON.parse(readFileSync(path.join(REPO, row.snapshot), "utf8"));
+      // 蓝图组的快照 = 基线快照 + 通知核对追加的内容（行里的文件引用相对批次目录）
+      assert.match(base.snapshot, /^snapshots\/notice-[a-z-]+-C\.json$/);
+      assert.ok(base.rawIndex.every((file) => /^raw\/.+\.json$/.test(file)), "原始请求留档引用相对批次目录");
+      const baseSnapshot = JSON.parse(readFileSync(path.join(dir, base.snapshot), "utf8"));
+      const noticeSnapshot = JSON.parse(readFileSync(path.join(dir, row.snapshot), "utf8"));
       const baseIds = new Set(baseSnapshot.evidence.map((item) => item.id));
       for (const item of noticeSnapshot.evidence) if (baseIds.has(item.id)) assert.ok(baseSnapshot.evidence.some((origin) => origin.id === item.id && JSON.stringify(origin) === JSON.stringify(item)), `${row.noticeId} 基线证据未被改写：${item.id}`);
       assert.ok(noticeSnapshot.evidence.some((item) => item.id === "ev-notice-image" && item.source === "user-upload" && item.artifactId), `${row.noticeId} 通知截图入证据池`);
@@ -156,7 +159,7 @@ test("通知对照运行器：离线端到端与汇总表", () => {
     assert.match(table, /通知核对新增检出的仿冒样本：1 个（notice-action-mismatch）/);
     assert.match(table, /降为「无法判断」：1 个（notice-school-portal）/);
     assert.match(table, /通知身份状态与清单预期一致：4\/4/);
-    assert.match(table, /结论变化与清单预期一致：4\/4/);
+    assert.match(table, /结论变化与判定规则一致：4\/4/);
     const meta = JSON.parse(readFileSync(path.join(dir, "run-meta.json"), "utf8"));
     assert.equal(meta.models.mode, "fake");
     assert.equal(meta.versions.noticePrompt, "1.0.0");
@@ -277,13 +280,54 @@ test("通知对照运行器：目标已存在时拒绝覆盖，显式 --overwrit
   }
 });
 
+test("评审案例包：--group C-notice 按通知样本打包，默认组与假模型门禁不变", () => {
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("pkg");
+    const run = node([RUNNER, "--samples", "notice-school-portal,notice-action-mismatch", "--out", tmp.out("pkg"), "--fake-model", tmp.script]);
+    assert.equal(run.code, 0, run.stderr);
+    const pack = (args) => node([path.join(HERE, "build-case-packages.mjs"), "--dir", dir, ...args]);
+
+    // 两个通知样本落在同一个落地页（sso-qq-portal）上：只能按通知样本 id 取，按落地页 id 取不到
+    const byNotice = pack(["--group", "C-notice", "--samples", "notice-action-mismatch,notice-school-portal", "--allow-fake"]);
+    assert.equal(byNotice.code, 0, `${byNotice.stdout}\n${byNotice.stderr}`);
+    const expected = [["notice-action-mismatch", "mismatch", "suspicious"], ["notice-school-portal", "unverified", "unknown"]];
+    for (const [id, status, risk] of expected) {
+      const parcel = JSON.parse(readFileSync(path.join(dir, "case-packages", `veripage-case-${id}.json`), "utf8"));
+      assert.equal(parcel.format, "veripage-case");
+      assert.equal(parcel.record.snapshot.notice.status, status, `${id} 保留通知核对记录`);
+      assert.equal(parcel.record.snapshot.originalAssessment.risk, risk, `${id} 结论原样打包`);
+      const image = parcel.record.snapshot.evidence.find((item) => item.id === "ev-notice-image");
+      assert.ok(image && parcel.artifacts.some((item) => item.artifactId === image.artifactId && item.mediaType === "image/png"), `${id} 通知截图随案例包内嵌`);
+    }
+    const manifest = readFileSync(path.join(dir, "case-packages", "manifest.md"), "utf8");
+    assert.match(manifest, /案例四 · 通知说不用登录，页面却要密码/);
+    assert.match(manifest, /notice-school-portal \| （自定义样本） \|/);
+
+    const byLanding = pack(["--group", "C-notice", "--samples", "sso-qq-portal", "--allow-fake"]);
+    assert.equal(byLanding.code, 1);
+    assert.match(byLanding.stderr, /结果里没有样本 sso-qq-portal 的 C-notice 通知核对记录/);
+    const badGroup = pack(["--group", "B", "--samples", "notice-moe", "--allow-fake"]);
+    assert.equal(badGroup.code, 2);
+    assert.match(badGroup.stderr, /--group 只接受 C \| C-notice/);
+    const noSamples = pack(["--group", "C-notice", "--allow-fake"]);
+    assert.equal(noSamples.code, 2);
+    assert.match(noSamples.stderr, /需要用 --samples 指定通知样本/);
+    const fake = pack(["--group", "C-notice", "--samples", "notice-action-mismatch"]);
+    assert.equal(fake.code, 2);
+    assert.match(fake.stderr, /假模型演练批次/);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
 test("summarizeNotice：按清单顺序对齐，排除不成立的对照", () => {
-  const row = (noticeId, extra) => ({ noticeId, kind: "official", status: "ok", comparable: true, risk: "no_significant_risk", baselineRisk: "no_significant_risk", riskEffect: "unchanged", noticeStatus: "confirmed", expectStatus: "confirmed", expectRiskEffect: "unchanged", ...extra });
-  // 运行器把清单预期写在基线行上（两组共用同一份 base）
+  // 运行器把清单预期写在基线行上（两组共用同一份 base）；基线行自己的结论在 risk 上，汇总表把它当作 baselineRisk
+  const row = (noticeId, extra) => ({ noticeId, kind: "official", status: "ok", comparable: true, risk: "no_significant_risk", riskEffect: "unchanged", noticeStatus: "confirmed", expectStatus: "confirmed", ...extra });
   const baseline = [
-    row("b", { kind: "third-party", expectStatus: "unverified", expectRiskEffect: "lower" }),
+    row("b", { kind: "third-party", expectStatus: "unverified" }),
     row("a", { status: "error", error: "采集失败" }),
-    row("c", { kind: "lookalike", expectStatus: "mismatch", expectRiskEffect: "raise" }),
+    row("c", { kind: "lookalike", expectStatus: "mismatch" }),
   ];
   const notice = [
     row("b", { kind: "third-party", risk: "unknown", riskEffect: "lower", noticeStatus: "unverified" }),
@@ -295,6 +339,7 @@ test("summarizeNotice：按清单顺序对齐，排除不成立的对照", () =>
   assert.equal(rows[0].comparable, false);
   assert.match(rows[0].excludedReason, /基线未产出报告（error：采集失败）/);
   assert.equal(rows[1].riskEffect, "lower");
+  assert.equal(rows[1].expectRiskEffect, "lower", "预期由基线风险与实际状态按规则推出");
   assert.equal(stats.included, 2);
   assert.equal(stats.excluded, 1);
   assert.deepEqual(stats.newlyDetected, ["c"]);
@@ -303,6 +348,22 @@ test("summarizeNotice：按清单顺序对齐，排除不成立的对照", () =>
   assert.deepEqual(stats.notice.detection, [1, 1]);
   assert.equal(stats.statusMatches, 2);
   assert.equal(stats.effectMatches, 2);
+  // 规则取决于基线：基线已是可疑时，「与通知不符」保持不变；基线是「无法判断」时，「待核实」也保持不变
+  // （真实批次里就有这两种组合：落地页本身已被链接检测判为可疑 / 取证不足）
+  assert.equal(expectRiskEffect("suspicious", "mismatch"), "unchanged");
+  assert.equal(expectRiskEffect("high", "mismatch"), "unchanged");
+  assert.equal(expectRiskEffect("no_significant_risk", "mismatch"), "raise");
+  assert.equal(expectRiskEffect("unknown", "mismatch"), "raise");
+  assert.equal(expectRiskEffect("no_significant_risk", "unverified"), "lower");
+  assert.equal(expectRiskEffect("unknown", "unverified"), "unchanged");
+  assert.equal(expectRiskEffect("suspicious", "unverified"), "unchanged");
+  for (const status of ["confirmed", "supported", "unreadable", "failed"]) {
+    for (const baselineRisk of ["no_significant_risk", "unknown", "suspicious", "high"]) assert.equal(expectRiskEffect(baselineRisk, status), "unchanged", `${status} 不改结论`);
+  }
+  const alreadySuspicious = summarizeNotice([row("d", { kind: "contradiction", risk: "suspicious" })], [row("d", { risk: "suspicious", noticeStatus: "mismatch" })], ["d"]);
+  assert.equal(alreadySuspicious.rows[0].riskEffect, "unchanged");
+  assert.equal(alreadySuspicious.stats.effectMatches, 1, "基线已可疑时结论不变也算符合规则");
+  assert.deepEqual(alreadySuspicious.stats.newlyDetected, [], "链接检测已判出的样本不算通知核对新增检出");
   assert.deepEqual(stats.statusCounts, { confirmed: 0, supported: 0, unverified: 1, mismatch: 1, unreadable: 0, failed: 0 });
   const markdown = renderNoticeTable({ meta: { batch: "notice-unit", models: { mode: "fake" }, deviations: ["S0 放行桩"] }, rows, stats });
   assert.match(markdown, /离线模拟批次/);
