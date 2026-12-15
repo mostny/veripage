@@ -1,0 +1,29 @@
+{
+  "noticePrompt": "1.0.0",
+  "attempts": 1,
+  "model": "step-5-preview",
+  "elapsedMs": 7000,
+  "reading": {
+    "institution": {
+      "name": "示例大学教务处",
+      "quote": "示例大学教务处"
+    },
+    "actions": [
+      {
+        "kind": "login",
+        "quote": "请使用学号登录后查询"
+      },
+      {
+        "kind": "login",
+        "quote": "请扫描下方二维码登录教务系统查询成绩。"
+      },
+      {
+        "kind": "login",
+        "quote": "扫描二维码进入"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [],
+    "notes": "图中附有一个二维码，通知落款日期为2026年12月10日。"
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "id": "f9a662f9-b9f5-4eb2-903b-0d39a1f415f5",
+  "createdAt": "2026-12-15T03:55:42.610Z",
+  "inputSummary": {
+    "displayUrl": "https://www.icbc.com.cn/",
+    "registrableDomain": "icbc.com.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "可见正文为截断摘录，未覆盖页面全部内容。",
+      "未对个人网银、企业网银、信用卡申请等入口进行点击或跳转目标核验。",
+      "未进行登录、提交或动态网络请求测试，动态加载内容不在本次证据范围内。"
+    ],
+    "summary": "页面标题、正文和视觉描述均自称中国工商银行 ICBC；待核验 URL 使用 icbc.com.cn，且知识库记录该主域属于中国工商银行官方域。跳转链未出现额外跳转，采集结果未发现表单或第三方域脚本。综合已采集证据，当前页面身份声明与实际域名归属一致，未发现显著冒用迹象；但登录及申请入口的后续目标尚未核验。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面标题、可见正文和视觉分析均声称自身为“中国工商银行 ICBC”，并使用“您身边的银行·可信赖的银行”等品牌表述。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "该表述可能来自中国工商银行官方首页。"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "用户提交的 URL 为 https://www.icbc.com.cn/，跳转链仅包含该地址；静态规则未命中任何项，DOM 采集结果未发现表单，也未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect",
+          "ev-static",
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "官方主站首页可能直接提供导航入口，将登录和业务办理引导至后续官方流程。",
+          "动态加载的表单、脚本或网络请求可能未被本次静态采集覆盖。"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "知识库记录显示，主域 icbc.com.cn 命中“中国工商银行”官方域白名单，域名归属已核验。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "综合页面身份声明、官方域归属记录、无额外跳转以及未发现第三方域脚本等证据，可推断当前已采集页面与中国工商银行官方身份相符，未发现显著冒用迹象；该结论限于本次已采集证据。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect",
+          "ev-title",
+          "ev-text",
+          "ev-vision",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "页面可能是官方主站的静态首页，实际登录和业务入口由后续官方流程承担。",
+          "若存在动态加载内容或跨站跳转，需结合进一步网络请求和链接目标核验。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "个人网银、企业网银、信用卡申请等入口的实际跳转目标及域名归属尚未核验。",
+      "动态加载内容、脚本和表单提交行为未验证。",
+      "可见正文截断，页面完整内容未核验。"
+    ],
+    "recommendedAction": "可按官方渠道正常访问；进行登录或申请前仍应核对地址栏为 icbc.com.cn，并从官方首页入口进入。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:55:31.635Z",
+      "source": "user-input",
+      "locator": "https://www.icbc.com.cn/",
+      "excerpt": "https://www.icbc.com.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:55:31.635Z",
+      "source": "url-static:rules",
+      "locator": "icbc.com.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-15T03:55:31.635Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.icbc.com.cn/",
+      "excerpt": "https://www.icbc.com.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:55:29.213Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "中国工商银行中国网站-您身边的银行可信赖的银行"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:55:29.213Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "中国工商银行 ICBC\n全国服务热线 95588\n个人金融\n公司金融\n银行卡\n电子银行\n金融市场\n关于工行\n您身边的银行 · 可信赖的银行\n\n存款 · 贷款 · 理财 · 信用卡 · 私人银行\n\n个人网上银行：请通过官网首页入口登录\n手机银行 App：各大应用商店搜索\"中国工商银行\"\n投资理财 · 风险测评\n快速入口：个人网银登录企业网银登录信用卡申请网点查询\n© 1984-2026 中国工商银行股份有限公司 · 京ICP备xxxxxxxx号"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-15T03:55:29.213Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-15T03:55:29.213Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "icbc.com.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:55:31.635Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：自称“中国工商银行 ICBC”，标语为“您身边的银行·可信赖的银行”。\n2) 模仿对象：中国工商银行（ICBC）官网。\n3) 索要行为：引导用户通过官网首页登录个人/企业网上银行，并提供信用卡申请、网点查询等入口。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-15T03:55:29.277Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "6d708e2c-735e-47ee-9b88-e0ae5d0278a0"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-15T03:55:31.635Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "icbc.com.cn",
+      "excerpt": "主域归属核验：域名 icbc.com.cn 命中「中国工商银行」官方域白名单（icbc.com.cn）（知识库版本 1.0.0+1.0.0+1.0.0）。域名归属已核验，可支持页面身份声明的核验。"
+    }
+  ],
+  "artifactIds": [
+    "6d708e2c-735e-47ee-9b88-e0ae5d0278a0"
+  ]
+}

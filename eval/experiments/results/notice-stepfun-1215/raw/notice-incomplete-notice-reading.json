@@ -1,0 +1,32 @@
+{
+  "noticePrompt": "1.0.0",
+  "attempts": 1,
+  "model": "step-5-preview",
+  "elapsedMs": 6899,
+  "reading": {
+    "institution": {
+      "name": "示例大学教务处",
+      "quote": "示例大学教务处"
+    },
+    "actions": [
+      {
+        "kind": "view",
+        "quote": "本学期期末成绩已开放查询，请同学们及时核对成绩"
+      },
+      {
+        "kind": "other",
+        "quote": "如有异议请于开学两周内提出复查申请。"
+      },
+      {
+        "kind": "view",
+        "quote": "请扫描下方二维码查询期末成绩。"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [
+      "请同学们及时核对成绩",
+      "如有异议请于开学两周内提出复查申请。"
+    ],
+    "notes": "图中有一枚二维码，未印出网址；通知落款日期为2026年12月10日。"
+  }
+}

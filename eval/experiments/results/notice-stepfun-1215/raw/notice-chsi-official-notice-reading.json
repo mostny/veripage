@@ -1,0 +1,36 @@
+{
+  "noticePrompt": "1.0.0",
+  "attempts": 1,
+  "model": "step-5-preview",
+  "elapsedMs": 15994,
+  "reading": {
+    "institution": {
+      "name": "示例大学信息化建设与管理办公室",
+      "quote": "示例大学信息化建设与管理办公室"
+    },
+    "actions": [
+      {
+        "kind": "login",
+        "quote": "请各位同学登录学信网，核对本人学籍状态与学历信息。"
+      },
+      {
+        "kind": "other",
+        "quote": "如发现信息有误，请于 12 月 31 日前联系学院教务老师。"
+      },
+      {
+        "kind": "login",
+        "quote": "请扫描下方二维码登录学信网核对学籍信息。"
+      }
+    ],
+    "printedUrls": [
+      {
+        "url": "https://www.chsi.com.cn/",
+        "quote": "官方网址：https://www.chsi.com.cn/"
+      }
+    ],
+    "pressureCues": [
+      "请于 12 月 31 日前联系学院教务老师。"
+    ],
+    "notes": "图中还提到学信网和学院教务老师，并包含一个二维码；落款日期为 2026 年 12 月 10 日。"
+  }
+}

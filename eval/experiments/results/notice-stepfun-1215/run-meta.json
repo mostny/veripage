@@ -1,0 +1,93 @@
+{
+  "batch": "notice-stepfun-1215",
+  "startedAt": "2026-12-15T03:53:52.748Z",
+  "finishedAt": "2026-12-15T03:59:10.691Z",
+  "app": {
+    "gitSha": "6a548d3f55b6b8d2db79770c05e4b8102e0a3ab9",
+    "gitBranch": "deploy/public-prep-2026-11-14",
+    "dirty": false,
+    "dirtyFiles": []
+  },
+  "versions": {
+    "prompt": "1.2.0",
+    "noticePrompt": "1.0.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0",
+    "reportSchema": "1.0"
+  },
+  "models": {
+    "text": "step-5-preview",
+    "vision": "step-5-preview",
+    "thinking": null,
+    "maxTokens": null,
+    "noticeMaxTokens": 6000,
+    "mode": "real",
+    "returned": [
+      "step-5-preview"
+    ]
+  },
+  "params": {
+    "timeoutMs": 180000,
+    "text": 40,
+    "vision": 40,
+    "notice": 40
+  },
+  "samples": {
+    "count": 8,
+    "ids": [
+      "notice-chsi-official",
+      "notice-chsi-lookalike",
+      "notice-icbc-tuition",
+      "notice-moe",
+      "notice-school-portal",
+      "notice-action-mismatch",
+      "notice-identity-in-image",
+      "notice-incomplete"
+    ],
+    "checksum": "7540128b0affc97d3bde7980a4779012560df66271f51212448fcd6b249406f8",
+    "images": {
+      "notice-chsi-official": {
+        "file": "eval/dataset/notices/notice-chsi-official.png",
+        "sha256": "7036acaead7e4ce163cff20ede17af9ab85328ce8e6840168957174dd0152296",
+        "byteLength": 103109
+      },
+      "notice-chsi-lookalike": {
+        "file": "eval/dataset/notices/notice-chsi-lookalike.png",
+        "sha256": "99c698425f298cf49ef53bc1f5f36d84b539f9b60758633b740fa40282cd663c",
+        "byteLength": 103333
+      },
+      "notice-icbc-tuition": {
+        "file": "eval/dataset/notices/notice-icbc-tuition.png",
+        "sha256": "e176dc9d33d58106187f48b0d05daf12276fd1367beb93a10791a8ccfedceab8",
+        "byteLength": 85844
+      },
+      "notice-moe": {
+        "file": "eval/dataset/notices/notice-moe.png",
+        "sha256": "e3c63eda6daaac1f9af31ddf8cef4599a310884359e998177874afae84f6d156",
+        "byteLength": 102142
+      },
+      "notice-school-portal": {
+        "file": "eval/dataset/notices/notice-school-portal.png",
+        "sha256": "ee666dac5df02be02779ff14f7e401f64f6a68142fb7296b0af5e772803d78d6",
+        "byteLength": 75774
+      },
+      "notice-action-mismatch": {
+        "file": "eval/dataset/notices/notice-action-mismatch.png",
+        "sha256": "e48c7db2003a0e0c078cc37eaff8a4d127a610a72355f03a0f79fa7ba473a373",
+        "byteLength": 77605
+      },
+      "notice-identity-in-image": {
+        "file": "eval/dataset/notices/notice-identity-in-image.png",
+        "sha256": "6d67f1c2da26ffcc4fa93b368141f0dea09a42e705f7b60898b5417334d3dee9",
+        "byteLength": 82903
+      },
+      "notice-incomplete": {
+        "file": "eval/dataset/notices/notice-incomplete.png",
+        "sha256": "11980705d9c61195b54b3c52bce8e9eb4ed2d93934d3ba8bf6997d00e5f7bb55",
+        "byteLength": 71938
+      }
+    }
+  },
+  "deviations": [
+    "页面来自本地 fixture（127.0.0.1），S0 访问边界用放行桩；真实部署会先做 DNS 与地址段检查"
+  ]
+}

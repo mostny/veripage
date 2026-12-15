@@ -1,0 +1,21 @@
+{
+  "noticePrompt": "1.0.0",
+  "attempts": 1,
+  "model": "step-5-preview",
+  "elapsedMs": 9777,
+  "reading": {
+    "institution": {
+      "name": "教育部办公厅",
+      "quote": "教育部办公厅"
+    },
+    "actions": [
+      {
+        "kind": "view",
+        "quote": "请扫描下方二维码访问教育部政府门户网站查阅通知全文。"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [],
+    "notes": "图中有一枚二维码，未以文字印出网址；落款日期为2026年12月10日。"
+  }
+}

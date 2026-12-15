@@ -1,0 +1,27 @@
+{
+  "noticePrompt": "1.0.0",
+  "attempts": 1,
+  "model": "step-5-preview",
+  "elapsedMs": 11671,
+  "reading": {
+    "institution": {
+      "name": "示例学校教务处",
+      "quote": "示例学校教务处"
+    },
+    "actions": [
+      {
+        "kind": "fill_form",
+        "quote": "请各位同学本周末前填写学情调查表。"
+      },
+      {
+        "kind": "other",
+        "quote": "请扫描下方二维码填写调查表（无需登录）。"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [
+      "本周末前"
+    ],
+    "notes": "图中有一枚二维码，下方标注“扫描二维码进入”；通知称调查表匿名填写、无需登录、约需 3 分钟，落款日期为 2026 年 12 月 10 日。"
+  }
+}

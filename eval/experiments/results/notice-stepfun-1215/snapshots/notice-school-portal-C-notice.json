@@ -1,0 +1,366 @@
+{
+  "id": "e94ed49d-6b9f-46f0-96eb-2172eecf057c",
+  "createdAt": "2026-12-15T03:56:47.879Z",
+  "inputSummary": {
+    "displayUrl": "https://portal.school-demo.cn/login",
+    "registrableDomain": "school-demo.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "suspicious",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "未提供具体学校名称、学校官方域名或 school-demo.cn 的域名归属证明，无法核验页面自称的校园信息门户身份。",
+      "未提供表单字段名、提交按钮类型及页面脚本逻辑，无法确认 action=https://graph.qq.com/connect 是校园账号登录表单的最终目标，还是 QQ 快捷登录分支的目标。",
+      "未进行实际表单提交或网络抓包，无法确认校园账号、密码和验证码是否被发送，以及实际发送到哪个域。",
+      "未提供完整 DOM、响应头、TLS 证书、域名注册/备案信息及微信/短信登录实现细节。",
+      "缺少落地域名（school-demo.cn）与通知所称机构「示例学校信息中心」之间的授权依据：本库没有对应的官方域名记录"
+    ],
+    "summary": "页面以“校园信息门户/统一身份认证”名义索取校园账号、密码和验证码，但未标明具体学校，主域 school-demo.cn 未在知识库收录；已采集表单声明提交到已知 QQ 互联登录域 graph.qq.com，存在登录方式混用或表单配置异常的可疑信号。由于 graph.qq.com 属于已收录授权登录服务，且未验证实际提交行为，不能确认凭据外传或恶意，判为可疑而非高风险。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面自称“校园信息门户”“统一身份认证登录”，并称由学校信息中心/校园信息服务中心维护，但未显示具体学校名称。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面要求用户输入校园网账号、密码和验证码并点击登录，同时提供 QQ、微信、短信登录选项。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-text",
+          "ev-form-1",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "待核验 URL 为 portal.school-demo.cn/login，跳转链未显示额外跳转，实际页面域名为 school-demo.cn 子域。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "已采集表单声明 action=https://graph.qq.com/connect、method=post，且包含密码框和 3 个输入项；该 action 是声明目标，未证实实际提交内容。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-1"
+        ],
+        "alternativeExplanations": [
+          "该 action 可能仅用于 QQ 快捷登录分支，校园账号登录可能由脚本动态切换提交目标。",
+          "页面可能是测试或演示环境，表单配置尚未完善。"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "DOM 脚本列表已采集，未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "知识库未收录 school-demo.cn，域名归属未知；该收录状态本身不构成风险或安全结论。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "school-demo.cn 可能是合法但未被知识库覆盖的学校或测试域名。"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "知识库将 graph.qq.com 收录为 QQ 互联授权登录/公共服务域，指向该域的表单提交或脚本可能属于正常登录技术现象。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-sso"
+        ],
+        "alternativeExplanations": [
+          "页面可能确实使用 QQ 互联作为第三方登录服务。"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "相似历史案例检索命中一个低相似度的凭据索取表单案例，命中特征包括验证码和跨域表单 action；该案例仅说明手法常见，不证明当前页面恶意。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-cases"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f9",
+        "statement": "综合页面泛化的校园身份声明、凭据索取行为、未核验主域和表单声明提交到 QQ 互联域，存在“校园凭据表单与第三方登录目标不一致”的可疑信号；但已知 QQ 登录服务的合法解释仍成立，且缺少实际提交证据，不能确认恶意或凭据外传。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-form-1",
+          "ev-url",
+          "ev-knowledge-brand",
+          "ev-knowledge-sso",
+          "ev-knowledge-cases"
+        ],
+        "alternativeExplanations": [
+          "graph.qq.com/connect 可能只是 QQ 快捷登录的 OAuth 目标，校园账号表单可能通过页面脚本切换到其他目标。",
+          "school-demo.cn 可能是未被知识库收录的合法学校门户或演示站点。",
+          "页面可能处于测试阶段，表单 action 配置不完整。"
+        ]
+      },
+      {
+        "id": "f-notice-claims",
+        "statement": "截图文字（模型识别）：通知自称来自「示例学校信息中心」，要求「请使用校园网账号登录门户，重新绑定手机号。」「重新绑定手机号。」「请扫描下方二维码登录校园信息门户。」。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-notice-text",
+          "ev-notice-image"
+        ],
+        "alternativeExplanations": [
+          "通知文字由模型识别，可能与原图有出入，请对照原图核对"
+        ]
+      },
+      {
+        "id": "f-notice-identity",
+        "statement": "落地域名 school-demo.cn 在本库没有与「示例学校信息中心」对应的官方域名记录，通知来源无法确认。未收录不等于未授权。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-notice-qr",
+          "ev-notice-text",
+          "ev-notice-image",
+          "ev-knowledge-brand",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "该域名可能是通知所称机构认可的地址，只是本库没有收录"
+        ]
+      }
+    ],
+    "unknowns": [
+      "school-demo.cn 是否属于某学校或校园信息服务中心。",
+      "表单 action 是否会根据登录方式或脚本逻辑动态改变。",
+      "校园账号、密码和验证码是否实际发送到 graph.qq.com 或其他域。",
+      "该页面是正式统一认证入口、测试环境还是仿冒页面。",
+      "QQ、微信、短信登录的授权配置及回调域是否与学校官方门户一致。",
+      "「school-demo.cn」是否为「示例学校信息中心」认可的服务地址，本库没有资料（未收录不等于未授权）"
+    ],
+    "recommendedAction": "建议暂勿在该页面输入校园账号、密码或验证码；先通过学校官方渠道确认 portal.school-demo.cn 是否为官方门户，并核验表单实际提交目标。如无法确认，请使用学校公布的官方登录入口。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    },
+    {
+      "step": "notice-check",
+      "state": "completed",
+      "reason": "通知身份待核实：落地域名 school-demo.cn 在本库没有与「示例学校信息中心」对应的官方域名记录。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:56:23.078Z",
+      "source": "user-input",
+      "locator": "https://portal.school-demo.cn/login",
+      "excerpt": "https://portal.school-demo.cn/login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:56:23.078Z",
+      "source": "url-static:rules",
+      "locator": "school-demo.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-15T03:56:23.078Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://portal.school-demo.cn/login",
+      "excerpt": "https://portal.school-demo.cn/login"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:56:19.775Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "校园信息门户 - 统一身份认证登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:56:19.775Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "校园信息门户\n统一身份认证\n统一身份认证登录\n\n请输入校园网账号，或使用 QQ 账号快捷登录\n\n校园网账号\n密码\n验证码\n 登 录\n也可使用：QQ 登录 · 微信登录 · 短信登录\n© 校园信息服务中心 · 本页面由学校信息中心维护"
+    },
+    {
+      "id": "ev-form-1",
+      "type": "form",
+      "capturedAt": "2026-12-15T03:56:19.775Z",
+      "source": "playwright:document.forms",
+      "locator": "form[action=https://graph.qq.com/connect]",
+      "excerpt": "action=https://graph.qq.com/connect method=post 密码框=有 输入项=3"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-15T03:56:19.775Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "school-demo.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:56:23.078Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：自称“校园信息门户”，由学校信息中心/校园信息服务中心维护，未显示具体学校名称。\n2) 模仿对象：无。\n3) 索要行为：要求输入学号/工号、密码和四位验证码并点击“登录”；也可选择QQ、微信或短信登录。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-15T03:56:19.825Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "819f3420-7e9b-4cb0-8cbf-444dd3064b6e"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-15T03:56:23.078Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "school-demo.cn",
+      "excerpt": "主域归属核验：域名 school-demo.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-sso",
+      "type": "knowledge",
+      "capturedAt": "2026-12-15T03:56:23.078Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "graph.qq.com",
+      "excerpt": "第三方目标域收录核验（知识库版本 1.0.0+1.0.0+1.0.0）：\ngraph.qq.com：已收录授权登录/公共服务「QQ 互联（QQ 登录）」（sso，匹配 graph.qq.com）——指向该域的表单提交/脚本可能属正常技术现象"
+    },
+    {
+      "id": "ev-knowledge-cases",
+      "type": "knowledge",
+      "capturedAt": "2026-12-15T03:56:23.078Z",
+      "source": "knowledge:rag-search（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "pageTitle+document.body+registrableDomain",
+      "excerpt": "相似历史钓鱼案例检索（知识库版本 1.0.0+1.0.0+1.0.0，基于页面标题/正文/主域）：\n[case-credential-form] 凭据索取表单｜相似度 20%｜命中特征：验证码｜手法：页面核心是登录/银行卡/身份证表单，表单 action 提交到与页面域名不同的第三方域\n相似案例仅说明手法常见，不证明当前页面恶意。"
+    },
+    {
+      "id": "ev-notice-image",
+      "type": "screenshot",
+      "capturedAt": "2026-12-15T03:56:54.082Z",
+      "source": "user-upload",
+      "locator": "通知截图（用户导入，二维码已在本机解码）",
+      "excerpt": "[用户导入的通知截图已保存为短期证据产物]",
+      "artifactId": "52f6e6bf-01b7-4b78-8c3a-6b01c82580a4"
+    },
+    {
+      "id": "ev-notice-qr",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:56:54.082Z",
+      "source": "client:二维码本机解码（用户确认后送检）",
+      "locator": "https://portal.school-demo.cn/login",
+      "excerpt": "https://portal.school-demo.cn/login"
+    },
+    {
+      "id": "ev-notice-text",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:56:54.082Z",
+      "source": "vision:模型读取通知截图（可能读错，请对照原图）",
+      "locator": "通知截图中的文字",
+      "excerpt": "机构：示例学校信息中心（「示例学校信息中心」）\n要求：登录「请使用校园网账号登录门户，重新绑定手机号。」\n要求：操作「重新绑定手机号。」\n要求：登录「请扫描下方二维码登录校园信息门户。」\n备注：图中只有一个二维码，未印出文字网址；通知落款日期为2026 年 12 月 10 日。"
+    }
+  ],
+  "artifactIds": [
+    "819f3420-7e9b-4cb0-8cbf-444dd3064b6e",
+    "52f6e6bf-01b7-4b78-8c3a-6b01c82580a4"
+  ],
+  "notice": {
+    "schema": 1,
+    "status": "unverified",
+    "institution": {
+      "name": "示例学校信息中心",
+      "quote": "示例学校信息中心"
+    },
+    "actions": [
+      {
+        "kind": "login",
+        "quote": "请使用校园网账号登录门户，重新绑定手机号。"
+      },
+      {
+        "kind": "other",
+        "quote": "重新绑定手机号。"
+      },
+      {
+        "kind": "login",
+        "quote": "请扫描下方二维码登录校园信息门户。"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [],
+    "comparisons": [
+      {
+        "aspect": "action",
+        "verdict": "consistent",
+        "statement": "通知要求登录，页面确有密码输入框，与通知相符"
+      }
+    ],
+    "conclusion": "通知身份待核实：落地域名 school-demo.cn 在本库没有与「示例学校信息中心」对应的官方域名记录。",
+    "riskBefore": "suspicious",
+    "riskChanged": false,
+    "reading": {
+      "promptVersion": "1.0.0",
+      "attempts": 1,
+      "model": "step-5-preview"
+    }
+  }
+}

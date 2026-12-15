@@ -1,0 +1,29 @@
+{
+  "noticePrompt": "1.0.0",
+  "attempts": 1,
+  "model": "step-5-preview",
+  "elapsedMs": 13741,
+  "reading": {
+    "institution": {
+      "name": "示例大学财务处",
+      "quote": "示例大学财务处"
+    },
+    "actions": [
+      {
+        "kind": "pay",
+        "quote": "请通过中国工商银行个人网上银行完成缴费"
+      },
+      {
+        "kind": "view",
+        "quote": "缴费后可在财务处网站查询电子票据"
+      },
+      {
+        "kind": "pay",
+        "quote": "请扫描下方二维码进入中国工商银行个人网上银行缴费。"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [],
+    "notes": "图中有一枚二维码，未印出文字网址；落款日期为2026 年 12 月 10 日。"
+  }
+}

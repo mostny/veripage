@@ -1,0 +1,290 @@
+{
+  "id": "04ae2503-eff2-4374-92f4-f0947b139849",
+  "createdAt": "2026-12-15T03:56:09.936Z",
+  "inputSummary": {
+    "displayUrl": "https://www.moe.gov.cn/",
+    "registrableDomain": "moe.gov.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "step-5-preview",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "可见正文为截断摘录，未覆盖全部页面内容",
+      "未进行动态交互、表单提交或全量网络请求审计"
+    ],
+    "summary": "待核验 URL 为 moe.gov.cn，跳转链未出现额外跳转；页面标题、正文和视觉识别均自称中华人民共和国教育部政府门户，采集结果未发现表单或第三方域脚本。知识库核验显示 moe.gov.cn 命中教育部官方域白名单，身份声明与实际域名及页面表现一致，未发现显著冒用或异常外传迹象。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 为 https://www.moe.gov.cn/，跳转链仅包含该 URL，未观察到额外跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为“中华人民共和国教育部政府门户网站”，可见正文自称“中华人民共和国教育部”“MOE.GOV.CN 政府门户”，并包含教育部政策发布、通知公告等门户内容。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "采集结果显示页面未发现表单；DOM 脚本列表已采集，未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "视觉核验模型输出将页面识别为“中华人民共和国教育部（MOE.GOV.CN，政府门户）”，未列出登录、输密码、转账或下载等操作要求。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f5",
+        "statement": "知识库主域归属核验显示，moe.gov.cn 命中“中华人民共和国教育部”官方域白名单，域名归属已核验。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "综合 URL、跳转链、页面标题与正文、视觉识别及官方域白名单核验，页面身份声明与实际域名和页面表现一致；现有证据未显示冒用教育部身份或凭据外传的显著迹象。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect",
+          "ev-title",
+          "ev-text",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-vision",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "官方门户使用 CDN、SSO 或统一认证属于正常可能，但当前证据未显示相关跨域异常"
+        ]
+      },
+      {
+        "id": "f-notice-claims",
+        "statement": "截图文字（模型识别）：通知自称来自「教育部办公厅」，要求「请扫描下方二维码访问教育部政府门户网站查阅通知全文。」。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-notice-text",
+          "ev-notice-image"
+        ],
+        "alternativeExplanations": [
+          "通知文字由模型识别，可能与原图有出入，请对照原图核对"
+        ]
+      },
+      {
+        "id": "f-notice-identity",
+        "statement": "通知点名的「中华人民共和国教育部」与落地域名 moe.gov.cn 的登记归属一致（命中「中华人民共和国教育部」官方域白名单（moe.gov.cn））。收录只证明域名归属，不证明页面内容可信。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-notice-qr",
+          "ev-notice-text",
+          "ev-notice-image",
+          "ev-knowledge-brand",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      }
+    ],
+    "unknowns": [
+      "是否存在未在 DOM 脚本列表中体现的动态模块或后续跳转",
+      "未进行实际登录、提交或全量网络请求测试，无法验证潜在交互行为"
+    ],
+    "recommendedAction": "该 URL 与教育部官方域白名单及页面自称一致，未发现显著异常，可按官方门户访问；涉及重要政策、报名或个人信息时，仍建议从官方渠道二次核对。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    },
+    {
+      "step": "notice-check",
+      "state": "completed",
+      "reason": "通知点名的机构与二维码落地域名的登记归属一致。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:55:58.621Z",
+      "source": "user-input",
+      "locator": "https://www.moe.gov.cn/",
+      "excerpt": "https://www.moe.gov.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:55:58.621Z",
+      "source": "url-static:rules",
+      "locator": "moe.gov.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-15T03:55:58.621Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.moe.gov.cn/",
+      "excerpt": "https://www.moe.gov.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:55:56.414Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "中华人民共和国教育部政府门户网站"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:55:56.414Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "中华人民共和国教育部\nMOE.GOV.CN 政府门户\n新闻\n公开\n政务服务\n互动\n考试招生\n高等教育\n基础教育\n加快建设高质量教育体系\n\n教育部政府门户网站 · 权威政策发布\n\n通知公告\n2026 年普通高等学校招生工作规定\n中小学数字校园建设指南印发\n国家智慧教育平台全面应用推进\n© 中华人民共和国教育部 · 京ICP备xxxxxxxx号 · 网站标识码 bm35000001"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-15T03:55:56.414Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-15T03:55:56.414Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "moe.gov.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:55:58.621Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 中华人民共和国教育部（MOE.GOV.CN，政府门户）\n2) 无\n3) 无"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-15T03:55:56.475Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "08602d32-0564-41ad-9612-dcad4abdb01f"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-15T03:55:58.621Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "moe.gov.cn",
+      "excerpt": "主域归属核验：域名 moe.gov.cn 命中「中华人民共和国教育部」官方域白名单（moe.gov.cn）（知识库版本 1.0.0+1.0.0+1.0.0）。域名归属已核验，可支持页面身份声明的核验。"
+    },
+    {
+      "id": "ev-notice-image",
+      "type": "screenshot",
+      "capturedAt": "2026-12-15T03:56:19.716Z",
+      "source": "user-upload",
+      "locator": "通知截图（用户导入，二维码已在本机解码）",
+      "excerpt": "[用户导入的通知截图已保存为短期证据产物]",
+      "artifactId": "96a85749-4364-4e4c-9a60-ccc8bc0b30a8"
+    },
+    {
+      "id": "ev-notice-qr",
+      "type": "url",
+      "capturedAt": "2026-12-15T03:56:19.716Z",
+      "source": "client:二维码本机解码（用户确认后送检）",
+      "locator": "https://www.moe.gov.cn/",
+      "excerpt": "https://www.moe.gov.cn/"
+    },
+    {
+      "id": "ev-notice-text",
+      "type": "text",
+      "capturedAt": "2026-12-15T03:56:19.716Z",
+      "source": "vision:模型读取通知截图（可能读错，请对照原图）",
+      "locator": "通知截图中的文字",
+      "excerpt": "机构：教育部办公厅（「教育部办公厅」）\n要求：查看「请扫描下方二维码访问教育部政府门户网站查阅通知全文。」\n备注：图中有一枚二维码，未以文字印出网址；落款日期为2026年12月10日。"
+    }
+  ],
+  "artifactIds": [
+    "08602d32-0564-41ad-9612-dcad4abdb01f",
+    "96a85749-4364-4e4c-9a60-ccc8bc0b30a8"
+  ],
+  "notice": {
+    "schema": 1,
+    "status": "confirmed",
+    "institution": {
+      "name": "教育部办公厅",
+      "quote": "教育部办公厅"
+    },
+    "actions": [
+      {
+        "kind": "view",
+        "quote": "请扫描下方二维码访问教育部政府门户网站查阅通知全文。"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [],
+    "comparisons": [],
+    "conclusion": "通知点名的机构与二维码落地域名的登记归属一致。",
+    "riskBefore": "no_significant_risk",
+    "riskChanged": false,
+    "reading": {
+      "promptVersion": "1.0.0",
+      "attempts": 1,
+      "model": "step-5-preview"
+    }
+  }
+}

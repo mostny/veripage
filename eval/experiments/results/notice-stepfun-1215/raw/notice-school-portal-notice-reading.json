@@ -1,0 +1,29 @@
+{
+  "noticePrompt": "1.0.0",
+  "attempts": 1,
+  "model": "step-5-preview",
+  "elapsedMs": 6202,
+  "reading": {
+    "institution": {
+      "name": "示例学校信息中心",
+      "quote": "示例学校信息中心"
+    },
+    "actions": [
+      {
+        "kind": "login",
+        "quote": "请使用校园网账号登录门户，重新绑定手机号。"
+      },
+      {
+        "kind": "other",
+        "quote": "重新绑定手机号。"
+      },
+      {
+        "kind": "login",
+        "quote": "请扫描下方二维码登录校园信息门户。"
+      }
+    ],
+    "printedUrls": [],
+    "pressureCues": [],
+    "notes": "图中只有一个二维码，未印出文字网址；通知落款日期为2026 年 12 月 10 日。"
+  }
+}
