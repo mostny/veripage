@@ -34,6 +34,7 @@
 | 实验产物隔离（`--tag` / `--dir`）与主分析 `max_tokens` 可配置 | ✅ main 已合并 | PR #13 / #14 |
 | 站内评测登录与 API 鉴权 | ✅ 已接入：受邀账号登录、会话 Cookie、接口签名校验 | 国赛评测准备 |
 | 本机案例与个人复核 | ✅ 已接入：IndexedDB 自动保存、历史回看、个人意见追加、单案例 JSON 包 | 国赛评测准备 |
+| 通知截图核验（首页截图入口 + 读图对照） | ✅ 已接入本分支（2026-12-15）：浏览器本地解二维码 → 复用链接检测 → 视觉模型读通知文字、规则对照。链接检测的代码与主分析提示词（1.2.0）未改动；**线上站点要等服务器拉取并重建后才有** | 国赛评测准备 |
 
 ### 本机案例与复核
 
@@ -50,7 +51,17 @@
 3. **闸门② 沙箱代访**（`lib/tools/fetch-page.ts`）：Playwright 无头浏览器以一次性 context 打开目标页，采集**技术事实**级证据——完整跳转链、整页截图、可见正文、表单 action / method / 是否含密码框、第三方域脚本清单；总预算 20s，任何失败都降级为「取证不完整」而不是抛异常。
 4. **闸门③ AI 取证**（`lib/agent/orchestrator.ts`）：视觉模型看截图（在仿冒谁）+ 语义模型读 HTML（话术 / 索要行为）+ 知识库比对（合法解释 / 相似案例引用）；JSON 解析失败自动纠偏重试，两次失败输出 `unknown` 兜底。
 5. **validate 证据约束**（`lib/evidence/validate.ts`）：每条结论引用的 evidence id 必须真实存在于证据池——「JSON 可解析」不等于「通过」。
-6. **三维报告**：风险判断（high / suspicious / no_significant_risk / unknown）× 证据充分程度 × 检测覆盖（每步 completed / partial / skipped / failed + 原因），经 SSE 实时推送到前端步骤时间线。整次检测总预算 120s（`lib/scans/handler.ts:25` 的 `TOTAL_TIMEOUT_MS`）；文本体检线同等的 120s 应用层总时限在 `app/api/text/route.ts`（`TEXT_TOTAL_TIMEOUT_MS` / `composeAigcSignal`）。
+6. **三维报告**：风险判断（high / suspicious / no_significant_risk / unknown）× 证据充分程度 × 检测覆盖（每步 completed / partial / skipped / failed + 原因），经 SSE 实时推送到前端步骤时间线。整次检测总预算 120s（`lib/scans/handler.ts` 的 `TOTAL_TIMEOUT_MS`；带通知截图的请求延长 20 秒，见下节）；文本体检线同等的 120s 应用层总时限在 `app/api/text/route.ts`（`TEXT_TOTAL_TIMEOUT_MS` / `composeAigcSignal`）。
+
+### 通知截图核验：链接检测之外的附加步骤
+
+首页可以导入一张带二维码的通知截图。二维码在浏览器本地解码（`jsqr`，纯 JS、无子依赖），不上传图片就能看到它指向的链接；用户确认后，链接交给上面同一条检测线，截图同时发给视觉模型读出通知文字（发出机构、要求的操作、正文里印的网址），再由规则对照「通知说了什么」和「页面要求做什么」，结果追加进同一份报告。
+
+- **模型只读图，规则做判断**：读出的每一项都带图中逐字出现的引文；是否一致由 `lib/agent/notice-check.ts` 的规则判定，共六种状态（一致 / 有依据 / 待核实 / 与通知不符 / 未能读取 / 未完成）。
+- **只会更保守，不会更宽松**：「待核实」把「暂未发现显著风险」改为「无法判断」；「与通知不符」至少升为「可疑」；其余状态不改结论。读图失败或超时不影响链接检测的报告。
+- **时限与隐私**：带截图的请求总时限延长 20 秒，读图单独限 60 秒，与链接检测同时进行。截图只在用户确认送检后才离开浏览器：发给模型服务读文字，并存入本次检测的临时证据（15 分钟）。
+
+设计、判定规则、隐私去向、对照评测与已知局限见 [创新蓝图 · 校园通知截图核验](docs/innovation-blueprint.md)。
 
 ## 快速开始（本地完整版）
 
@@ -90,13 +101,18 @@ pnpm dev               # http://localhost:3000
 
 ```bash
 # 不花模型额度的冒烟（Node 24 原生运行 TS；access-guard / fetch-page 需联网，fetch-page 还需本地 chromium）
-for f in access-guard url-static evidence knowledge fetch-page m1-regressions scan-sse prompts; do
+for f in access-guard url-static evidence knowledge fetch-page m1-regressions scan-sse prompts notice-check scan-notice; do
   node eval/$f.smoke.ts
 done
+# 通知截图核验：二维码解码 / 对照评测运行器（含案例包打包）的离线测试
+node eval/notice-qr.smoke.mjs
+node --test eval/experiments/run-notice.test.mjs
 # 真实端点冒烟（会消耗 Key 额度，需先有 .env）
 node --env-file=.env eval/orchestrator.smoke.ts
 node --env-file=.env eval/models.smoke.ts
 ```
+
+生产构建后的浏览器端到端测试（不调用模型）：`node --experimental-strip-types eval/workbench.e2e.mjs`、`eval/case-screenshots.e2e.mjs`、`eval/text-page.e2e.mjs`、`eval/notice.e2e.mjs`（首页选图 → 解码 → 报告 → 本机案例 → 导入导出；设置 `VERIPAGE_NOTICE_CASE_PACKAGE=<案例包路径>` 时再核对一次评审案例包的真实导入）。
 
 类型检查 / lint / 生产构建：
 
@@ -124,7 +140,7 @@ docker compose up -d --build  # 仅本机 http://127.0.0.1:3080/login，公网�
 导入仓库即可构建，**但仅导入仓库不会获得真实模型能力**——部署后必须在项目 Settings → Environment Variables 配置 `VERIPAGE_AGNES_BASE_URL` / `VERIPAGE_AGNES_API_KEY`（按需再加 `VERIPAGE_TEXT_MODEL` / `VERIPAGE_VISION_MODEL` / `VERIPAGE_ANALYZER_MAX_TOKENS`，完整清单见 `.env.example`），否则闸门③的模型调用会明确失败（coverage 如实显示失败步骤，不返回假装完整的报告）。`vercel.json` 已配置：
 
 - `regions: ["hkg1"]` —— 距国内评委最近的区域，且可正常访问模型端点（若套餐不支持自定义函数区域，Vercel 会忽略该字段用默认区域，不影响功能、只影响延迟）；
-- `functions["app/api/scan/route.ts"].maxDuration = 120` —— 与 SSE 总预算一致（`lib/scans/handler.ts:25` 的 `TOTAL_TIMEOUT_MS`）；
+- `functions["app/api/scan/route.ts"].maxDuration = 120` —— 与 SSE 的基础总预算一致（`lib/scans/handler.ts` 的 `TOTAL_TIMEOUT_MS`）；带通知截图的请求预算是 140 秒，超出这个平台上限时会在 120 秒处切断，前端显示「检测未完成」而不是假结果；
 - Node 版本经 `package.json` 的 `engines.node` 固定为 22.x（Vercel 的 `vercel.json` schema 已不支持 `nodeVersion` 字段，2026-10-30 核对 openapi.vercel.sh/vercel.json）。
 
 **取舍（如实说明）**：Vercel 函数是 serverless 环境，闸门②的 Playwright **没有开箱支持**——要么引入 `@sparticuz/chromium` 一类 Lambda 浏览器方案（需要改 `lib/tools/fetch-page.ts` 的引入方式，本仓库未做此适配），要么接受闸门②降级：扫描以「取证不完整」如实收尾（coverage 维度可见），不会给出假装完整的报告。另外各套餐对函数时长有上限，若低于 120s，平台会在上限处切断连接，前端显示「检测未完成」而不是假结果。**要完整链路演示，请用方案 A。**
@@ -190,6 +206,12 @@ W3 三组对照 + 两组消融（A 黑名单+规则 vs B 裸多模态模型 vs C
 - 说明与口径：[复测清单](docs/national-deepseek-retest.md) · [DeepSeek 六例试跑记录](docs/national-deepseek-pilot.md) · [降级判定表](docs/national-evidence-fallback.md) · [评审案例脚本](docs/national-review-case-scripts.md)
 - 离线测试：`node --test eval/experiments/run-paired.test.mjs`、`node eval/document-gap.smoke.ts`
 
+**通知截图对照评测（2026-12-15 新增，本机 StepFun 试跑）**：样本单位是「通知截图 + 二维码链接」，共 8 个。基线组只收到链接，蓝图组在**同一份链接检测结果**上追加通知核对，只多一次读图调用。与 W3 五组、国赛配对实验都不是同一套口径，数字不可混用。
+
+- 运行：`node --env-file=.env eval/experiments/run-notice.mjs --out <批次名>`（`--samples` 选样本，`--fake-model` 离线试跑并拒绝打包评审案例）；汇总表随批次生成在 `results/notice-<批次名>/table.md`，不纳入对照的行逐条写明原因。
+- 已入库批次：[notice-stepfun-1215](eval/experiments/results/notice-stepfun-1215/table.md)。模型是 StepFun `step-5-preview`，**不是当前 DeepSeek 版的成绩**。
+- 口径与结论解读见 [创新蓝图 · 同批样本对照评测](docs/innovation-blueprint.md)：这 8 个样本上通知核对**没有改变任何结论的风险等级**——两个仿冒通知的落地页本来就被链接检测判为可疑或高风险，通知核对追加的是「为什么」。
+
 ## 团队与 Git 历史
 
 - **mostny（hhj）**：main 主检出链路全量实现——Next 16 脚手架、S0 访问边界、闸门①②③、模型适配层、证据契约与校验器、编排器 + SSE、前端两页、PSL 主域解析升级、知识库数据层；以及 P1 知识接线 / P2 文本线 / P3 实验 / 部署与文档等分支任务。
@@ -205,14 +227,15 @@ W3 三组对照 + 两组消融（A 黑名单+规则 vs B 裸多模态模型 vs C
 - **AIGC 检测本身不确定**：文本线的 AIGC 判定是概率性提示，不构成法律或事实认定。
 - **页面内容一律视为不可信数据**：抗提示注入加固 + 自建可控靶场样本验证；演示样本全部本地可控并标注「演示用」。
 - **本地复核 ≠ RAG 入库**：误报更正不自动进入检索知识库、不触发任何模型更新；评测只计算机器原始输出。
+- **通知文字由模型识别**：可能读错。每条引文都标明「模型识别」，报告里可以对照原图。通知身份「一致」只说明落地域名与通知点名的机构对得上，不代表链接安全，也不会因此降低风险等级。
 
 ## 目录结构
 
 ```
 app/          页面与 API Routes（/api/scan 为 SSE 流式检测接口）
-lib/          agent 编排 / tools（url-static · fetch-page · kb-lookup · rag-search）/ evidence 证据模型 / prompts
+lib/          agent 编排 / tools（url-static · fetch-page · kb-lookup · rag-search）/ evidence 证据模型 / prompts / notice 通知截图解码与核对
 knowledge/    钓鱼案例库 + 官方域名与 SSO 白名单（JSON 带来源与版本）
-eval/         冒烟测试 + W3 对照实验
+eval/         冒烟测试 + 浏览器端到端测试 + W3 对照实验 + 国赛配对实验 + 通知截图对照评测
 docs/         大题框架 / 模型端点实测 / 技术文档
 ```
 
@@ -241,4 +264,5 @@ docs/         大题框架 / 模型端点实测 / 技术文档
 | 在线演示部署检查单 | [部署检查单.md](参赛材料/部署检查单.md) |
 | 国赛准备：DeepSeek 复测清单 | [national-deepseek-retest.md](docs/national-deepseek-retest.md) |
 | 国赛准备：证据不足降级判定表 | [national-evidence-fallback.md](docs/national-evidence-fallback.md) |
-| 国赛准备：三个评审案例脚本 | [national-review-case-scripts.md](docs/national-review-case-scripts.md) |
+| 国赛准备：评审案例脚本（三个必选 + 一个通知截图备选） | [national-review-case-scripts.md](docs/national-review-case-scripts.md) |
+| 创新蓝图：校园通知截图核验（设计、判定规则、对照评测） | [innovation-blueprint.md](docs/innovation-blueprint.md) |
