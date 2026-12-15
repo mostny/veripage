@@ -1,0 +1,339 @@
+/**
+ * 通知截图对照评测运行器 · 离线测试
+ * 运行：node --test eval/experiments/run-notice.test.mjs（需已安装 playwright chromium；不调用真实模型）
+ *
+ * 用回复脚本代替模型，检查：
+ *   - 运行器离线端到端：基线一行 + 蓝图一行，配对精确（蓝图组只比基线多通知核对这一步）；
+ *   - 通知截图作为截图证据随快照留存，追加后的快照通过校验；
+ *   - 汇总表的三项口径、新增检出与降为无法判断的统计、离线模拟标注；
+ *   - 读图失败的行不纳入对照，并以非零退出码提示；
+ *   - 预算不够跑完一个样本时如实记为 budget-stopped，不在样本中途截断；
+ *   - 参数校验先于任何写入；
+ *   - summarizeNotice 的对齐与排除逻辑。
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { NOTICE_SAMPLES, noticeImagePath } from "./notice-set.mjs";
+import { summarizeNotice, renderNoticeTable } from "./notice-table.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, "..", "..");
+const RUNNER = path.join(HERE, "run-notice.mjs");
+const RESULTS = path.join(HERE, "results");
+
+const CHSI_READING = JSON.stringify({
+  institution: { name: "示例大学 信息化建设与管理办公室", quote: "示例大学 信息化建设与管理办公室" },
+  actions: [{ kind: "login", quote: "请扫描下方二维码登录学信网核对学籍信息。" }],
+  printedUrls: [{ url: "https://www.chsi.com.cn/", quote: "官方网址：https://www.chsi.com.cn/" }],
+  pressureCues: [],
+  notes: "",
+});
+const READINGS = {
+  "notice-chsi-official": CHSI_READING,
+  "notice-chsi-lookalike": CHSI_READING,
+  "notice-school-portal": JSON.stringify({
+    institution: { name: "示例学校 信息中心", quote: "示例学校 信息中心" },
+    actions: [{ kind: "login", quote: "请扫描下方二维码登录校园信息门户。" }],
+    printedUrls: [], pressureCues: [], notes: "",
+  }),
+  "notice-action-mismatch": JSON.stringify({
+    institution: { name: "示例学校 教务处", quote: "示例学校 教务处" },
+    actions: [{ kind: "fill_form", quote: "请扫描下方二维码填写调查表（无需登录）。" }],
+    printedUrls: [], pressureCues: [], notes: "",
+  }),
+};
+/** noticeThrows=true：读图一律抛错，用来检查「读图未完成的行不纳入对照」 */
+function fakeModel({ noticeThrows = false } = {}) {
+  return `
+const READINGS = ${JSON.stringify(READINGS)};
+export default ({ sampleId, kind }) => {
+  if (kind === "vision") return "截图显示一个登录页面";
+  if (kind === "notice") { ${noticeThrows ? 'throw new Error("vision upstream unavailable");' : ""} return READINGS[sampleId] ?? JSON.stringify({ institution: null, actions: [], printedUrls: [], pressureCues: [], notes: "" }); }
+  // 主分析：仿冒落地页判可疑，其余暂未发现显著风险（模拟「链接本身看不出问题」的常态）
+  const risk = sampleId === "notice-chsi-lookalike" ? "suspicious" : "no_significant_risk";
+  return JSON.stringify({ risk, evidenceSufficiency: "sufficient", gaps: [], summary: "离线模拟结论。",
+    findings: [{ id: "f1", statement: "页面已采集。", kind: "observed_fact", evidenceIds: ["ev-url"], alternativeExplanations: [] }],
+    unknowns: [], recommendedAction: "可正常访问。" });
+};`;
+}
+
+const SAMPLES = ["notice-chsi-official", "notice-chsi-lookalike", "notice-school-portal", "notice-action-mismatch"];
+
+function node(args, env = {}) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: REPO, encoding: "utf8", timeout: 180_000,
+    env: { ...process.env, VERIPAGE_AGNES_BASE_URL: "http://127.0.0.1:1", VERIPAGE_AGNES_API_KEY: "offline-fixture-key", ...env },
+  });
+  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+const readJsonl = (file) => readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+
+/** 每个用例一个唯一批次标识；运行器在 results/ 下建的目录与临时回复脚本在结束时一并清掉 */
+function makeTemp(options) {
+  const token = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  const script = path.join(os.tmpdir(), `veripage-notice-fake-model-${token}.mjs`);
+  writeFileSync(script, fakeModel(options));
+  return {
+    token,
+    script,
+    dir: (prefix) => path.join(RESULTS, `notice-${prefix}-${token}`),
+    out: (prefix) => `${prefix}-${token}`,
+    cleanup: () => {
+      rmSync(script, { force: true });
+      for (const name of readdirSync(RESULTS)) {
+        if (name.endsWith(token)) rmSync(path.join(RESULTS, name), { recursive: true, force: true });
+      }
+    },
+  };
+}
+
+test("通知对照运行器：离线端到端与汇总表", () => {
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("test");
+    const result = node([RUNNER, "--samples", SAMPLES.join(","), "--out", tmp.out("test"), "--fake-model", tmp.script]);
+    assert.equal(result.code, 0, `${result.stdout}\n${result.stderr}`);
+
+    const baseline = readJsonl(path.join(dir, "C.jsonl"));
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.equal(baseline.length, 4);
+    assert.equal(notice.length, 4);
+    assert.deepEqual(baseline.map((row) => row.status), ["ok", "ok", "ok", "ok"]);
+
+    const expected = {
+      "notice-chsi-official": { status: "confirmed", baseline: "no_significant_risk", risk: "no_significant_risk", effect: "unchanged" },
+      "notice-chsi-lookalike": { status: "mismatch", baseline: "suspicious", risk: "suspicious", effect: "unchanged" },
+      "notice-school-portal": { status: "unverified", baseline: "no_significant_risk", risk: "unknown", effect: "lower" },
+      "notice-action-mismatch": { status: "mismatch", baseline: "no_significant_risk", risk: "suspicious", effect: "raise" },
+    };
+    for (const row of notice) {
+      const base = baseline.find((item) => item.noticeId === row.noticeId);
+      const want = expected[row.noticeId];
+      assert.equal(row.status, "ok", `${row.noticeId} ${row.error ?? ""}`);
+      assert.equal(row.comparable, true, `${row.noticeId} 应纳入对照`);
+      // 配对精确：蓝图组的基线就是 C 那一行，只多一次读图
+      assert.equal(row.baselineRisk, base.risk, `${row.noticeId} 基线风险与 C 一致`);
+      assert.equal(row.calls.chat, base.calls.chat);
+      assert.equal(row.calls.vision, 1);
+      assert.equal(row.calls.notice, 1, `${row.noticeId} 读图一次`);
+      assert.equal(row.noticeStatus, want.status, `${row.noticeId} 通知状态`);
+      assert.equal(row.risk, want.risk, `${row.noticeId} 最终风险`);
+      assert.equal(row.riskEffect, want.effect, `${row.noticeId} 结论变化`);
+      assert.equal(row.riskChanged, want.effect !== "unchanged");
+      assert.equal(row.validateOk, true, `${row.noticeId} ${JSON.stringify(row.validateErrors)}`);
+      assert.equal(row.noticeReading.promptVersion, "1.0.0");
+      assert.equal(row.noticeReading.model, "fake-model");
+      assert.equal(row.modelFailed, undefined, "蓝图组行不单独记 modelFailed（沿用基线）");
+
+      // 蓝图组的快照 = 基线快照 + 通知核对追加的内容
+      const baseSnapshot = JSON.parse(readFileSync(path.join(REPO, base.snapshot), "utf8"));
+      const noticeSnapshot = JSON.parse(readFileSync(path.join(REPO, row.snapshot), "utf8"));
+      const baseIds = new Set(baseSnapshot.evidence.map((item) => item.id));
+      for (const item of noticeSnapshot.evidence) if (baseIds.has(item.id)) assert.ok(baseSnapshot.evidence.some((origin) => origin.id === item.id && JSON.stringify(origin) === JSON.stringify(item)), `${row.noticeId} 基线证据未被改写：${item.id}`);
+      assert.ok(noticeSnapshot.evidence.some((item) => item.id === "ev-notice-image" && item.source === "user-upload" && item.artifactId), `${row.noticeId} 通知截图入证据池`);
+      assert.ok(noticeSnapshot.artifactIds.length === baseSnapshot.artifactIds.length + 1);
+      assert.ok(noticeSnapshot.coverage.length === baseSnapshot.coverage.length + 1 && noticeSnapshot.coverage.at(-1).step === "notice-check");
+      assert.ok(noticeSnapshot.originalAssessment.findings.some((item) => item.id.startsWith("f-notice-")), `${row.noticeId} 追加了通知结论`);
+
+      // 通知截图随快照留存，字节与清单里的样本图一致
+      const imageEvidence = noticeSnapshot.evidence.find((item) => item.source === "user-upload");
+      const png = readFileSync(path.join(dir, "snapshots", `${row.noticeId}-C-notice-${imageEvidence.artifactId}.png`));
+      assert.ok(png.equals(readFileSync(noticeImagePath(row.noticeId))), `${row.noticeId} 留存的截图与样本一致`);
+    }
+
+    // 汇总表
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /离线模拟批次 \/ 模型为离线模拟/);
+    assert.match(table, /\| 仿冒检出率 \| 1\/2（50%） \| 2\/2（100%） \|/, "仿冒检出：基线 1/2 → 蓝图 2/2");
+    assert.match(table, /\| 正常误报率 \| 0\/2（0%） \| 0\/2（0%） \|/, "正常误报：两组都是 0/2");
+    assert.match(table, /\| 无法判断比例 \| 0\/4（0%） \| 1\/4（25%） \|/, "无法判断：0/4 → 1/4");
+    assert.match(table, /通知核对新增检出的仿冒样本：1 个（notice-action-mismatch）/);
+    assert.match(table, /降为「无法判断」：1 个（notice-school-portal）/);
+    assert.match(table, /通知身份状态与清单预期一致：4\/4/);
+    assert.match(table, /结论变化与清单预期一致：4\/4/);
+    const meta = JSON.parse(readFileSync(path.join(dir, "run-meta.json"), "utf8"));
+    assert.equal(meta.models.mode, "fake");
+    assert.equal(meta.versions.noticePrompt, "1.0.0");
+    assert.equal(meta.versions.prompt, "1.2.0", "链接检测的主分析提示词版本不受影响");
+    assert.equal(meta.samples.ids.length, 4);
+    assert.equal(Object.keys(meta.samples.images).length, 4, "每张通知截图都登记了校验值");
+    assert.ok(meta.deviations.some((item) => item.includes("S0 访问边界用放行桩")));
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：读图失败的行不纳入对照", () => {
+  const tmp = makeTemp({ noticeThrows: true });
+  try {
+    const dir = tmp.dir("fail");
+    const result = node([RUNNER, "--samples", "notice-school-portal,notice-moe", "--out", tmp.out("fail"), "--fake-model", tmp.script]);
+    assert.equal(result.code, 4, `读图失败应以 4 退出（模型调用失败）\n${result.stdout}\n${result.stderr}`);
+    const baseline = readJsonl(path.join(dir, "C.jsonl"));
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.equal(baseline.length, 2);
+    assert.equal(baseline.every((row) => row.status === "ok"), true, "基线不受读图失败影响");
+    assert.equal(notice.length, 2);
+    for (const row of notice) {
+      assert.equal(row.status, "ok", "读图失败也产出报告行");
+      assert.equal(row.noticeStatus, "failed");
+      assert.equal(row.comparable, false, `${row.noticeId} 不纳入对照`);
+      assert.equal(row.risk, row.baselineRisk, "读图失败不改结论");
+      assert.equal(row.validateOk, true);
+      assert.equal(row.calls.notice, 1);
+    }
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /纳入对照 0 个，未纳入 2 个/);
+    assert.match(table, /notice-school-portal \| .* \| 未纳入对照 \|/);
+    assert.match(table, /\| 仿冒检出率 \| 0\/0 \| 0\/0 \|/, "没有可对照的行时分母为 0");
+    assert.match(table, /模型调用失败 2 次/);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：预算不够时如实记为 budget-stopped", () => {
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("budget");
+    const result = node([RUNNER, "--samples", SAMPLES.slice(0, 3).join(","), "--out", tmp.out("budget"), "--fake-model", tmp.script, "--max-vision", "1"]);
+    assert.equal(result.code, 3, `预算用尽应以 3 退出\n${result.stdout}\n${result.stderr}`);
+    const baseline = readJsonl(path.join(dir, "C.jsonl"));
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.deepEqual(baseline.map((row) => row.status), ["ok", "budget-stopped", "budget-stopped"]);
+    assert.deepEqual(notice.map((row) => row.status), ["ok", "budget-stopped", "budget-stopped"]);
+    assert.equal(notice[0].comparable, true, "预算够的第一个样本完整跑完");
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /纳入对照 1 个，未纳入 2 个/);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：参数校验先于任何写入", () => {
+  const tmp = makeTemp();
+  try {
+    // 校验失败的调用前后，experiments/ 与 results/ 的目录清单都不该变
+    const listing = () => [RESULTS, path.dirname(RESULTS)].map((dir) => (existsSync(dir) ? readdirSync(dir).sort() : [])).flat();
+    const before = listing();
+    const escape = node([RUNNER, "--out", "../escape", "--fake-model", tmp.script]);
+    assert.equal(escape.code, 2);
+    assert.match(escape.stderr, /--out 只接受单段目录名/);
+    const nested = node([RUNNER, "--out", "a/b", "--fake-model", tmp.script]);
+    assert.equal(nested.code, 2);
+    const dotdot = node([RUNNER, "--out", "..", "--fake-model", tmp.script]);
+    assert.equal(dotdot.code, 2);
+    assert.equal(existsSync(path.join(RESULTS, "notice-..")), false, "带 .. 的批次名没有落成目录");
+    const unknown = node([RUNNER, "--samples", "notice-chsi-official", "--bogus", "1", "--out", tmp.out("x"), "--fake-model", tmp.script]);
+    assert.equal(unknown.code, 2);
+    assert.match(unknown.stderr, /--bogus/);
+    const missing = node([RUNNER, "--samples", "notice-chsi-official,no-such-notice", "--out", tmp.out("x"), "--fake-model", tmp.script]);
+    assert.equal(missing.code, 2);
+    assert.match(missing.stderr, /通知样本不存在：no-such-notice/);
+    const repeated = node([RUNNER, "--samples", "notice-moe,notice-moe", "--out", tmp.out("x"), "--fake-model", tmp.script]);
+    assert.equal(repeated.code, 2);
+    const badBudget = node([RUNNER, "--samples", "notice-moe", "--out", tmp.out("x"), "--fake-model", tmp.script, "--max-vision", "0"]);
+    assert.equal(badBudget.code, 2);
+    assert.match(badBudget.stderr, /--max-vision/);
+    // 回复脚本是个没有默认导出的普通模块（不能用运行器自己：ESM 等待自身的循环导入会直接卡死，退出码 13）
+    const badScript = node([RUNNER, "--samples", "notice-moe", "--out", tmp.out("x"), "--fake-model", path.join(HERE, "notice-set.mjs")]);
+    assert.equal(badScript.code, 2, "回复脚本不是「默认导出函数」时拒绝");
+    assert.match(badScript.stderr, /必须默认导出一个函数/);
+    assert.deepEqual(listing(), before, "校验失败时没有建任何目录");
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：目标已存在时拒绝覆盖，显式 --overwrite 才替换整批", () => {
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("keep");
+    const run = (sample, extra = []) => node([RUNNER, "--samples", sample, "--out", tmp.out("keep"), "--fake-model", tmp.script, ...extra]);
+    assert.equal(run("notice-moe").code, 0);
+    const stale = readdirSync(path.join(dir, "snapshots"));
+    assert.ok(stale.length > 0 && stale.every((name) => name.startsWith("notice-moe-")), "第一批的快照产物已落盘");
+
+    const second = run("notice-chsi-official");
+    assert.equal(second.code, 2);
+    assert.match(second.stderr, /拒绝覆盖/);
+    assert.deepEqual(readdirSync(path.join(dir, "snapshots")).sort(), stale.sort(), "拒绝覆盖时原产物一字未动");
+
+    const third = run("notice-chsi-official", ["--overwrite"]);
+    assert.equal(third.code, 0, third.stderr);
+    for (const group of ["C", "C-notice"]) {
+      assert.deepEqual(readJsonl(path.join(dir, `${group}.jsonl`)).map((row) => row.noticeId), ["notice-chsi-official"], `${group}.jsonl 只剩新批次`);
+    }
+    const fresh = readdirSync(path.join(dir, "snapshots"));
+    assert.ok(fresh.length > 0 && fresh.every((name) => name.startsWith("notice-chsi-official-")), "上一批的中间产物已清掉，目录里只有新批次");
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("summarizeNotice：按清单顺序对齐，排除不成立的对照", () => {
+  const row = (noticeId, extra) => ({ noticeId, kind: "official", status: "ok", comparable: true, risk: "no_significant_risk", baselineRisk: "no_significant_risk", riskEffect: "unchanged", noticeStatus: "confirmed", expectStatus: "confirmed", expectRiskEffect: "unchanged", ...extra });
+  // 运行器把清单预期写在基线行上（两组共用同一份 base）
+  const baseline = [
+    row("b", { kind: "third-party", expectStatus: "unverified", expectRiskEffect: "lower" }),
+    row("a", { status: "error", error: "采集失败" }),
+    row("c", { kind: "lookalike", expectStatus: "mismatch", expectRiskEffect: "raise" }),
+  ];
+  const notice = [
+    row("b", { kind: "third-party", risk: "unknown", riskEffect: "lower", noticeStatus: "unverified" }),
+    row("c", { kind: "lookalike", risk: "suspicious", riskEffect: "raise", noticeStatus: "mismatch" }),
+    row("a", { status: "not-run", comparable: false, risk: undefined, noticeStatus: null }),
+  ];
+  const { rows, stats } = summarizeNotice(baseline, notice, ["a", "b", "c"]);
+  assert.deepEqual(rows.map((item) => item.noticeId), ["a", "b", "c"], "按 run-meta 的样本顺序排列");
+  assert.equal(rows[0].comparable, false);
+  assert.match(rows[0].excludedReason, /基线未产出报告（error：采集失败）/);
+  assert.equal(rows[1].riskEffect, "lower");
+  assert.equal(stats.included, 2);
+  assert.equal(stats.excluded, 1);
+  assert.deepEqual(stats.newlyDetected, ["c"]);
+  assert.deepEqual(stats.benignLowered, ["b"]);
+  assert.deepEqual(stats.baseline.detection, [0, 1]);
+  assert.deepEqual(stats.notice.detection, [1, 1]);
+  assert.equal(stats.statusMatches, 2);
+  assert.equal(stats.effectMatches, 2);
+  assert.deepEqual(stats.statusCounts, { confirmed: 0, supported: 0, unverified: 1, mismatch: 1, unreadable: 0, failed: 0 });
+  const markdown = renderNoticeTable({ meta: { batch: "notice-unit", models: { mode: "fake" }, deviations: ["S0 放行桩"] }, rows, stats });
+  assert.match(markdown, /离线模拟批次/);
+  assert.match(markdown, /^\| a \| 官方入口 \| — \| — \| 未纳入对照 \| — \| — \| 基线未产出报告/m);
+  assert.match(markdown, /^\| b \| 学校门户等正常页面 \| 暂未发现显著风险 \| 待核实 \| 无法判断 \| 降为无法判断 \| — \| — \|/m, "没有读图记录时显示「—」，不显示 null 或「未过」");
+  assert.match(markdown, /^\| c \| 模拟仿冒 \| 暂未发现显著风险 \| 与通知不符 \| 可疑 \| 升为可疑 \|/m);
+  assert.doesNotMatch(markdown, /undefined|NaN|\[object/);
+  // 读图未完成的行：有基线风险，但不进任何一项统计
+  const failed = summarizeNotice(
+    [row("d", { kind: "lookalike" }), row("e", { kind: "lookalike" })],
+    [row("d", { comparable: false, noticeStatus: "failed" }), row("e", { risk: "suspicious", riskEffect: "raise", noticeStatus: "mismatch" })],
+    ["d", "e"],
+  );
+  assert.equal(failed.rows[0].excludedReason, "读图未完成（超时、出错或输出无法解析）");
+  assert.equal(failed.rows[0].baselineRisk, "no_significant_risk");
+  assert.equal(failed.rows[0].risk, null);
+  assert.deepEqual(failed.stats.notice.detection, [1, 1], "分母只算纳入对照的行");
+  assert.deepEqual(failed.stats.newlyDetected, ["e"]);
+  // 其余三种不纳入的原因
+  const rolledBack = summarizeNotice([row("d")], [row("d", { comparable: false, noticeStatus: "confirmed", validateOk: false })], ["d"]);
+  assert.equal(rolledBack.rows[0].excludedReason, "追加后的快照未通过校验，已撤回");
+  const baseFailed = summarizeNotice([row("d", { modelFailed: true })], [row("d", { comparable: false })], ["d"]);
+  assert.equal(baseFailed.rows[0].excludedReason, "基线链接检测有模型调用失败");
+  const crashed = summarizeNotice([row("d")], [row("d", { status: "error", error: "ECONNRESET" })], ["d"]);
+  assert.equal(crashed.rows[0].excludedReason, "蓝图组未产出（error：ECONNRESET）");
+});
+
+test("清单自检：通知样本的二维码链接与落地页登记一致", () => {
+  for (const sample of NOTICE_SAMPLES) {
+    const landing = JSON.parse(readFileSync(path.join(REPO, "eval/dataset/samples", `${sample.sampleId}.json`), "utf8"));
+    assert.equal(sample.notice.qrUrl, landing.url, `${sample.id} 的二维码链接应等于落地页 url`);
+    assert.ok(existsSync(noticeImagePath(sample.id)), `${sample.id} 的通知截图已入库`);
+  }
+});
