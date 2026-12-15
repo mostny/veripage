@@ -17,7 +17,19 @@
 import type { CaseSnapshot, EvidenceItem, Finding, RiskLevel, StepState } from "../evidence/types.ts";
 import { validateSnapshot } from "../evidence/validate.ts";
 import { visionChat, type ChatOptions, type ChatResult } from "../models.ts";
-import type { NoticeActionKind, NoticeCheck, NoticeComparison, NoticeStatus } from "../notice/types.ts";
+import {
+  NOTICE_IMAGE_EVIDENCE_ID,
+  NOTICE_IMAGE_SOURCE,
+  NOTICE_QR_EVIDENCE_ID,
+  NOTICE_STEP,
+  type NoticeActionKind,
+  type NoticeCheck,
+  type NoticeComparison,
+  type NoticeStatus,
+} from "../notice/types.ts";
+
+// 步骤 id 与「用户导入」标记定义在 lib/notice/types.ts（界面也用）；这里转出口，方便服务端调用方
+export { NOTICE_IMAGE_SOURCE, NOTICE_STEP };
 import {
   NOTICE_MAX_TOKENS,
   NOTICE_PROMPT_VERSION,
@@ -30,8 +42,6 @@ import { kbLookupDomain, type KbLookupResult } from "../tools/kb-lookup.ts";
 import { minimizeUrlForDisplay } from "../tools/url-display.ts";
 import { getRegistrableDomain } from "../tools/url-static.ts";
 
-/** 覆盖表与进度里显示的步骤 id（界面里的名称见 app/scan/components/CoverageTimeline.tsx） */
-export const NOTICE_STEP = "notice-check";
 /** 读图调用的时限：与链接检测并行，通常在检测结束前就已返回 */
 export const NOTICE_READING_TIMEOUT_MS = 60_000;
 /** 输出解析不了时最多再要一次 */
@@ -71,12 +81,10 @@ const PRESSURE_CUE =
 const SHORT_LINK_HOSTS = new Set(["t.cn", "url.cn", "w.url.cn", "dwz.cn", "dwz.date", "sourl.cn", "b23.tv", "mr.baidu.com"]);
 
 // 本步骤追加的证据 id
-const EV_NOTICE_IMAGE = "ev-notice-image";
-const EV_NOTICE_QR = "ev-notice-qr";
+const EV_NOTICE_IMAGE = NOTICE_IMAGE_EVIDENCE_ID;
+const EV_NOTICE_QR = NOTICE_QR_EVIDENCE_ID;
 const EV_NOTICE_TEXT = "ev-notice-text";
 const EV_NOTICE_KB = "ev-notice-kb";
-/** 标记用户导入的图片：界面据此把「网页截图」换成「通知截图」的说法 */
-export const NOTICE_IMAGE_SOURCE = "user-upload";
 
 // 主流程已有的证据 id（lib/agent/orchestrator.ts 的 buildEvidence 固定生成）。这里只读取，不改动。
 const EV_URL = "ev-url";

@@ -1,5 +1,6 @@
 import type { StepState } from "@/lib/evidence/types";
-import { STATE_LABELS, STATE_TONE, STEP_LABELS } from "./CoverageTimeline";
+import { STATE_LABELS, STATE_TONE, STEP_LABELS, stepLabel } from "./CoverageTimeline";
+import { NOTICE_STEP, NOTICE_STEP_LABEL } from "@/lib/notice/types";
 
 export interface ProgressStep {
   state: StepState;
@@ -7,12 +8,16 @@ export interface ProgressStep {
   reason?: string;
 }
 
-export function ScanProgress({ steps, lastStep, status }: {
+export function ScanProgress({ steps, lastStep, status, withNotice = false }: {
   steps: Record<string, ProgressStep>;
   lastStep: (ProgressStep & { step: string }) | null;
   status: "running" | "failed" | "interrupted";
+  /** 带通知截图送检：多一格「通知身份核对」，读图与链接检测同时进行 */
+  withNotice?: boolean;
 }) {
-  const stages = Object.entries(STEP_LABELS);
+  const stages: Array<[string, string]> = withNotice
+    ? [...Object.entries(STEP_LABELS), [NOTICE_STEP, NOTICE_STEP_LABEL]]
+    : Object.entries(STEP_LABELS);
   const received = stages.filter(([key]) => steps[key]).length;
 
   return (
@@ -25,7 +30,7 @@ export function ScanProgress({ steps, lastStep, status }: {
         </div>
         <p role="status" aria-atomic="true" className="max-w-full text-xs leading-6 text-ink-soft">
           <span className="block font-medium text-ink">{status === "running" ? "核验进行中" : "核验已停止"} · 已收到 {received} / {stages.length} 条阶段记录</span>
-          {lastStep && <span className="block break-words text-ink-soft">最新记录：{STEP_LABELS[lastStep.step] ?? lastStep.step} · {STATE_LABELS[lastStep.state]}</span>}
+          {lastStep && <span className="block break-words text-ink-soft">最新记录：{stepLabel(lastStep.step)} · {STATE_LABELS[lastStep.state]}</span>}
         </p>
       </div>
       <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -43,7 +48,7 @@ export function ScanProgress({ steps, lastStep, status }: {
               </div>
               {result?.detail && <p className="mt-2 break-words text-xs leading-6 text-ink-soft [overflow-wrap:anywhere]">{result.detail}</p>}
               {result?.reason && <p className="mt-1 break-words text-xs leading-6 text-ink-soft [overflow-wrap:anywhere]">说明：{result.reason}</p>}
-              {!result && <p className="mt-1 text-xs leading-6 text-ink-faint">尚未收到阶段结果</p>}
+              {!result && <p className="mt-1 text-xs leading-6 text-ink-faint">{key === NOTICE_STEP ? "与链接检测同时进行，结果随报告一起返回" : "尚未收到阶段结果"}</p>}
             </li>
           );
         })}

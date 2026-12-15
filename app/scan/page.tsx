@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EVIDENCE_SUFFICIENCIES, EVIDENCE_TYPES, FINDING_KINDS, RISK_LEVELS, STEP_STATES, type CaseSnapshot } from "@/lib/evidence/types";
 import { validateSnapshot } from "@/lib/evidence/validate";
 import { minimizeUrlForDisplay } from "@/lib/tools/url-display";
-import { useScanInput } from "../scan-input";
+import { useScanInput, type NoticeHandoff } from "../scan-input";
+import { blobToBase64 } from "@/lib/notice/base64";
 import { saveCaseSnapshot } from "@/lib/cases/save";
 import { deleteCase } from "@/lib/cases/repository";
 import type { CaseSaveState } from "@/lib/cases/types";
@@ -27,11 +28,15 @@ type ScanEvent =
   | { type: "report"; snapshot: CaseSnapshot }
   | { type: "interrupted" };
 
-async function* readScanStream(url: string, signal: AbortSignal): AsyncGenerator<ScanEvent> {
+async function* readScanStream(url: string, notice: NoticeHandoff | null, signal: AbortSignal): AsyncGenerator<ScanEvent> {
+  // 通知截图入口：截图（已转成 PNG）随链接一起提交；服务端读图并与链接检测并行
+  const body = notice
+    ? { url, noticeImage: { data: await blobToBase64(notice.image.blob), width: notice.image.width, height: notice.image.height } }
+    : { url };
   const response = await fetch("/api/scan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(body),
     credentials: "same-origin",
     signal,
   });
@@ -117,7 +122,7 @@ function isRenderableSnapshot(value: unknown): value is CaseSnapshot {
       (entry.reason === undefined || text(entry.reason))) && texts(report.artifactIds);
 }
 
-function ScanClient({ targetUrl }: { targetUrl: string }) {
+function ScanClient({ targetUrl, notice }: { targetUrl: string; notice: NoticeHandoff | null }) {
   const displayUrl = minimizeUrlForDisplay(targetUrl);
   const [steps, setSteps] = useState<Record<string, ProgressStep>>({});
   const [lastStep, setLastStep] = useState<StepEvent | null>(null);
@@ -171,7 +176,7 @@ function ScanClient({ targetUrl }: { targetUrl: string }) {
     };
 
     try {
-      for await (const event of readScanStream(url, abortController.signal)) {
+      for await (const event of readScanStream(url, notice, abortController.signal)) {
         if (generation !== generationRef.current) return;
 
         if (event.type === "started") {
@@ -219,7 +224,7 @@ function ScanClient({ targetUrl }: { targetUrl: string }) {
       }
       if (abortControllerRef.current === abortController) abortControllerRef.current = null;
     }
-  }, [persist]);
+  }, [persist, notice]);
 
   useEffect(() => {
     if (!targetUrl) return;
@@ -244,6 +249,7 @@ function ScanClient({ targetUrl }: { targetUrl: string }) {
             <h1 className="mt-1 break-all font-mono text-xs leading-5 text-ink-soft sm:text-sm" title={displayUrl}>
               {displayUrl}
             </h1>
+            {notice && <p className="mt-0.5 text-xs leading-5 text-ink-faint">链接来自通知截图里的二维码，已在本机解码</p>}
           </div>
           <div className="flex items-center gap-3">
             {status === "completed" && (
@@ -261,7 +267,7 @@ function ScanClient({ targetUrl }: { targetUrl: string }) {
         </header>
 
         {!snapshot && (status === "running" || status === "failed" || status === "interrupted") && (
-          <ScanProgress steps={steps} lastStep={lastStep} status={status} />
+          <ScanProgress steps={steps} lastStep={lastStep} status={status} withNotice={Boolean(notice)} />
         )}
 
         {fatal && (
@@ -282,7 +288,7 @@ function ScanClient({ targetUrl }: { targetUrl: string }) {
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.72fr)]">
               <SaveStatus key={snapshot.id} state={saveState} onRetry={() => void persist(snapshot, taskId)} onDelete={() => removeSavedCase(snapshot.id)} />
               <div className="flex flex-col justify-center gap-1 px-2 text-center text-[11px] leading-5 text-ink-faint lg:text-right">
-                <span>原始风险判断与证据快照 · model={snapshot.versions.model} · prompt={snapshot.versions.prompt}</span>
+                <span>原始风险判断与证据快照 · model={snapshot.versions.model} · prompt={snapshot.versions.prompt}{snapshot.notice ? ` · 通知读图 prompt=${snapshot.notice.reading.promptVersion}` : ""}</span>
                 <span>AI 辅助核验；“暂未发现显著风险”不构成安全保证。</span>
               </div>
             </div>
@@ -304,8 +310,8 @@ function ScanClient({ targetUrl }: { targetUrl: string }) {
 }
 
 export default function ScanPage() {
-  const { targetUrl } = useScanInput();
-  if (targetUrl) return <ScanClient targetUrl={targetUrl} />;
+  const { targetUrl, notice } = useScanInput();
+  if (targetUrl) return <ScanClient targetUrl={targetUrl} notice={notice} />;
 
   return (
     <main className="grid min-h-screen place-items-center bg-paper px-4 text-ink">

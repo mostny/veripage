@@ -1,4 +1,5 @@
 import type { CoverageEntry } from "@/lib/evidence/types";
+import { NOTICE_STEP, NOTICE_STEP_LABEL } from "@/lib/notice/types";
 
 export const STEP_LABELS: Record<string, string> = {
   "s0-guard": "访问边界",
@@ -8,6 +9,17 @@ export const STEP_LABELS: Record<string, string> = {
   "gate3-analyzer": "身份一致性判断",
   validate: "报告校验",
 };
+
+/**
+ * 只在带通知截图的检测里出现的步骤。不并入 STEP_LABELS：进度面板按 STEP_LABELS 画固定卡片，
+ * 并进去会让每次普通检测都多出一张永远「待记录」的卡片。
+ */
+const EXTRA_STEP_LABELS: Record<string, string> = { [NOTICE_STEP]: NOTICE_STEP_LABEL };
+
+/** 步骤 id → 面向用户的名称；未知 id 原样显示 */
+export function stepLabel(step: string): string {
+  return STEP_LABELS[step] ?? EXTRA_STEP_LABELS[step] ?? step;
+}
 
 export const STATE_LABELS: Record<CoverageEntry["state"], string> = {
   completed: "完成",
@@ -51,7 +63,7 @@ export function CoverageTimeline({ coverage }: { coverage: CoverageEntry[] }) {
                   <span aria-hidden="true" className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-line bg-white text-[10px] text-ink-faint">
                     {index + 1}
                   </span>
-                  <p className="text-sm font-medium leading-5 text-ink">{STEP_LABELS[entry.step] ?? entry.step}</p>
+                  <p className="text-sm font-medium leading-5 text-ink">{stepLabel(entry.step)}</p>
                 </div>
                 <span className={`shrink-0 text-xs ${STATE_TEXT[entry.state]}`}>{STATE_LABELS[entry.state]}</span>
               </div>

@@ -4,10 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { useScanInput } from "./scan-input";
+import { NoticeImport } from "./notice/components/NoticeImport";
 
 export default function HomePage() {
   const router = useRouter();
-  const { setTargetUrl } = useScanInput();
+  const { setTargetUrl, setNotice } = useScanInput();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
 
@@ -21,6 +22,8 @@ export default function HomePage() {
       const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
       const parsed = new URL(candidate);
       if (!parsed.hostname.includes(".")) throw new Error("hostname");
+      // 手动输入链接是另一次检测：不沿用上一次从截图入口带来的通知
+      setNotice(null);
       setTargetUrl(candidate);
       setUrl("");
       router.push("/scan");
@@ -82,6 +85,8 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+
+        <NoticeImport />
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
           <Link href="/cases" className="rounded text-blue-600 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">本机案例</Link>

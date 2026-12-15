@@ -18,6 +18,26 @@ export const NOTICE_STATUSES = [
 
 export type NoticeStatus = (typeof NOTICE_STATUSES)[number];
 
+/** 面向用户的状态名称（与 eval/experiments/notice-set.mjs 的清单一致） */
+export const NOTICE_STATUS_LABEL: Record<NoticeStatus, string> = {
+  confirmed: "一致",
+  supported: "有依据",
+  unverified: "待核实",
+  mismatch: "与通知不符",
+  unreadable: "未能读取",
+  failed: "未完成",
+};
+
+/** 通知截图证据的 source：服务端据此写入，界面据此把「网页截图」换成「通知截图」的说法 */
+export const NOTICE_IMAGE_SOURCE = "user-upload";
+/** 通知截图证据与二维码证据的固定 id（lib/agent/notice-check.ts 在没有冲突时使用） */
+export const NOTICE_IMAGE_EVIDENCE_ID = "ev-notice-image";
+export const NOTICE_QR_EVIDENCE_ID = "ev-notice-qr";
+
+/** 覆盖表与进度里的步骤 id */
+export const NOTICE_STEP = "notice-check";
+export const NOTICE_STEP_LABEL = "通知身份核对";
+
 /** 通知要求读者做的操作类别（模型读取，规则对照） */
 export const NOTICE_ACTION_KINDS = [
   "login",

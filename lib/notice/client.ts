@@ -10,6 +10,8 @@
  */
 import { decodeQrRaster, toOriginalPoint, type QrPoint } from "./decode.ts";
 
+export { blobToBase64 } from "./base64.ts";
+
 /** 长边上限：通知截图里的文字要能被模型读出，二维码要能被解码 */
 export const NOTICE_IMAGE_MAX_EDGE = 2000;
 /** 请求体里的截图上限（服务端同值校验；证据存储的单件上限是 8 MiB，这里留一半余量） */
@@ -100,14 +102,4 @@ export async function decodeNoticeImage(image: PreparedNoticeImage): Promise<Not
   } finally {
     bitmap.close();
   }
-}
-
-/** 请求体用的 base64（不含 data: 前缀）；分块转换避免大图撑爆参数个数上限 */
-export async function blobToBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += 32768) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + 32768));
-  }
-  return btoa(binary);
 }

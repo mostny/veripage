@@ -1,6 +1,7 @@
 "use client";
 
 import type { EvidenceItem } from "@/lib/evidence/types";
+import { NOTICE_IMAGE_SOURCE } from "@/lib/notice/types";
 import { useEffect, useId, useRef, useState } from "react";
 
 /* eslint-disable @next/next/no-img-element -- Private task URLs need browser cookies, and local Blob URLs cannot use the server image optimizer. */
@@ -30,6 +31,9 @@ export function ScreenshotViewer({
   const dialogTitle = useId();
   const artifactUrl = imageUrl;
   const screenshotUnavailable = artifactUrl !== null && failedSrc === artifactUrl;
+  // 用户导入的通知截图与沙箱采集的网页截图走同一套查看器，只是说法不同
+  const uploaded = screenshot?.source === NOTICE_IMAGE_SOURCE;
+  const origin = mode === "local" ? "本机保存" : uploaded ? "用户导入" : "隔离环境采集";
   const expandedSource = zoomSource === artifactUrl ? zoomSource : null;
 
   useEffect(() => {
@@ -41,8 +45,8 @@ export function ScreenshotViewer({
     <section aria-labelledby="screenshot-title" className="overflow-hidden rounded-2xl border border-line bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-soft">惰性静态证据</p>
-          <h2 id="screenshot-title" className="mt-1 text-base font-semibold text-ink">取证截图</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-soft">{uploaded ? "用户提供的静态证据" : "惰性静态证据"}</p>
+          <h2 id="screenshot-title" className="mt-1 text-base font-semibold text-ink">{uploaded ? "通知截图" : "取证截图"}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
         {artifactUrl && screenshot && (
@@ -78,20 +82,20 @@ export function ScreenshotViewer({
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
-              alt={`${mode === "local" ? "本机保存" : "隔离环境采集"}的网页静态截图；截图内容不会在此页面执行。`}
+              alt={`${origin}的${uploaded ? "通知截图" : "网页静态截图"}；截图内容不会在此页面执行。`}
               onLoad={() => setLoadedSrc(artifactUrl)}
               onError={() => setFailedSrc(artifactUrl)}
               className="mx-auto h-auto max-h-[620px] w-full object-contain object-top"
             />
             {loadedSrc !== artifactUrl && (
               <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center bg-white/80 text-sm text-ink-soft">
-                {mode === "local" ? "正在加载本机截图…" : "正在加载短期截图…"}
+                {uploaded ? "正在加载通知截图…" : mode === "local" ? "正在加载本机截图…" : "正在加载短期截图…"}
               </p>
             )}
           </div>
           <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-faint">
             <span>{screenshot.locator ?? "整页静态截图"}</span>
-            <span>{mode === "local" ? "本机副本" : "短期证据"} · 不执行网页内容</span>
+            <span>{mode === "local" ? "本机副本" : "短期证据"} · {uploaded ? "不执行图片内容" : "不执行网页内容"}</span>
           </figcaption>
         </figure>
       ) : screenshotUnavailable ? (
@@ -140,7 +144,7 @@ export function ScreenshotViewer({
             src={expandedSource}
             decoding="async"
             referrerPolicy="no-referrer"
-            alt="放大后的静态网页截图；不执行网页内容。"
+            alt={uploaded ? "放大后的通知截图；不执行图片内容。" : "放大后的静态网页截图；不执行网页内容。"}
             onLoad={() => setZoomState("ready")}
             onError={() => setZoomState("error")}
             className={naturalSize ? "mx-auto block h-auto w-auto max-w-none" : "block h-full w-full object-contain"}

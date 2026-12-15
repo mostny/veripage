@@ -1,5 +1,6 @@
 import type { EvidenceItem, Finding } from "@/lib/evidence/types";
 import type { ArtifactRetention } from "@/lib/cases/types";
+import { NOTICE_IMAGE_SOURCE } from "@/lib/notice/types";
 
 const TYPE_LABEL: Record<EvidenceItem["type"], string> = {
   url: "链接与域名",
@@ -59,7 +60,7 @@ export function EvidencePanel({
                   className={`w-full rounded-lg border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${selected ? "border-blue-400 bg-blue-50/70" : "border-line bg-white hover:border-slate-300 hover:bg-slate-50/70"}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-ink-soft">{TYPE_LABEL[item.type] ?? item.type}</span>
+                    <span className="text-xs font-medium text-ink-soft">{item.source === NOTICE_IMAGE_SOURCE ? "通知截图" : TYPE_LABEL[item.type] ?? item.type}</span>
                     {item.artifactId && <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] text-blue-700">{artifactLabel}</span>}
                   </div>
                   <p className="mt-1.5 break-words text-sm leading-5 text-ink">{item.excerpt ?? item.locator ?? "采集到证据，但没有文字摘录"}</p>

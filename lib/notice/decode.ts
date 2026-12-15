@@ -9,7 +9,7 @@
  *   - 逐级按 1 / 2⁻¹ / 2⁻² 缩放尝试：截图里的二维码有大有小，jsQR 在模块尺寸适中时最稳；
  *     命中即返回，返回值里的 scale 记录实际命中的缩放。
  *   - 一次只取一个二维码（jsQR 每次只返回找到的第一个）。
- *   - 只解码，不访问网络、不判断内容好坏；二维码里的链接是否可以送检由 qrContentToUrl 判定，
+ *   - 只解码，不访问网络、不判断内容好坏；二维码里的链接是否可以送检见 ./qr-url.ts，
  *     真正的访问边界检查仍在服务端的链接检测里做。
  */
 import jsQR from "jsqr";
@@ -101,27 +101,5 @@ export function toOriginalPoint(point: QrPoint, scale: number): QrPoint {
   return scale === 1 ? { x: point.x, y: point.y } : { x: point.x / scale, y: point.y / scale };
 }
 
-export type QrUrlResult =
-  | { ok: true; url: string; host: string }
-  | { ok: false; reason: "empty" | "not-web-link" | "unresolvable" };
-
-/**
- * 二维码内容能否作为待核验链接送检。
- * 只接受 http/https 与「长得像域名」的内容；微信、Wi-Fi、纯文字等其它二维码如实说明不能送检。
- * 这里不做任何安全判断：链接是否允许访问由服务端链接检测的访问边界决定。
- */
-export function qrContentToUrl(content: string): QrUrlResult {
-  const trimmed = content.trim();
-  if (trimmed.length === 0) return { ok: false, reason: "empty" };
-  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let parsed: URL;
-  try {
-    parsed = new URL(candidate);
-  } catch {
-    return { ok: false, reason: "unresolvable" };
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return { ok: false, reason: "not-web-link" };
-  // 与首页输入框同一口径：必须是一个带点的域名，不接受 localhost / 单标签主机
-  if (!parsed.hostname.includes(".") || parsed.username || parsed.password) return { ok: false, reason: "not-web-link" };
-  return { ok: true, url: parsed.href, host: parsed.hostname };
-}
+// 「二维码内容能否送检」是不依赖解码库的纯字符串逻辑，放在 qr-url.ts；首页入口只引那一个模块
+export { qrContentToUrl, type QrUrlResult } from "./qr-url.ts";
