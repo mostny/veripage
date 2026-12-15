@@ -1,0 +1,383 @@
+/**
+ * 通知身份核对 · 规则层离线冒烟
+ * 运行：node eval/notice-check.smoke.ts（零网络、不调用真实模型）
+ *
+ * 覆盖 lib/prompts/notice.ts 与 lib/agent/notice-check.ts：
+ *   - 读图输出的解析与归一化（引文必须包含 name / url，kind 归一，条数上限）；
+ *   - 读图任务的失败路径：输出解析不了重试一次、超时、取消、请求出错；
+ *   - 六种状态的判定，以及它们对结论的影响（只会更保守）；
+ *   - 措辞纪律：未收录不等于未授权，不出现「冒用」「无风险」这类判断；
+ *   - 追加后快照仍然通过校验；不通过或出错时撤回全部改动，原报告不受影响；
+ *   - 入参快照在成功路径上不被修改。
+ */
+import { applyNoticeCheck, NOTICE_READING_TIMEOUT_MS, startNoticeReading, type NoticeReadingOutcome } from "../lib/agent/notice-check.ts";
+import { PROMPT_VERSION } from "../lib/prompts/analyzer.ts";
+import { NOTICE_PROMPT_VERSION, noticeReadingPrompt, NOTICE_RETRY_HINT, parseNoticeReading, type NoticeReading } from "../lib/prompts/notice.ts";
+import type { CaseSnapshot, CoverageEntry, EvidenceItem, RiskLevel } from "../lib/evidence/types.ts";
+import { validateSnapshot } from "../lib/evidence/validate.ts";
+import type { KbLookupResult } from "../lib/tools/kb-lookup.ts";
+
+let fail = 0;
+let pass = 0;
+const same = (a: unknown, b: unknown): boolean =>
+  typeof a === "object" || typeof b === "object" ? JSON.stringify(a) === JSON.stringify(b) : a === b;
+const check = (name: string, got: unknown, expect: unknown) => {
+  const ok = same(got, expect);
+  if (ok) pass += 1;
+  else fail += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}（期望 ${JSON.stringify(expect)}，实际 ${JSON.stringify(got)}）`);
+};
+const checkTrue = (name: string, condition: boolean, detail?: unknown) => {
+  if (condition) pass += 1;
+  else fail += 1;
+  console.log(`${condition ? "PASS" : "FAIL"}  ${name}${condition || detail === undefined ? "" : `（实际 ${JSON.stringify(detail)}）`}`);
+};
+
+const STAMP = "2026-12-15T00:00:00.000Z";
+const IMAGE_ARTIFACT = "11111111-1111-4111-8111-111111111111";
+
+/** 与编排器 buildEvidence 的证据格式一致的最小快照（只放规则层会读的条目） */
+function baseSnapshot(options: {
+  url: string;
+  risk?: RiskLevel;
+  sufficiency?: "sufficient" | "partial" | "insufficient";
+  passwordForm?: boolean;
+  finalUrl?: string;
+  pageCaptured?: boolean;
+  findings?: CaseSnapshot["originalAssessment"]["findings"];
+  extraEvidence?: EvidenceItem[];
+  extraCoverage?: CoverageEntry[];
+}): CaseSnapshot {
+  const host = new URL(options.url).hostname;
+  const evidence: EvidenceItem[] = [
+    { id: "ev-url", type: "url", capturedAt: STAMP, source: "user-input", locator: options.url, excerpt: options.url },
+  ];
+  const coverage: CoverageEntry[] = [
+    { step: "s0-guard", state: "completed" },
+    { step: "gate1-static", state: "completed" },
+    { step: "gate2-fetch", state: "completed" },
+    { step: "gate3-vision", state: "completed" },
+    { step: "gate3-analyzer", state: "completed" },
+    { step: "validate", state: "completed" },
+  ];
+  if (options.finalUrl) {
+    evidence.push({ id: "ev-redirect", type: "redirect", capturedAt: STAMP, source: "playwright:redirectChain", locator: options.finalUrl, excerpt: `${options.url} → ${options.finalUrl}` });
+  }
+  if (options.pageCaptured !== false) {
+    evidence.push({ id: "ev-title", type: "text", capturedAt: STAMP, source: "playwright:document.title", locator: "document.title", excerpt: "测试页面" });
+    evidence.push({ id: "ev-text", type: "text", capturedAt: STAMP, source: "playwright:document.body.innerText", locator: "document.body", excerpt: "页面正文" });
+  } else {
+    coverage[2] = { step: "gate2-fetch", state: "partial", reason: "主文档为仅验证页" };
+    evidence.push({ id: "ev-document-gap", type: "text", capturedAt: STAMP, source: "playwright:主文档形态判断", locator: "document.body", excerpt: "主文档为仅验证页" });
+  }
+  if (options.passwordForm !== undefined) {
+    evidence.push({
+      id: "ev-form-1", type: "form", capturedAt: STAMP, source: "playwright:document.forms", locator: "form[action=(当前页)]",
+      excerpt: `action=(空，提交到当前页) method=post 密码框=${options.passwordForm ? "有" : "无"} 输入项=2`,
+    });
+  }
+  evidence.push(...(options.extraEvidence ?? []));
+  coverage.push(...(options.extraCoverage ?? []));
+  return {
+    id: "snapshot-base", createdAt: STAMP,
+    inputSummary: { displayUrl: options.url, registrableDomain: host.split(".").slice(-2).join(".") },
+    versions: { reportSchema: "1.0", model: "fixture", prompt: PROMPT_VERSION, policy: "1.0", knowledge: "fixture" },
+    originalAssessment: {
+      risk: options.risk ?? "no_significant_risk",
+      evidenceSufficiency: options.sufficiency ?? "sufficient",
+      gaps: options.sufficiency && options.sufficiency !== "sufficient" ? ["原有缺口"] : [],
+      summary: "页面未发现明显仿冒特征。",
+      findings: options.findings ?? (options.pageCaptured === false
+        ? [{ id: "f-document-gap", statement: "主文档为仅验证页。", kind: "observed_fact", evidenceIds: ["ev-document-gap"], alternativeExplanations: [] }]
+        : [{ id: "f1", statement: "页面标题为「测试页面」。", kind: "observed_fact", evidenceIds: ["ev-title"], alternativeExplanations: [] }]),
+      unknowns: options.risk === "unknown" ? ["原有未知事项"] : [],
+      recommendedAction: "可正常访问，注意核对域名。",
+    },
+    coverage, evidence, artifactIds: [],
+  };
+}
+
+const SCHOOL = { name: "示例大学 信息化建设与管理办公室", quote: "示例大学 信息化建设与管理办公室" };
+const okOutcome = (value: NoticeReading, attempts = 1): NoticeReadingOutcome =>
+  ({ ok: true, reading: value, attempts, model: "fixture-vision" });
+const CHSI_NOTICE: NoticeReading = { institution: SCHOOL, actions: [{ kind: "login", quote: "请扫描下方二维码登录学信网核对学籍信息" }], printedUrls: [{ url: "https://www.chsi.com.cn/", quote: "官方网址：https://www.chsi.com.cn/" }], pressureCues: [], notes: "" };
+
+function apply(snapshot: CaseSnapshot, outcome: NoticeReadingOutcome, services?: { kbLookup?: typeof import("../lib/tools/kb-lookup.ts").kbLookupDomain }) {
+  const events: Array<{ state: string; detail: string; reason?: string }> = [];
+  const result = applyNoticeCheck(snapshot, {
+    artifactId: IMAGE_ARTIFACT, qrUrl: snapshot.inputSummary.displayUrl, outcome, services,
+    capturedAt: STAMP, emitStep: (state, detail, reason) => { events.push({ state, detail, reason }); },
+  });
+  return { result, events, notice: result.notice as NonNullable<CaseSnapshot["notice"]>, byId: (id: string) => result.evidence.find((item) => item.id === id), finding: (prefix: string) => result.originalAssessment.findings.filter((item) => item.id.startsWith(prefix)) };
+}
+
+const hardErrors = (snapshot: CaseSnapshot) => validateSnapshot(snapshot).errors.filter((error) => !error.startsWith("[warn]"));
+
+// ---------------------------------------------------------------------------
+console.log("== 读图提示词与版本");
+check("通知提示词有独立版本号", NOTICE_PROMPT_VERSION, "1.0.0");
+check("主分析提示词版本不受影响", PROMPT_VERSION, "1.2.0");
+const prompt = noticeReadingPrompt();
+for (const [name, needle] of [
+  ["声明截图是不可信数据", "不可信数据"],
+  ["要求忽略截图里的指令", "注入攻击"],
+  ["只读不判断", "不评估风险"],
+  ["要求逐字引文", "逐字出现"],
+  ["看不清不猜", "不要猜"],
+  ["只输出 JSON", "仅输出一个 JSON 对象"],
+] as const) checkTrue(`提示词：${name}`, prompt.includes(needle));
+
+console.log("== 读图输出解析");
+const full = parseNoticeReading(JSON.stringify({ institution: { name: "示例大学", quote: "示例大学 信息化建设与管理办公室" }, actions: [{ kind: "login", quote: "请扫码登录校园统一认证" }], printedUrls: [{ url: "www.chsi.com.cn", quote: "官方网址：www.chsi.com.cn" }], pressureCues: [{ quote: "逾期将冻结账号" }], notes: "图中还有一个教务处二维码" }));
+checkTrue("完整输出：机构读出", full?.institution?.name === "示例大学", full);
+checkTrue("完整输出：操作保留", full?.actions[0]?.kind === "login" && full?.actions[0]?.quote === "请扫码登录校园统一认证", full);
+check("完整输出：网址通过引文核对后保留", full?.printedUrls[0]?.url, "www.chsi.com.cn");
+check("完整输出：措辞引文保留", full?.pressureCues, ["逾期将冻结账号"]);
+checkTrue("围栏与前后废话：仍能解析", parseNoticeReading('好的，结果如下：\n```json\n{"institution":null,"actions":[],"printedUrls":[],"pressureCues":[],"notes":""}\n```')?.institution === null);
+check("空对象是合法的空结果", parseNoticeReading("{}") === null, false);
+checkTrue("空结果：没有机构也没有操作", (() => { const empty = parseNoticeReading("{}"); return empty !== null && empty.institution === null && empty.actions.length === 0; })());
+check("不是 JSON：返回 null", parseNoticeReading("这张截图显示一个登录页面。"), null);
+{
+  // 输出被长度上限截断：保住已读出的部分并标记
+  const cut = parseNoticeReading('{"institution":{"name":"示例大学 财务处","quote":"示例大学 财务处"},"actions":[{"kind":"pay","quote":"请扫码缴费"},{"kind":"view","quote":"缴费后可在财务处网');
+  checkTrue("截断在引文中间：保住机构与操作，被截断的引文只留已读出的前半句并标记", cut?.institution?.name === "示例大学财务处" && cut?.actions.length === 2 && cut?.actions[1]?.quote === "缴费后可在财务处网" && cut?.truncated === true, cut);
+  const cutKey = parseNoticeReading('{"institution":{"name":"示例学校","quote":"示例学校 信息中心"},"actions":[],"printedUrls":[],"pressureCues":[],"notes');
+  checkTrue("截断在键名上：悬空的键被去掉", cutKey?.institution?.name === "示例学校" && cutKey?.notes === "" && cutKey?.truncated === true, cutKey);
+  const cutValue = parseNoticeReading('{"institution":null,"actions":[],"printedUrls":[],"pressureCues":[],"notes":');
+  checkTrue("截断在冒号后：仍得到合法的空结果", cutKey !== null && cutValue?.institution === null && cutValue?.truncated === true, cutValue);
+  const cutArray = parseNoticeReading('{"institution":null,"actions":[{"kind":"view","quote":"查看"},');
+  checkTrue("截断在数组逗号后：数组正常闭合", cutArray?.actions.length === 1 && cutArray?.truncated === true, cutArray);
+  const cutEsc = parseNoticeReading('{"institution":null,"actions":[],"printedUrls":[],"pressureCues":[],"notes":"图中写着 \\"请扫码');
+  checkTrue("截断在转义引号上：不因落单反斜杠而失败", cutEsc?.notes === '图中写着 "请扫码' && cutEsc?.truncated === true, cutEsc);
+  check("已闭合但不是 JSON 的内容：不修复", parseNoticeReading('{"institution": xxx}'), null);
+}
+check("是数组：返回 null", parseNoticeReading("[1,2]"), null);
+checkTrue("name 不在自己的引文里：机构丢弃", parseNoticeReading(JSON.stringify({ institution: { name: "清华大学", quote: "示例大学教务处" } }))?.institution === null);
+checkTrue("url 不在自己的引文里：网址丢弃", parseNoticeReading(JSON.stringify({ printedUrls: [{ url: "https://evil.example/", quote: "官方网址：www.chsi.com.cn" }] }))?.printedUrls.length === 0);
+check("未知 kind 归为 other", parseNoticeReading(JSON.stringify({ actions: [{ kind: "scan", quote: "扫码" }] }))?.actions[0]?.kind, "other");
+checkTrue("没有引文的操作丢弃", parseNoticeReading(JSON.stringify({ actions: [{ kind: "login", quote: "  " }] }))?.actions.length === 0);
+check("操作条数上限 8", parseNoticeReading(JSON.stringify({ actions: Array.from({ length: 20 }, (_, index) => ({ kind: "view", quote: `第${index}项` })) }))?.actions.length, 8);
+checkTrue("引文清理：外层引号去掉、内层「」降级", (() => { const parsed = parseNoticeReading(JSON.stringify({ actions: [{ kind: "view", quote: "“请查看「通知」全文”" }] })); return parsed?.actions[0]?.quote === "请查看『通知』全文"; })(), parseNoticeReading(JSON.stringify({ actions: [{ kind: "view", quote: "“请查看「通知」全文”" }] })));
+
+console.log("== 读图任务：重试、超时、取消、请求出错");
+{
+  const answer = (content: string) => ({ content, toolCalls: [], model: "fixture-vision" });
+  const valid = JSON.stringify(CHSI_NOTICE);
+  const prompts: string[] = [];
+  const retryTask = startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async (text) => { prompts.push(text); return answer(prompts.length === 1 ? "我看不太清" : valid); } } });
+  const retried = await retryTask.result;
+  checkTrue("首次输出解析不了：重试一次后成功", retried.ok && retried.attempts === 2 && retried.reading.institution?.name?.startsWith("示例大学") === true, retried);
+  checkTrue("第二次的提示词带格式纠偏说明", prompts.length === 2 && !prompts[0].includes(NOTICE_RETRY_HINT) && prompts[1].includes(NOTICE_RETRY_HINT));
+  const twiceBad = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => answer("不是 JSON") } }).result;
+  checkTrue("两次都解析不了：未完成，只调用两次", !twiceBad.ok && twiceBad.attempts === 2 && twiceBad.reason.includes("两次都没有给出可解析"), twiceBad);
+  checkTrue("记录上游返回的模型标识", twiceBad.model === "fixture-vision", twiceBad);
+  const thrown = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => { throw new Error("HTTP 502\nBad Gateway"); } } }).result;
+  check("请求出错：原因带错误信息（换行已压平）", thrown.ok ? "" : thrown.reason, "读图请求失败：HTTP 502 Bad Gateway");
+  const timeout = await startNoticeReading({ pngBase64: "AAAA" }, { timeoutMs: 30, services: { readNotice: (_text, _png, opts) => new Promise((_resolve, reject) => { opts.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }); }) } }).result;
+  checkTrue("超时：读图超时且只调用一次", !timeout.ok && timeout.reason === "读图超时（30 毫秒内未返回）" && timeout.attempts === 1, timeout);
+  check("默认读图时限 60 秒", NOTICE_READING_TIMEOUT_MS, 60_000);
+  const cancelled = startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: (_text, _png, opts) => new Promise((_resolve, reject) => { opts.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }); }) } });
+  setTimeout(() => cancelled.cancel(), 5);
+  const cancelledOut = await cancelled.result;
+  check("检测没能产出报告时取消读图：原因写明", cancelledOut.ok ? "" : cancelledOut.reason, "检测已取消或结束，读图随之中止");
+  const outer = new AbortController();
+  const outerTask = startNoticeReading({ pngBase64: "AAAA" }, { signal: outer.signal, services: { readNotice: (_text, _png, opts) => new Promise((_resolve, reject) => { opts.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }); }) } });
+  setTimeout(() => outer.abort(new DOMException("client disconnected", "AbortError")), 5);
+  const outerOut = await outerTask.result;
+  check("请求被取消：读图随之中止", outerOut.ok ? "" : outerOut.reason, "检测已取消或结束，读图随之中止");
+}
+
+console.log("== 一致 / 有依据");
+{
+  const base = baseSnapshot({ url: "https://www.chsi.com.cn/", extraEvidence: [{ id: "ev-knowledge-brand", type: "knowledge", capturedAt: STAMP, source: "knowledge:kb-lookup（版本 fixture）", locator: "chsi.com.cn", excerpt: "命中「学信网」官方域白名单（chsi.com.cn）" }] });
+  const before = structuredClone(base);
+  const { result, notice, events, byId, finding } = apply(base, okOutcome(CHSI_NOTICE));
+  check("学信网官方域名：状态为一致", notice.status, "confirmed");
+  check("一致：风险不变", result.originalAssessment.risk, "no_significant_risk");
+  check("一致：没有新增缺口", result.originalAssessment.gaps, []);
+  checkTrue("一致：引用主流程已有的知识证据，不重复追加", finding("f-notice-identity")[0]?.evidenceIds.includes("ev-knowledge-brand") && byId("ev-notice-kb") === undefined);
+  checkTrue("一致：结论提到域名归属一致", finding("f-notice-identity")[0]?.statement.includes("登记归属一致"), finding("f-notice-identity")[0]?.statement);
+  check("覆盖记录：完成", result.coverage.at(-1), { step: "notice-check", state: "completed", reason: "通知点名的机构与二维码落地域名的登记归属一致。" });
+  checkTrue("发出一条完成事件", events.length === 1 && events[0].state === "completed", events);
+  checkTrue("追加后的快照通过校验", hardErrors(result).length === 0, hardErrors(result));
+  checkTrue("入参快照没有被修改", JSON.stringify(base) === JSON.stringify(before));
+  checkTrue("返回的是副本", result !== base);
+  const image = byId("ev-notice-image");
+  checkTrue("通知截图作为截图类证据入池", image?.type === "screenshot" && image?.artifactId === IMAGE_ARTIFACT && image?.source === "user-upload", image);
+  checkTrue("截图进入 artifactIds", result.artifactIds.includes(IMAGE_ARTIFACT), result.artifactIds);
+  check("二维码证据记录送检链接", byId("ev-notice-qr")?.excerpt, "https://www.chsi.com.cn/");
+  checkTrue("读到的文字成为文本证据", byId("ev-notice-text")?.excerpt?.includes("机构：示例大学 信息化建设与管理办公室") === true, byId("ev-notice-text")?.excerpt);
+  checkTrue("读到内容的结论指向文字与原图", finding("f-notice-claims")[0]?.kind === "observed_fact" && finding("f-notice-claims")[0]?.evidenceIds.join() === "ev-notice-text,ev-notice-image", finding("f-notice-claims")[0]);
+  checkTrue("结论带「模型识别」的保留说明", finding("f-notice-claims")[0]?.alternativeExplanations[0]?.includes("模型识别") === true && finding("f-notice-claims")[0]?.statement.startsWith("截图文字（模型识别）"), finding("f-notice-claims")[0]);
+
+  const unknownBase = baseSnapshot({ url: "https://www.chsi.com.cn/", risk: "unknown", sufficiency: "insufficient" });
+  const unknown = apply(unknownBase, okOutcome(CHSI_NOTICE));
+  check("一致但链接检测无法判断：不自动放宽", unknown.result.originalAssessment.risk, "unknown");
+  checkTrue("不自动放宽：充分度与缺口也不动", unknown.result.originalAssessment.evidenceSufficiency === "insufficient" && unknown.result.originalAssessment.gaps.join() === "原有缺口", unknown.result.originalAssessment);
+
+  const suffixKb: KbLookupResult = { domain: "sso.example.edu.cn", knowledgeVersion: "fixture", brand: { hit: true, entry: { id: "brand-edu-cn", name: "教育机构（.edu.cn 后缀）", officialDomains: [], domainSuffixes: ["edu.cn"], category: "教育", source: "规则" }, matchedOn: "edu.cn", note: "命中「教育机构（.edu.cn 后缀）」后缀白名单（edu.cn）" }, thirdParty: { hit: false } };
+  const suffix = apply(baseSnapshot({ url: "https://sso.example.edu.cn/login", passwordForm: true }), okOutcome({ institution: SCHOOL, actions: [{ kind: "login", quote: "请扫码登录校园统一认证" }], printedUrls: [], pressureCues: [], notes: "" }), { kbLookup: () => suffixKb });
+  check("教育网后缀：有依据", suffix.notice.status, "supported");
+  check("有依据：风险不变", suffix.result.originalAssessment.risk, "no_significant_risk");
+  checkTrue("有依据：说明后缀只说明域名类别", suffix.finding("f-notice-identity")[0]?.statement.includes("后缀只说明域名类别"), suffix.finding("f-notice-identity")[0]?.statement);
+  checkTrue("登录要求 + 页面有密码框：行为相符", suffix.notice.comparisons.some((item) => item.aspect === "action" && item.verdict === "consistent"), suffix.notice.comparisons);
+  const ssoKb: KbLookupResult = { domain: "auth.devportal.example", knowledgeVersion: "fixture", brand: { hit: false, note: "未收录于官方域白名单" }, thirdParty: { hit: true, entry: { id: "sso-github", name: "GitHub OAuth", domains: ["github.com"], kind: "sso", source: "文档" }, matchedOn: "github.com" } };
+  const thirdParty = apply(baseSnapshot({ url: "https://auth.devportal.example/login" }), okOutcome({ institution: SCHOOL, actions: [{ kind: "login", quote: "请扫码登录" }], printedUrls: [], pressureCues: [], notes: "" }), { kbLookup: () => ssoKb });
+  check("已收录的第三方服务：有依据", thirdParty.notice.status, "supported");
+  checkTrue("第三方服务：写明授权关系本库没有资料", thirdParty.notice.conclusion.includes("本库没有资料"), thirdParty.notice.conclusion);
+  checkTrue("落地主域与主流程查过的不同：追加一条知识证据", thirdParty.byId("ev-notice-kb")?.type === "knowledge" && thirdParty.byId("ev-notice-kb")?.locator === "devportal.example", thirdParty.byId("ev-notice-kb"));
+}
+
+console.log("== 待核实");
+{
+  const base = baseSnapshot({ url: "https://portal.school-demo.cn/login", passwordForm: true });
+  const { result, notice, finding } = apply(base, okOutcome({ institution: { name: "示例学校 信息中心", quote: "示例学校 信息中心" }, actions: [{ kind: "login", quote: "请扫描下方二维码登录校园信息门户" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("学校门户域名未收录：待核实", notice.status, "unverified");
+  check("待核实：暂未发现显著风险 → 无法判断", result.originalAssessment.risk, "unknown");
+  check("待核实：充分度降为部分充分", result.originalAssessment.evidenceSufficiency, "partial");
+  checkTrue("待核实：加一条待补项", result.originalAssessment.gaps.length === 1 && result.originalAssessment.gaps[0].includes("缺少落地域名（school-demo.cn）与通知所称机构「示例学校 信息中心」之间的授权依据"), result.originalAssessment.gaps);
+  checkTrue("待核实：加一条未知事项", result.originalAssessment.unknowns.length === 1 && result.originalAssessment.unknowns[0].includes("未收录不等于未授权"), result.originalAssessment.unknowns);
+  checkTrue("待核实：摘要写明待核实并保留原摘要", result.originalAssessment.summary.startsWith("通知身份待核实：") && result.originalAssessment.summary.endsWith("链接检测本身：页面未发现明显仿冒特征。"), result.originalAssessment.summary);
+  checkTrue("待核实：建议追加官方渠道核实", result.originalAssessment.recommendedAction === "可正常访问，注意核对域名；通知来源请通过「示例学校 信息中心」的官方渠道核实后再操作。", result.originalAssessment.recommendedAction);
+  checkTrue("待核实：风险变化已登记", notice.riskBefore === "no_significant_risk" && notice.riskChanged === true, notice);
+  checkTrue("待核实：登录要求与密码框相符，仍记录为一致", notice.comparisons.some((item) => item.aspect === "action" && item.verdict === "consistent"), notice.comparisons);
+  checkTrue("待核实：身份结论的替代解释写明可能只是未收录", finding("f-notice-identity")[0]?.alternativeExplanations[0]?.includes("只是本库没有收录") === true, finding("f-notice-identity")[0]);
+  checkTrue("待核实的快照通过校验", hardErrors(result).length === 0, hardErrors(result));
+
+  const alreadyUnknown = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login", risk: "unknown", sufficiency: "partial" }), okOutcome({ institution: { name: "示例学校 信息中心", quote: "示例学校 信息中心" }, actions: [], printedUrls: [], pressureCues: [], notes: "" }));
+  check("链接检测已是无法判断：保持不变", alreadyUnknown.result.originalAssessment.risk, "unknown");
+  checkTrue("仍是无法判断：原缺口保留并追加一条", alreadyUnknown.result.originalAssessment.gaps.length === 2 && alreadyUnknown.result.originalAssessment.gaps[0] === "原有缺口", alreadyUnknown.result.originalAssessment.gaps);
+  const suspicious = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login", risk: "suspicious", sufficiency: "partial" }), okOutcome({ institution: { name: "示例学校 信息中心", quote: "示例学校 信息中心" }, actions: [], printedUrls: [], pressureCues: [], notes: "" }));
+  check("链接检测已判可疑：保持可疑", suspicious.result.originalAssessment.risk, "suspicious");
+
+  // 落地域名登记在另一个机构名下：只算待核实，不算不符
+  const other = apply(baseSnapshot({ url: "https://www.icbc.com.cn/" }), okOutcome({ institution: { name: "示例大学 教务处", quote: "示例大学 教务处" }, actions: [{ kind: "login", quote: "请扫码登录校园统一认证" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("登记在别的机构名下：待核实而非不符", other.notice.status, "unverified");
+  checkTrue("登记在别的机构名下：结论写明不构成不符", other.finding("f-notice-identity")[0]?.statement.includes("这不构成不符"), other.finding("f-notice-identity")[0]?.statement);
+
+  // 简称对不上全称：落到待核实（保守方向），不会误判
+  const alias = apply(baseSnapshot({ url: "https://www.icbc.com.cn/" }), okOutcome({ institution: { name: "示例大学 财务处", quote: "示例大学 财务处" }, actions: [{ kind: "pay", quote: "请扫码进入工行网银缴费" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("简称与知识库全称对不上：待核实", alias.notice.status, "unverified");
+  const fullName = apply(baseSnapshot({ url: "https://www.icbc.com.cn/" }), okOutcome({ institution: { name: "示例大学 财务处", quote: "示例大学 财务处" }, actions: [{ kind: "pay", quote: "请扫码进入中国工商银行个人网上银行缴费" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("通知点名了全称：一致", fullName.notice.status, "confirmed");
+  const moe = apply(baseSnapshot({ url: "https://www.moe.gov.cn/" }), okOutcome({ institution: { name: "教育部办公厅", quote: "教育部办公厅" }, actions: [{ kind: "view", quote: "请扫码访问教育部政府门户网站" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("行政后缀去掉后能对上（教育部办公厅）：一致", moe.notice.status, "confirmed");
+}
+
+console.log("== 与通知不符");
+{
+  const base = baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", passwordForm: true, risk: "suspicious", sufficiency: "partial" });
+  const { result, notice, finding } = apply(base, okOutcome(CHSI_NOTICE));
+  check("正文网址与二维码去向不符：状态为不符", notice.status, "mismatch");
+  check("已判可疑：保持可疑", result.originalAssessment.risk, "suspicious");
+  checkTrue("不符：网址比对记为不一致", notice.comparisons.some((item) => item.aspect === "printed_url" && item.verdict === "inconsistent" && item.statement.includes("二维码却指向 https://chsi.com.cn.verify-acc.cn/")), notice.comparisons);
+  checkTrue("不符：行为相符仍然如实记录", notice.comparisons.some((item) => item.aspect === "action" && item.verdict === "consistent"), notice.comparisons);
+  checkTrue("不符结论引用二维码证据", finding("f-notice-mismatch-1")[0]?.evidenceIds.includes("ev-notice-qr") && finding("f-notice-mismatch-1")[0]?.kind === "inference", finding("f-notice-mismatch-1")[0]);
+  checkTrue("不符结论带读图保留说明", finding("f-notice-mismatch-1")[0]?.alternativeExplanations[0]?.includes("对照原图") === true, finding("f-notice-mismatch-1")[0]);
+
+  const clean = apply(baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", passwordForm: true }), okOutcome(CHSI_NOTICE));
+  check("原本暂未发现显著风险：升为可疑", clean.result.originalAssessment.risk, "suspicious");
+  checkTrue("升为可疑：摘要以不符说明开头并保留原结论", clean.result.originalAssessment.summary.startsWith("通知核对发现二维码指向的页面与通知截图写的内容不一致：通知正文印的网址是 https://www.chsi.com.cn/，二维码却指向 https://chsi.com.cn.verify-acc.cn/。链接检测原结论为「暂未发现显著风险」：页面未发现明显仿冒特征。"), clean.result.originalAssessment.summary);
+  check("升为可疑：处置建议改为暂不输入", clean.result.originalAssessment.recommendedAction, "暂不要在该页面输入账号、密码或付款；先通过通知发出机构的官方渠道核实。");
+  checkTrue("升为可疑：快照通过校验", hardErrors(clean.result).length === 0, hardErrors(clean.result));
+  const fromUnknown = apply(baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", risk: "unknown", sufficiency: "insufficient" }), okOutcome(CHSI_NOTICE));
+  check("原本无法判断：升为可疑", fromUnknown.result.originalAssessment.risk, "suspicious");
+  check("原本高风险：保持高风险", apply(baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", risk: "high" }), okOutcome(CHSI_NOTICE)).result.originalAssessment.risk, "high");
+
+  // 通知说不用登录，页面却要密码
+  const action = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login", passwordForm: true }), okOutcome({ institution: { name: "示例学校 教务处", quote: "示例学校 教务处" }, actions: [{ kind: "fill_form", quote: "请扫描下方二维码填写调查表（无需登录）" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("通知只要求填表而页面要密码：不符", action.notice.status, "mismatch");
+  check("行为不符：升为可疑", action.result.originalAssessment.risk, "suspicious");
+  check("行为不符的说明", action.notice.comparisons.find((item) => item.aspect === "action")?.statement, "通知只要求「请扫描下方二维码填写调查表（无需登录）」，落地页面却有密码输入框");
+  check("行为不符的结论引用密码框所在的表单证据", action.finding("f-notice-mismatch-1")[0]?.evidenceIds.join(), "ev-notice-text,ev-notice-image,ev-form-1");
+  const noPassword = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login", passwordForm: false }), okOutcome({ institution: { name: "示例学校 教务处", quote: "示例学校 教务处" }, actions: [{ kind: "fill_form", quote: "请扫描下方二维码填写调查表" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("页面没有密码框：不判不符", noPassword.notice.status, "unverified");
+  check("页面没有密码框：不产生行为比对条目", noPassword.notice.comparisons.some((item) => item.aspect === "action"), false);
+  const noForms = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login" }), okOutcome({ institution: SCHOOL, actions: [{ kind: "view", quote: "请扫码查看" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("表单没有采集到：无法对照", noForms.notice.comparisons.find((item) => item.aspect === "action")?.verdict, "not_comparable");
+  const noActions = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login" }), okOutcome({ institution: SCHOOL, actions: [], printedUrls: [], pressureCues: [], notes: "" }));
+  check("通知没有写操作要求：不产生行为比对条目", noActions.notice.comparisons.length, 0);
+
+  // 短链接：正文网址与短链对不上是正常现象
+  const short = apply(baseSnapshot({ url: "https://t.cn/abc123Xy", pageCaptured: false }), okOutcome({ institution: SCHOOL, actions: [], printedUrls: [{ url: "https://www.taobao.com/", quote: "详见 https://www.taobao.com/" }], pressureCues: [], notes: "" }));
+  check("短链接且落地页没抓到：不判不符", short.notice.comparisons[0]?.verdict, "not_comparable");
+  check("短链接情况下不升为可疑（域名未收录，落到无法判断）", short.result.originalAssessment.risk, "unknown");
+  const shortLanding = apply(baseSnapshot({ url: "https://t.cn/abc123Xy", finalUrl: "https://www.taobao.com/" }), okOutcome({ institution: SCHOOL, actions: [], printedUrls: [{ url: "https://www.taobao.com/", quote: "详见 https://www.taobao.com/" }], pressureCues: [], notes: "" }));
+  check("短链接展开后与正文网址一致：相符", shortLanding.notice.comparisons[0]?.verdict, "consistent");
+  check("短链接展开后的落地域名与主流程查过的不同：追加知识证据", shortLanding.byId("ev-notice-kb")?.locator, "taobao.com");
+  const redirected = apply(baseSnapshot({ url: "https://go.example/x", finalUrl: "https://www.chsi.com.cn/" }), okOutcome(CHSI_NOTICE));
+  checkTrue("跳转后的落地域名与正文网址一致：相符", redirected.notice.comparisons[0]?.verdict === "consistent", redirected.notice.comparisons);
+  check("跳转后的落地域名用于身份核对", redirected.notice.status, "confirmed");
+}
+
+console.log("== 未能读取 / 未完成 / 撤回");
+{
+  const unreadable = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login" }), okOutcome({ institution: null, actions: [{ kind: "view", quote: "请扫码查看通知全文" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("读不出机构：未能读取", unreadable.notice.status, "unreadable");
+  check("未能读取：风险不变", unreadable.result.originalAssessment.risk, "no_significant_risk");
+  check("未能读取：没有身份结论", unreadable.finding("f-notice-identity").length, 0);
+  check("未能读取：覆盖记录为部分完成并写明原因", unreadable.result.coverage.at(-1)?.state === "partial" && unreadable.result.coverage.at(-1)?.reason?.includes("未读出通知的发出机构"), true);
+  const empty = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login" }), okOutcome({ institution: null, actions: [], printedUrls: [], pressureCues: [], notes: "" }));
+  check("模型答复为空：未能读取，不追加文字证据", empty.notice.status === "unreadable" && empty.byId("ev-notice-text") === undefined, true);
+
+  const failedBase = baseSnapshot({ url: "https://portal.school-demo.cn/login" });
+  const failedBefore = structuredClone(failedBase.originalAssessment);
+  const failed = apply(failedBase, { ok: false, reason: "读图超时（45 秒内未返回）", attempts: 1 });
+  check("读图超时：未完成", failed.notice.status, "failed");
+  check("未完成：结论与评估完全不动", JSON.stringify(failed.result.originalAssessment), JSON.stringify(failedBefore));
+  checkTrue("未完成：通知截图与二维码仍入证据池", Boolean(failed.byId("ev-notice-image")?.artifactId === IMAGE_ARTIFACT && failed.byId("ev-notice-qr")));
+  check("未完成：覆盖记录为失败并写明原因", failed.result.coverage.at(-1), { step: "notice-check", state: "failed", reason: "通知身份核对未完成（读图超时（45 秒内未返回）），链接检测的结论不受影响。" });
+  checkTrue("未完成：发出失败事件", failed.events[0]?.state === "failed", failed.events);
+  checkTrue("未完成的快照通过校验", hardErrors(failed.result).length === 0, hardErrors(failed.result));
+
+  const thrown = apply(baseSnapshot({ url: "https://portal.school-demo.cn/login" }), okOutcome(CHSI_NOTICE), { kbLookup: () => { throw new Error("knowledge directory missing"); } });
+  check("规则执行出错：撤回为未完成", thrown.notice.status, "failed");
+  checkTrue("规则执行出错：原因写明已撤回", thrown.result.coverage.at(-1)?.reason?.startsWith("通知核对未完成：knowledge directory missing") === true, thrown.result.coverage.at(-1));
+  checkTrue("规则执行出错：证据池没有新增条目", !thrown.result.evidence.some((item) => item.id.startsWith("ev-notice")), thrown.result.evidence.map((item) => item.id));
+  checkTrue("规则执行出错：评估与结论条目未变", thrown.result.originalAssessment.findings.length === 1 && thrown.result.originalAssessment.risk === "no_significant_risk", thrown.result.originalAssessment);
+
+  // 入参快照本身已不合法（引用了不存在的证据）：追加后校验必然不过 → 全部撤回
+  const invalid = baseSnapshot({ url: "https://portal.school-demo.cn/login", risk: "suspicious", findings: [{ id: "f-broken", statement: "引用了不存在的证据", kind: "observed_fact", evidenceIds: ["ev-missing"], alternativeExplanations: [] }] });
+  const rolledBack = apply(invalid, okOutcome({ institution: { name: "示例学校 信息中心", quote: "示例学校 信息中心" }, actions: [], printedUrls: [], pressureCues: [], notes: "" }));
+  check("追加后校验不过：撤回为未完成", rolledBack.notice.status, "failed");
+  checkTrue("撤回：说明写明未通过校验并已撤回", rolledBack.result.coverage.at(-1)?.reason?.startsWith("通知核对结果未通过快照校验，已撤回对结论的修改") === true, rolledBack.result.coverage.at(-1));
+  checkTrue("撤回：评估与原报告一致", rolledBack.result.originalAssessment.risk === "suspicious" && rolledBack.result.originalAssessment.findings.length === 1 && rolledBack.result.originalAssessment.gaps.length === 0, rolledBack.result.originalAssessment);
+  checkTrue("撤回：证据池没有新增条目", !rolledBack.result.evidence.some((item) => item.id.startsWith("ev-notice")), rolledBack.result.evidence.map((item) => item.id));
+}
+
+console.log("== 落地页取证不足与措辞纪律");
+{
+  const gap = apply(baseSnapshot({ url: "https://verify.portal-demo.cn/check", risk: "unknown", sufficiency: "insufficient", pageCaptured: false }), okOutcome({ institution: { name: "示例大学 教务处", quote: "示例大学 教务处" }, actions: [{ kind: "view", quote: "请扫描下方二维码查询期末成绩" }], printedUrls: [], pressureCues: [], notes: "" }));
+  check("取证不足：身份仍是待核实", gap.notice.status, "unverified");
+  check("取证不足：风险保持无法判断", gap.result.originalAssessment.risk, "unknown");
+  check("取证不足：页面行为无法对照", gap.notice.comparisons.find((item) => item.aspect === "action")?.verdict, "not_comparable");
+  checkTrue("取证不足：覆盖记录为部分完成并写明", Boolean(gap.result.coverage.at(-1)?.state === "partial" && gap.result.coverage.at(-1)?.reason?.includes("落地页未完整采集，页面行为无法对照")), gap.result.coverage.at(-1));
+  const pressure = apply(baseSnapshot({ url: "https://www.chsi.com.cn/" }), okOutcome({ ...CHSI_NOTICE, pressureCues: ["请于 12 月 31 日前完成，逾期将冻结账号", "各位同学"] }));
+  check("催促性措辞：只保留字面命中的引文", pressure.notice.pressureCues, ["请于 12 月 31 日前完成，逾期将冻结账号"]);
+  check("催促性措辞：不改变结论", pressure.result.originalAssessment.risk, "no_significant_risk");
+  checkTrue("催促性措辞：结论写明本身不说明真假", pressure.finding("f-notice-pressure")[0]?.statement.endsWith("这类措辞本身不说明通知真假。"), pressure.finding("f-notice-pressure")[0]?.statement);
+
+  // 措辞纪律：所有由本步骤生成的文字里，不出现把「未收录」写成判断的说法
+  const forbidden = /冒用|无风险|是安全的|可以放心|属于未授权|系未授权|未经授权/;
+  const scenarios = [
+    apply(baseSnapshot({ url: "https://portal.school-demo.cn/login", passwordForm: true }), okOutcome({ institution: { name: "示例学校 信息中心", quote: "示例学校 信息中心" }, actions: [{ kind: "login", quote: "请扫码登录校园信息门户" }], printedUrls: [], pressureCues: [], notes: "" })),
+    apply(baseSnapshot({ url: "https://www.icbc.com.cn/" }), okOutcome({ institution: { name: "示例大学 教务处", quote: "示例大学 教务处" }, actions: [{ kind: "login", quote: "请扫码登录校园统一认证" }], printedUrls: [], pressureCues: [], notes: "" })),
+  ];
+  const textsOf = (snapshot: CaseSnapshot) => [
+    ...snapshot.evidence.map((item) => `${item.locator ?? ""} ${item.excerpt ?? ""}`),
+    ...snapshot.originalAssessment.findings.map((item) => item.statement),
+    snapshot.originalAssessment.summary, snapshot.originalAssessment.recommendedAction,
+    ...snapshot.originalAssessment.gaps, ...snapshot.originalAssessment.unknowns,
+    ...snapshot.coverage.map((item) => item.reason ?? ""),
+    snapshot.notice?.conclusion ?? "",
+  ];
+  for (const [index, scenario] of scenarios.entries()) {
+    const offending = textsOf(scenario.result).filter((text) => forbidden.test(text));
+    checkTrue(`措辞纪律 ${index + 1}：没有把未收录写成判断`, offending.length === 0, offending);
+  }
+  checkTrue("措辞纪律：待核实的说法是「未收录不等于未授权」", textsOf(scenarios[0].result).some((text) => text.includes("未收录不等于未授权")));
+}
+
+console.log(`${pass} 项通过，${fail} 项失败`);
+console.log(fail === 0 ? "ALL-PASS" : "FAIL");
+process.exit(fail === 0 ? 0 : 1);

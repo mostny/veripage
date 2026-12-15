@@ -9,6 +9,7 @@
  *
  * 本模块只定义结构与常量，不存储截图等大件内容本体（artifactIds 只存外部 id）。
  */
+import type { NoticeCheck } from "../notice/types.ts";
 
 /** 风险判断：无法判断（unknown）是合法取值，不是失败态 */
 export type RiskLevel = "high" | "suspicious" | "no_significant_risk" | "unknown"
@@ -109,6 +110,11 @@ export interface CaseSnapshot {
   evidence: EvidenceItem[]
   /** 引用的截图等大件的外部 id（本模块不存储内容本体） */
   artifactIds: string[]
+  /**
+   * 通知身份核对（可选）：用户从通知截图的二维码入口送检时才有。
+   * 由链接检测之后的独立步骤追加（lib/agent/notice-check.ts），链接检测本身不读也不写这个字段。
+   */
+  notice?: NoticeCheck
 }
 
 /** 人工复核事件：只追加，不回填 originalAssessment */
