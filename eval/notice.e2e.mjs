@@ -13,10 +13,12 @@
  *   3. 报告页：状态、结论、缺口、对照明细、从结论点回通知原图、放大；
  *   4. 自动存为本机案例 → 案例详情仍能看通知核对与原图 → 导出案例包 → 改号后导入，核对记录仍在；
  *   5. 反例：没有二维码、二维码不是网页链接、不支持的图片格式、超大图片缩放、手动输入链接不沿用截图。
+ *   6.（可选）设置 VERIPAGE_NOTICE_CASE_PACKAGE=<案例包路径> 时，把 build-case-packages.mjs 从评测批次打出的
+ *      评审案例包经真实入口导入一次：导入门禁含浏览器内的 PNG 解码，生成脚本自己替代不了这一步。
  */
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -26,7 +28,7 @@ import { installReviewerFixture } from "./reviewer-fixture.ts";
 import { REVIEWER_COOKIE } from "../lib/auth/reviewer.ts";
 import { applyNoticeCheck } from "../lib/agent/notice-check.ts";
 import { NOTICE_PROMPT_VERSION } from "../lib/prompts/notice.ts";
-import { noticeImagePath } from "./experiments/notice-set.mjs";
+import { NOTICE_STATUS_LABEL, noticeImagePath } from "./experiments/notice-set.mjs";
 
 const STAMP = "2026-12-15T00:00:00.000Z";
 const NOTICE_FILE = noticeImagePath("notice-school-portal");
@@ -368,6 +370,34 @@ try {
     check("手动输入链接：请求体不带截图", Boolean(manualSlot.posts[0]) && manualSlot.posts[0].url === "https://www.example.com/" && !("noticeImage" in manualSlot.posts[0]), manualSlot.posts[0]);
     check("手动输入链接：进度面板仍是 6 格", (await manual.getByText("条阶段记录", { exact: false }).textContent())?.includes("/ 6 ") === true, await manual.getByText("条阶段记录", { exact: false }).textContent());
     await manual.close();
+  }
+
+  // --- 6（可选）：评测批次生成的评审案例包，经真实入口导入 --------------------------------------
+  // 期望的通知身份状态取自包内快照，不写死；两张截图都要真的被浏览器解码出来
+  if (process.env.VERIPAGE_NOTICE_CASE_PACKAGE) {
+    const packagePath = resolve(process.env.VERIPAGE_NOTICE_CASE_PACKAGE);
+    const parcel = JSON.parse(await readFile(packagePath, "utf8"));
+    const notice = parcel.record.snapshot.notice;
+    const imported = await context.newPage();
+    await imported.goto(`${origin}/cases`);
+    await imported.getByRole("region", { name: "导入案例包", exact: true }).locator('input[type="file"]').setInputFiles(packagePath);
+    await imported.getByRole("status").filter({ hasText: "已导入本机案例。" }).waitFor({ timeout: 30_000 });
+    await imported.getByRole("link", { name: "查看导入快照", exact: true }).click();
+    await imported.getByRole("heading", { name: "来自通知截图的二维码 · 通知身份核对" }).waitFor({ timeout: 15_000 });
+    /** 当前可见、且已解码出像素的那张本机截图的 alt */
+    const shownAlt = () => imported.waitForFunction(() => {
+      const node = [...document.images].find((image) => image.alt.startsWith("本机保存") && image.offsetParent !== null);
+      return node && node.complete && node.naturalWidth > 0 ? node.alt : false;
+    }, null, { timeout: 15_000 }).then(() => imported.evaluate(() => [...document.images].find((image) => image.alt.startsWith("本机保存") && image.offsetParent !== null)?.alt ?? null));
+    const pageAlt = await shownAlt();
+    check("评审案例包：网页截图经浏览器解码可显示", Boolean(pageAlt) && !pageAlt.includes("通知"), pageAlt);
+    check("评审案例包：通知身份与快照一致", (await imported.getByText(`通知身份：${NOTICE_STATUS_LABEL[notice.status]}`, { exact: true }).count()) === 1, notice.status);
+    await imported.getByRole("button", { name: "查看通知原图" }).click();
+    const noticeAlt = await shownAlt();
+    check("评审案例包：通知原图经浏览器解码可显示", Boolean(noticeAlt) && noticeAlt.includes("通知"), noticeAlt);
+    check("评审案例包导入：没有未捕获的脚本错误", pageErrors.length === 0, pageErrors);
+    await imported.close();
+    console.log(`评审案例包导入核对：${packagePath}（通知身份 ${NOTICE_STATUS_LABEL[notice.status]}）`);
   }
 
   console.log(`${passed} 项通过，${failed} 项失败`);
