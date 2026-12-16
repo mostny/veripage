@@ -128,6 +128,8 @@ Docker 配置仍保留，端口也仅映射 `127.0.0.1:3080`。当前 Node 服�
 - 文本页 E2E 发现页面加载错误：客户端直接从 API Route 导入长度常量，间接载入服务端鉴权依赖；现已提取 `lib/text/constants.ts`，保留服务端常量导出兼容，完成生产重建与 36 项完整浏览器复测。
 - 模型选项与上游错误脱敏离线检查通过；构建追踪继续排除私密文件，并对 15 个公开 JS 文件检查配置密钥、会话签名密钥与密码哈希的字面值，未发现嵌入。
 - **2026-12-15 新增，2026-12-16 已推送，待上线**：分支新增通知截图核验（[创新蓝图](innovation-blueprint.md)）。上线比以往多一步：拉取后先重新安装依赖（新增运行依赖 `jsqr`；`qrcode` 是开发依赖，只用来生成测试图），再按下面的复核命令重建。本机（Node 24）对新构建跑过 `reviewer-tracing.check.mjs` 与 `dockerfile.check.mjs`，均通过；新增的三个冒烟在主机的 Node 22 上还没有跑过，已列进复核命令。上线后的验证项见[评测就绪文档](evaluation-readiness.md)的 2026-12-15 一节。
+- **2026-12-16 审查修复，待推送、待上线**：按当天的审查报告修了通知截图核验和几处旧问题，清单见[创新蓝图 · 实现记录](innovation-blueprint.md#实现记录)。其中一项在**代理层**，只重建应用不够。`deploy/Caddyfile` 原先对所有路由限 128 KiB，带通知截图的检测请求（约 100–200 kB）会被 Caddy 以 413 挡在应用之前；现在只有 `POST /api/scan` 放宽到 8 MiB，其余路由仍是 128 KiB。服务器上的 `/etc/veripage/Caddyfile` 是独立的一份，拉取后要同步成仓库里的版本，先校验再重启 `veripage-https.service`。管理接口是关闭的，不能热重载；重启会让 443 入口中断一两秒，放在维护窗口做。本机没有 Caddy，下面的代理配置命令和入口验收都**没有在本机跑过**，要在服务器上执行并把结果记回本文件。
+- **上轮遗留，本轮未动**：仪表盘与评测站共用 `https://43.136.20.106` 这一个浏览器源。通知截图保存为本机案例后，也进入同一个浏览器存储边界。要不要把仪表盘挪到独立源，需要用户决定。
 
 复核命令（在部署目录执行）：
 
@@ -139,6 +141,8 @@ node --experimental-strip-types eval/artifact-store.smoke.ts
 node --experimental-strip-types eval/notice-qr.smoke.mjs
 node --experimental-strip-types eval/notice-check.smoke.ts
 node --experimental-strip-types eval/scan-notice.smoke.ts
+# 代理配置与请求体上限的对应关系（2026-12-16 新增）
+node --experimental-strip-types eval/deploy-config.smoke.ts
 node eval/dockerfile.check.mjs
 # 如需重建，在维护窗口先停止应用，构建/追踪检查通过后再启动，避免运行中改写 .next
 systemctl stop veripage-app.service
@@ -148,3 +152,29 @@ node eval/reviewer-auth.http.mjs https://43.136.20.106
 ```
 
 最后一条 HTTP 验证会在服务器内读取私密账号文件，仅向明确指定的本站 origin 提交账号，不打印密码；目前使用直接公网 IP，不需要配置域名。
+
+代理配置有改动时（2026-12-16：扫描接口的请求体上限），在维护窗口同步安装的那份并重启 HTTPS 服务。以下命令没有在本机跑过：
+
+```bash
+# cp 覆盖已有文件的内容，不改变它的属主与权限；先看差异，应当只多出仓库里新增的部分
+diff /etc/veripage/Caddyfile deploy/Caddyfile
+cp deploy/Caddyfile /etc/veripage/Caddyfile
+/opt/veripage-caddy/caddy validate --config /etc/veripage/Caddyfile --adapter caddyfile
+systemctl restart veripage-https.service
+systemctl status veripage-https.service
+```
+
+重启后从实际入口验收。下面三条都不需要登录，也没有在本机跑过：
+
+```bash
+# 1. 扫描接口：200 kB 的请求体以前被 128 KiB 的上限挡成 413，现在应当放行到应用（预计是鉴权的 401，不是 413）
+head -c 200k /dev/zero | curl -sS -o /dev/null -w '%{http_code}\n' -X POST --data-binary @- https://43.136.20.106/api/scan
+# 2. 其他路由仍是小限额：同样 200 kB 发给文本接口，应当是 413
+head -c 200k /dev/zero | curl -sS -o /dev/null -w '%{http_code}\n' -X POST --data-binary @- https://43.136.20.106/api/text
+# 3. 扫描接口的上限仍在：9 MiB 应当是 413
+head -c 9M /dev/zero | curl -sS -o /dev/null -w '%{http_code}\n' -X POST --data-binary @- https://43.136.20.106/api/scan
+```
+
+如果第 2、3 条得到 401，是应用的鉴权先于代理作出了响应，不能据此下结论，带登录会话再验一次。
+
+最后登录评测入口，在首页选一张入库的通知样图（`eval/dataset/notices/`，学信网或教育部那两张转码后约 200 kB），确认送检，应当进入进度流并生成带「通知身份核对」的报告。

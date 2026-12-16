@@ -34,7 +34,7 @@
 | 实验产物隔离（`--tag` / `--dir`）与主分析 `max_tokens` 可配置 | ✅ main 已合并 | PR #13 / #14 |
 | 站内评测登录与 API 鉴权 | ✅ 已接入：受邀账号登录、会话 Cookie、接口签名校验 | 国赛评测准备 |
 | 本机案例与个人复核 | ✅ 已接入：IndexedDB 自动保存、历史回看、个人意见追加、单案例 JSON 包 | 国赛评测准备 |
-| 通知截图核验（首页截图入口 + 读图对照） | ✅ 已接入本分支（2026-12-15）：浏览器本地解二维码 → 复用链接检测 → 视觉模型读通知文字、规则对照。链接检测的代码与主分析提示词（1.2.0）未改动；**线上站点要等服务器拉取并重建后才有** | 国赛评测准备 |
+| 通知截图核验（首页截图入口 + 读图对照） | ✅ 已接入本分支（2026-12-15）：浏览器本地解二维码 → 复用链接检测 → 视觉模型读通知文字、规则对照。主分析提示词仍是 1.2.0；2026-12-16 按审查报告修复（含代理层请求体上限），见[蓝图的实现记录](docs/innovation-blueprint.md#实现记录)；**线上站点要等服务器拉取、同步代理配置并重建后才有** | 国赛评测准备 |
 
 ### 本机案例与复核
 
@@ -101,7 +101,8 @@ pnpm dev               # http://localhost:3000
 
 ```bash
 # 不花模型额度的冒烟（Node 24 原生运行 TS；access-guard / fetch-page 需联网，fetch-page 还需本地 chromium）
-for f in access-guard url-static evidence knowledge fetch-page m1-regressions scan-sse prompts notice-check scan-notice; do
+# deploy-config 检查部署模板，含代理配置里扫描接口的请求体上限
+for f in access-guard url-static evidence knowledge fetch-page m1-regressions scan-sse prompts notice-check scan-notice document-gap vision-crosscheck deploy-config; do
   node eval/$f.smoke.ts
 done
 # 通知截图核验：二维码解码 / 对照评测运行器（含案例包打包）的离线测试
@@ -112,7 +113,7 @@ node --env-file=.env eval/orchestrator.smoke.ts
 node --env-file=.env eval/models.smoke.ts
 ```
 
-生产构建后的浏览器端到端测试（不调用模型）：`node --experimental-strip-types eval/workbench.e2e.mjs`、`eval/case-screenshots.e2e.mjs`、`eval/text-page.e2e.mjs`、`eval/notice.e2e.mjs`（首页选图 → 解码 → 报告 → 本机案例 → 导入导出；设置 `VERIPAGE_NOTICE_CASE_PACKAGE=<案例包路径>` 时再核对一次评审案例包的真实导入）。
+生产构建后的浏览器端到端测试（不调用模型）：`node --experimental-strip-types eval/workbench.e2e.mjs`、`eval/case-screenshots.e2e.mjs`、`eval/text-page.e2e.mjs`、`eval/notice.e2e.mjs`（首页选图 → 解码 → 报告 → 本机案例 → 导入导出；设置 `VERIPAGE_NOTICE_CASE_PACKAGE=<案例包路径>` 时再核对一次评审案例包的真实导入）。另有不需要构建的两个：`node eval/review-store.e2e.mjs`、`node eval/case-package.e2e.mjs`（在内存里转译案例库与案例包源码模块，后者的依赖清单是手写的，`lib/cases/` 下新增 import 时要同步）。
 
 类型检查 / lint / 生产构建：
 
@@ -208,7 +209,7 @@ W3 三组对照 + 两组消融（A 黑名单+规则 vs B 裸多模态模型 vs C
 
 **通知截图对照评测（2026-12-15 新增，本机 StepFun 试跑）**：样本单位是「通知截图 + 二维码链接」，共 8 个。基线组只收到链接，蓝图组在**同一份链接检测结果**上追加通知核对，只多一次读图调用。与 W3 五组、国赛配对实验都不是同一套口径，数字不可混用。
 
-- 运行：`node --env-file=.env eval/experiments/run-notice.mjs --out <批次名>`（`--samples` 选样本，`--fake-model` 离线试跑并拒绝打包评审案例）；汇总表随批次生成在 `results/notice-<批次名>/table.md`，不纳入对照的行逐条写明原因。
+- 运行：`node --env-file=.env eval/experiments/run-notice.mjs --out <批次名>`（`--samples` 选样本，`--fake-model` 离线试跑并拒绝打包评审案例）；汇总表随批次生成在 `results/notice-<批次名>/table.md`，不纳入对照的行逐条写明原因，有模型调用失败时以非零状态退出。
 - 已入库批次：[notice-stepfun-1215](eval/experiments/results/notice-stepfun-1215/table.md)。模型是 StepFun `step-5-preview`，**不是当前 DeepSeek 版的成绩**。
 - 口径与结论解读见 [创新蓝图 · 同批样本对照评测](docs/innovation-blueprint.md)：这 8 个样本上通知核对**没有改变任何结论的风险等级**——两个仿冒通知的落地页本来就被链接检测判为可疑或高风险，通知核对追加的是「为什么」。
 
