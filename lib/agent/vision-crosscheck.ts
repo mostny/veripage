@@ -41,14 +41,29 @@ const ALL_CLAIMS = new RegExp(
   "i",
 );
 const ANY_CUE = new RegExp(NEGATION_CUE.source, "g");
-/** 逐项作答时否定词放在后面：「输入框：无」。冒号后直接跟引导词，中间不能夹别的字 */
-const NEGATED_AFTER = new RegExp(`^[\s:：=]{0,3}(?:${NEGATION_CUE.source})`);
+/**
+ * 逐项作答时否定词放在后面：「输入框：无」。冒号后可以跟空白，然后直接是引导词，中间不能夹别的字。
+ * 必须用 String.raw：普通模板字符串里的 `\s` 会丢掉反斜杠，变成字面量 s，
+ * 「输入框： 无」这种冒号后带空格的写法就认不出来（复审 2026-12-16 P2）
+ */
+const NEGATED_AFTER = new RegExp(String.raw`^[\s:：=]{0,4}(?:${NEGATION_CUE.source})`);
 const MAX_CUE_DISTANCE = 12;
+/**
+ * 引导词与本次命中之间的文字是「另一项声明（可带宾语）+ 并列连接词」：一个否定词带着几项并列的名词，
+ * 「未见输入框和密码框」「不需要填写信息和验证码」。同一个否定一直管到并列的末尾。
+ * 用 String.raw 写，避免模板字符串吃掉 `\s` 的反斜杠。
+ */
+const COORDINATED = new RegExp(
+  String.raw`^\s*(?:${ALL_CLAIMS.source})[^，。；！？,;!?\n和与及、以及或跟同]{0,8}[和与及、以及或跟同]\s*$`,
+  "i",
+);
 
 /**
  * 某个命中之前、同一分句内，是否有紧挨着它的否定或不确定引导词。
  * 引导词只否定它后面紧接着的那一项声明：引导词与本次命中之间若还有别的声明用词
  * （「无需付款的页面有验证码」里的「付款」），说明这个否定是说那一项的，本次命中不算被否定。
+ * 例外是并列项：引导词与本次命中之间只有「另一项声明加连接词」（「未见输入框和密码框」）时，
+ * 同一个否定一直管到并列的末尾。
  */
 function negatedBefore(text: string, start: number, length: number): boolean {
   const before = text.slice(0, start);
@@ -62,7 +77,8 @@ function negatedBefore(text: string, start: number, length: number): boolean {
     if (cueStart >= start || cueEnd > start + length) continue;
     const between = text.slice(cueEnd, start);
     if (between.length > MAX_CUE_DISTANCE) continue;
-    if (!ALL_CLAIMS.test(between)) return true;
+    if (ALL_CLAIMS.test(between) && !COORDINATED.test(between)) continue;
+    return true;
   }
   return false;
 }

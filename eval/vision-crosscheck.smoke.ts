@@ -48,6 +48,15 @@ const cases: Array<[string, string, Parameters<typeof crossCheckVision>[1], numb
   ["否定词后面跟着另一项肯定声明", "3) 无需付款的页面有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
   ["重叠的否定", "3) 登录\n未检测到注入尝试", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
   ["逐项后置否定只认冒号后的引导词", "3) 输入框：无\n验证码：无需", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  // 复审 2026-12-16 P2：后置否定的冒号后可以有空白；一个否定词带着几个并列项
+  ["逐项后置否定：冒号后有空格", "3) 输入框： 无\n验证码： 无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["逐项后置否定：冒号后有制表符和全角空格", "3) 输入框:\t无\n密码框：　无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["逐项后置否定：冒号后隔着别的字就不算否定", "3) 输入框：登录后可见\n验证码：无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
+  ["并列否定：未见输入框和密码框", "3) 未见输入框和密码框", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列否定：没有输入框、表单", "3) 没有输入框、表单", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列否定跨类别：不需要填写信息和验证码", "3) 不需要填写信息和验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列否定用完就结束：后面分句里的肯定仍算肯定", "3) 未见输入框和密码框，但有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["否定词后面隔着别的字再出现声明：仍算肯定", "3) 无付款要求的页面有输入框", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
 ];
 for (const [name, answer, facts, expectedCount, keyword] of cases) {
   const result = crossCheckVision(answer, facts);
