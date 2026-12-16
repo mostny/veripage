@@ -53,6 +53,10 @@ notes 用一两句话说明图中还有什么值得知道的内容（例如还�
 export const NOTICE_RETRY_HINT =
   "上一次的输出不是可以解析的 JSON 对象。请重新输出：仅一个 JSON 对象，不要围栏、不要解释文字，字段与上面的格式完全一致；看不清的内容写 null 或空数组。";
 
+/** 首次输出在写完之前被长度上限截断时，追加到提示词末尾再要一次完整的 */
+export const NOTICE_TRUNCATION_HINT =
+  "上一次的输出在写完之前被长度上限截断。请重新输出完整的 JSON 对象：不要解释文字，每条 quote 只摘必要的一小段，确保最后一个字段完整写完。";
+
 /** 模型读取结果（已归一化：每项都带引文，格式不合法的条目已丢弃） */
 export interface NoticeReading {
   institution: { name: string; quote: string } | null;

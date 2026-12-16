@@ -34,6 +34,7 @@ import {
   NOTICE_MAX_TOKENS,
   NOTICE_PROMPT_VERSION,
   NOTICE_RETRY_HINT,
+  NOTICE_TRUNCATION_HINT,
   noticeReadingPrompt,
   parseNoticeReading,
   type NoticeReading,
@@ -122,6 +123,19 @@ function hostOf(url: string | null | undefined): string | null {
   }
 }
 
+/**
+ * 通知正文印的网址 → 主机名。正文常只印域名而不带协议头（「www.chsi.com.cn」），
+ * 直接解析会失败而被当成「无法对照」，本该判不符的就漏掉了：这里补上协议头再解析。
+ * 只用于比对，展示和引文仍用模型读出的原文。
+ */
+function printedHostOf(value: string): string | null {
+  const direct = hostOf(value);
+  if (direct) return direct;
+  const bare = value.trim().replace(/^\/+/, "").replace(/[。，；、）」』】\s]+$/, "");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#].*)?$/i.test(bare)) return null;
+  return hostOf(`https://${bare}`);
+}
+
 function uniqueId(base: string, taken: Set<string>): string {
   let id = base;
   let sequence = 2;
@@ -190,10 +204,13 @@ export function startNoticeReading(
   const result = (async (): Promise<NoticeReadingOutcome> => {
     let attempts = 0;
     let model: string | undefined;
+    // 被截断的答复先留着：重试拿到完整的就用完整的；重试没拿到，它也好过什么都没有
+    let truncatedReading: NoticeReading | null = null;
+    let retryHint: string | undefined;
     try {
       for (let attempt = 1; attempt <= MAX_READING_ATTEMPTS; attempt += 1) {
         attempts = attempt;
-        const prompt = attempt === 1 ? noticeReadingPrompt() : `${noticeReadingPrompt()}\n${NOTICE_RETRY_HINT}`;
+        const prompt = attempt === 1 ? noticeReadingPrompt() : `${noticeReadingPrompt()}\n${retryHint ?? NOTICE_RETRY_HINT}`;
         let answer: ChatResult;
         try {
           answer = await services.readNotice(prompt, input.pngBase64, {
@@ -211,8 +228,14 @@ export function startNoticeReading(
         }
         model = answer.model ?? model;
         const reading = parseNoticeReading(answer.content);
-        if (reading) return { ok: true, reading, attempts, model };
+        if (reading && !reading.truncated) return { ok: true, reading, attempts, model };
+        if (reading) {
+          truncatedReading = reading;
+          retryHint = NOTICE_TRUNCATION_HINT;
+        } else retryHint = NOTICE_RETRY_HINT;
       }
+      // 两次都没拿到完整的答复：有过被截断的就退回它（带截断标记），否则算失败。attempts 是实际发出的调用数
+      if (truncatedReading) return { ok: true, reading: truncatedReading, attempts, model };
       return { ok: false, reason: "模型两次都没有给出可解析的读取结果", attempts, model };
     } finally {
       clearTimeout(timer);
@@ -234,8 +257,16 @@ interface PageFacts {
   /** 跳转链终点的链接；没有跳转记录时为 null */
   finalUrl: string | null;
   redirectEvidenceId: string | null;
+  /** 入口：二维码指向的链接所在的主机与可注册主域，总是已知 */
+  entryHost: string;
+  entryRegistrableDomain: string;
+  /**
+   * 落地：实际到达的地址。有跳转记录时取终点；没有跳转但主文档采集成功时就是入口本身。
+   * 页面没有打开（导航超时、失败）时为 null——那时只知道入口，不能当作观测到了落地
+   */
   landingHost: string | null;
   landingRegistrableDomain: string | null;
+  landingObserved: boolean;
   /** 表单列表是否采集到（「页面未发现表单」也算采集到） */
   formsCaptured: boolean;
   /** 含密码输入框的表单证据 id */
@@ -249,17 +280,24 @@ function readPageFacts(snapshot: CaseSnapshot): PageFacts {
   const inputUrl = byId(EV_URL)?.locator ?? byId(EV_URL)?.excerpt ?? null;
   const redirect = byId(EV_REDIRECT);
   const finalUrl = redirect?.locator ?? null;
-  const landingHost = hostOf(finalUrl) ?? hostOf(inputUrl) ?? snapshot.inputSummary.registrableDomain.toLowerCase();
+  const entryHost = hostOf(inputUrl) ?? snapshot.inputSummary.registrableDomain.toLowerCase();
+  const pageCaptured = Boolean(byId(EV_TITLE) ?? byId(EV_TEXT)) && !byId(EV_DOCUMENT_GAP);
+  // 落地地址：有跳转记录取终点；没有跳转记录但主文档采集到了，到达的就是入口本身。
+  // 两者都没有（导航超时、失败）时为 null——那时只知道入口，不能拿入口冒充观测到的落地地址
+  const landingHost = hostOf(finalUrl) ?? (pageCaptured ? entryHost : null);
   const formItems = snapshot.evidence.filter((item) => item.type === "form");
   return {
     inputUrl,
     finalUrl,
     redirectEvidenceId: redirect?.id ?? null,
+    entryHost,
+    entryRegistrableDomain: getRegistrableDomain(entryHost),
     landingHost,
     landingRegistrableDomain: landingHost ? getRegistrableDomain(landingHost) : null,
+    landingObserved: landingHost !== null,
     formsCaptured: formItems.length > 0,
     passwordFormIds: formItems.filter((item) => item.excerpt?.includes("密码框=有")).map((item) => item.id),
-    pageCaptured: Boolean(byId(EV_TITLE) ?? byId(EV_TEXT)) && !byId(EV_DOCUMENT_GAP),
+    pageCaptured,
   };
 }
 
@@ -279,6 +317,27 @@ interface IdentityDecision {
 /** 机构名归一：去掉空白与常见分隔符 */
 function normaliseName(value: string): string {
   return value.replace(/[\s（）()·•.。，、,]/g, "");
+}
+
+/**
+ * 入口域名的归属说明：只在没有观测到落地地址时使用，说的是「二维码从哪里进去」，不是「落在了谁那里」
+ */
+function entryAttribution(name: string, noticeText: string, facts: PageFacts, kb: KbLookupResult | null): string {
+  const entryDomain = facts.entryRegistrableDomain;
+  if (!kb) return `二维码入口域名 ${entryDomain} 的归属没有查到；`;
+  if (kb.brand.hit && kb.brand.entry) {
+    if ((kb.brand.entry.domainSuffixes ?? []).includes(kb.brand.matchedOn ?? "")) {
+      return `二维码入口域名 ${entryDomain} ${kb.brand.note}，后缀只说明域名类别；`;
+    }
+    if (noticeNamesEntry(kb.brand.entry.name, name, noticeText)) {
+      return `二维码入口域名 ${entryDomain} 是通知点名的「${kb.brand.entry.name}」的官方域名；`;
+    }
+    return `二维码入口域名 ${entryDomain} 登记在「${kb.brand.entry.name}」名下；`;
+  }
+  if (kb.thirdParty.hit && kb.thirdParty.entry) {
+    return `二维码入口域名 ${entryDomain} 是本库已收录的第三方服务「${kb.thirdParty.entry.name}」；`;
+  }
+  return `二维码入口域名 ${entryDomain} 未收录于官方域白名单（未收录不等于未授权）；`;
 }
 
 /**
@@ -307,15 +366,25 @@ function decideIdentity(
     return { status: "unreadable", reason: "未能从截图中读出通知的发出机构", statement: "", alternatives: [] };
   }
   const name = institution.name;
-  const domain = facts.landingRegistrableDomain;
-  if (!domain || !kb) {
+  if (facts.landingObserved && (!facts.landingRegistrableDomain || !kb)) {
     return {
       status: "unverified",
-      reason: "二维码的落地域名没有取得，无法核对它是否属于该机构",
-      statement: `二维码的落地域名没有取得，无法核对它与通知所称机构「${name}」的关系。`,
+      reason: "二维码的落地域名归属没有查到，无法核对它是否属于该机构",
+      statement: `二维码的落地域名 ${facts.landingHost ?? facts.entryHost} 的归属没有查到，无法核对它与通知所称机构「${name}」的关系。`,
       alternatives: [],
     };
   }
+  if (!facts.landingObserved || !facts.landingRegistrableDomain || !kb) {
+    // 没有观测到落地地址：只能说明入口域名的归属，落地身份保留为待核实
+    const entry = entryAttribution(name, noticeText, facts, kb);
+    return {
+      status: "unverified",
+      reason: "页面没有打开，没有观测到二维码的落地地址，无法核对它是否属于该机构",
+      statement: `${entry}页面没有打开，没有观测到落地地址，落地身份未能核对。`,
+      alternatives: [],
+    };
+  }
+  const domain = facts.landingRegistrableDomain;
   if (kb.brand.hit && kb.brand.entry) {
     const entry = kb.brand.entry;
     const bySuffix = (entry.domainSuffixes ?? []).includes(kb.brand.matchedOn ?? "");
@@ -367,7 +436,7 @@ interface ComparisonContext {
 
 /** 通知正文印的网址与二维码去向：可注册主域相同（与二维码起点或最终落地任一相同）即为一致 */
 function comparePrintedUrl(printed: NoticeReading["printedUrls"][number], context: ComparisonContext): NoticeComparison {
-  const printedHost = hostOf(printed.url);
+  const printedHost = printedHostOf(printed.url);
   const qrHost = hostOf(context.qrUrl);
   const qrDomain = qrHost ? getRegistrableDomain(qrHost) : null;
   if (!printedHost || !qrDomain) {
@@ -400,9 +469,17 @@ function comparePrintedUrl(printed: NoticeReading["printedUrls"][number], contex
   };
 }
 
-/** 通知要求的操作与页面行为：只有「通知不涉及登录却出现密码框」才算不符 */
-function compareActions(actions: NoticeReading["actions"], facts: PageFacts): NoticeComparison | null {
-  if (actions.length === 0) return null;
+/**
+ * 通知要求的操作与页面行为：只有「通知不涉及登录却出现密码框」才算不符。
+ * truncated：模型答复被截断，通知要求的操作可能没有读全。这时「没读到登录」不等于「通知不要求登录」，
+ * 不能据此判不符，标为无法对照。
+ */
+function compareActions(actions: NoticeReading["actions"], facts: PageFacts, truncated = false): NoticeComparison | null {
+  if (actions.length === 0) {
+    return truncated && facts.passwordFormIds.length > 0
+      ? { aspect: "action", verdict: "not_comparable", statement: "读图答复被截断，通知要求的操作可能没有读全，无法对照页面行为" }
+      : null;
+  }
   if (!facts.formsCaptured) {
     return { aspect: "action", verdict: "not_comparable", statement: "落地页的表单没有采集到，无法对照通知要求的操作" };
   }
@@ -410,6 +487,9 @@ function compareActions(actions: NoticeReading["actions"], facts: PageFacts): No
   const others = actions.filter((action) => !CREDENTIAL_ACTIONS.has(action.kind));
   if (facts.passwordFormIds.length === 0) return null; // 页面没有密码框：既不说明一致，也不说明不符
   if (credentials.length === 0) {
+    if (truncated) {
+      return { aspect: "action", verdict: "not_comparable", statement: "读图答复被截断，通知要求的操作可能没有读全；页面有密码输入框，但无法确认通知是否要求登录" };
+    }
     return {
       aspect: "action",
       verdict: "inconsistent",
@@ -461,12 +541,12 @@ function noticeText(reading: NoticeReading): string {
   ].join("\n");
 }
 
-function knowledgeExcerpt(domain: string, kb: KbLookupResult): string {
+function knowledgeExcerpt(scopeLabel: string, domain: string, kb: KbLookupResult): string {
   const version = `知识库版本 ${kb.knowledgeVersion}`;
   if (kb.brand.hit) {
-    return `落地域名 ${domain}：${kb.brand.note}（${version}）。收录只证明域名归属，不证明页面可信。`;
+    return `${scopeLabel} ${domain}：${kb.brand.note}（${version}）。收录只证明域名归属，不证明页面可信。`;
   }
-  return `落地域名 ${domain}：未收录于官方域白名单——这只说明本库资料未覆盖该域，不构成任何风险或安全判断；未收录不等于未授权（${version}）。`;
+  return `${scopeLabel} ${domain}：未收录于官方域白名单——这只说明本库资料未覆盖该域，不构成任何风险或安全判断；未收录不等于未授权（${version}）。`;
 }
 
 function failedRecord(snapshot: CaseSnapshot, outcome: NoticeReadingOutcome, note: string): NoticeCheck {
@@ -551,12 +631,16 @@ function appendNotice(snapshot: CaseSnapshot, options: ApplyNoticeOptions): void
       });
     }
 
-    // 知识库：查落地域名。主流程已对送检链接的主域查过一次；落地主域相同时直接引用那条证据
-    const kb = facts.landingHost ? kbLookup(facts.landingHost) : null;
+    // 知识库：先查落地域名，没有观测到落地地址时查入口域名。主流程已对送检链接的主域查过一次；
+    // 查的是同一个主域时直接引用那条证据
+    const lookupHost = facts.landingHost ?? facts.entryHost;
+    const lookupDomain = facts.landingRegistrableDomain ?? facts.entryRegistrableDomain;
+    const scopeLabel = facts.landingObserved ? "落地域名" : "入口域名";
+    const kb = lookupHost ? kbLookup(lookupHost) : null;
     let knowledgeEvidenceId: string | null = null;
-    if (kb && facts.landingRegistrableDomain) {
+    if (kb && lookupDomain) {
       const existing = snapshot.evidence.find((item) => item.id === EV_KNOWLEDGE_BRAND);
-      if (existing && existing.locator === facts.landingRegistrableDomain) knowledgeEvidenceId = existing.id;
+      if (existing && existing.locator === lookupDomain) knowledgeEvidenceId = existing.id;
       else {
         knowledgeEvidenceId = uniqueId(EV_NOTICE_KB, takenEvidence);
         added.push({
@@ -564,21 +648,23 @@ function appendNotice(snapshot: CaseSnapshot, options: ApplyNoticeOptions): void
           type: "knowledge",
           capturedAt,
           source: `knowledge:kb-lookup（版本 ${kb.knowledgeVersion}）`,
-          locator: facts.landingRegistrableDomain,
-          excerpt: knowledgeExcerpt(facts.landingRegistrableDomain, kb),
+          locator: lookupDomain,
+          excerpt: knowledgeExcerpt(scopeLabel, lookupDomain, kb),
         });
       }
     }
 
+    // 模型答复被截断时只读到了通知的一部分：缺失的项目不能当作「通知没有要求」
+    const truncated = reading.truncated === true;
     const identity = decideIdentity(reading.institution, noticeText(reading), kb, facts);
     const context: ComparisonContext = { qrUrl: options.qrUrl, displayQr, facts };
     const comparisons: NoticeComparison[] = reading.printedUrls.map((printed) => comparePrintedUrl(printed, context));
-    const actionComparison = compareActions(reading.actions, facts);
+    const actionComparison = compareActions(reading.actions, facts, truncated);
     if (actionComparison) comparisons.push(actionComparison);
     const inconsistent = comparisons.filter((item) => item.verdict === "inconsistent");
     const status: NoticeStatus = inconsistent.length > 0 ? "mismatch" : identity.status;
     const cues = reading.pressureCues.filter((quote) => PRESSURE_CUE.test(quote));
-    const domain = facts.landingRegistrableDomain ?? facts.landingHost ?? "未知域名";
+    const domain = facts.landingRegistrableDomain ?? facts.entryRegistrableDomain;
 
     // --- 结论（只在两个方向上更保守：不符升为可疑；待核实不保留「暂未发现显著风险」） ---
     if (status === "mismatch" && (riskBefore === "no_significant_risk" || riskBefore === "unknown")) {
@@ -593,10 +679,15 @@ function appendNotice(snapshot: CaseSnapshot, options: ApplyNoticeOptions): void
         assessment.summary = `通知身份待核实：${identity.reason}。链接检测本身：${assessment.summary}`;
         assessment.recommendedAction = `${assessment.recommendedAction.replace(/[。；;]\s*$/, "")}；通知来源请通过「${name}」的官方渠道核实后再操作。`;
       }
-      assessment.gaps = [...new Set([...assessment.gaps, `缺少落地域名（${domain}）与通知所称机构「${name}」之间的授权依据：本库没有对应的官方域名记录`])];
-      assessment.unknowns = [
-        ...new Set([...assessment.unknowns, `「${domain}」是否为「${name}」认可的服务地址，本库没有资料（未收录不等于未授权）`]),
-      ];
+      // 待补项与未知事项：观测到落地地址时说的是落地域名；页面没有打开时如实说没有观测到落地
+      const gap = facts.landingObserved
+        ? `缺少落地域名（${domain}）与通知所称机构「${name}」之间的授权依据：本库没有对应的官方域名记录`
+        : `页面没有打开，没有观测到二维码的落地地址；入口域名（${domain}）与通知所称机构「${name}」的关系未能核对`;
+      const unknown = facts.landingObserved
+        ? `「${domain}」是否为「${name}」认可的服务地址，本库没有资料（未收录不等于未授权）`
+        : "二维码的落地地址没有观测到：页面没有打开，无法确认它最终落在哪里";
+      assessment.gaps = [...new Set([...assessment.gaps, gap])];
+      assessment.unknowns = [...new Set([...assessment.unknowns, unknown])];
     }
 
     // --- 结论条目：每条都指向可定位的证据 ---
@@ -646,6 +737,8 @@ function appendNotice(snapshot: CaseSnapshot, options: ApplyNoticeOptions): void
     const conclusion = conclusionFor(status, identity);
     const limits: string[] = [];
     if (!facts.pageCaptured) limits.push("落地页未完整采集，页面行为无法对照");
+    if (truncated) limits.push("读图答复被截断，只读到通知的一部分，没有读到的要求不当作不存在");
+    if (!facts.landingObserved) limits.push("页面没有打开，落地身份未能核对");
     if (status === "unreadable") limits.push("未读出通知的发出机构");
     state = limits.length > 0 ? "partial" : "completed";
     reason = [conclusion, ...limits].join("；");

@@ -8,11 +8,12 @@
  *   - 六种状态的判定，以及它们对结论的影响（只会更保守）；
  *   - 措辞纪律：未收录不等于未授权，不出现「冒用」「无风险」这类判断；
  *   - 追加后快照仍然通过校验；不通过或出错时撤回全部改动，原报告不受影响；
- *   - 入参快照在成功路径上不被修改。
+ *   - 入参快照在成功路径上不被修改；
+ *   - 审核 2026-12-16 复核：正文只印域名也能比对；截断的答复不凭缺失项判不符；页面没有打开时入口归属不等于落地一致。
  */
 import { applyNoticeCheck, NOTICE_READING_TIMEOUT_MS, startNoticeReading, type NoticeReadingOutcome } from "../lib/agent/notice-check.ts";
 import { PROMPT_VERSION } from "../lib/prompts/analyzer.ts";
-import { NOTICE_PROMPT_VERSION, noticeReadingPrompt, NOTICE_RETRY_HINT, parseNoticeReading, type NoticeReading } from "../lib/prompts/notice.ts";
+import { NOTICE_PROMPT_VERSION, noticeReadingPrompt, NOTICE_RETRY_HINT, NOTICE_TRUNCATION_HINT, parseNoticeReading, type NoticeReading } from "../lib/prompts/notice.ts";
 import type { CaseSnapshot, CoverageEntry, EvidenceItem, RiskLevel } from "../lib/evidence/types.ts";
 import { validateSnapshot } from "../lib/evidence/validate.ts";
 import type { KbLookupResult } from "../lib/tools/kb-lookup.ts";
@@ -376,6 +377,87 @@ console.log("== 落地页取证不足与措辞纪律");
     checkTrue(`措辞纪律 ${index + 1}：没有把未收录写成判断`, offending.length === 0, offending);
   }
   checkTrue("措辞纪律：待核实的说法是「未收录不等于未授权」", textsOf(scenarios[0].result).some((text) => text.includes("未收录不等于未授权")));
+}
+
+console.log("== 审核 2026-12-16 复核：正文只印域名、不带协议头");
+{
+  const bare: NoticeReading = { ...CHSI_NOTICE, printedUrls: [{ url: "www.chsi.com.cn", quote: "官方网址：www.chsi.com.cn" }] };
+  const withScheme: NoticeReading = { ...CHSI_NOTICE, printedUrls: [{ url: "https://www.chsi.com.cn/", quote: "官方网址：https://www.chsi.com.cn/" }] };
+  const lookalike = baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", passwordForm: true });
+  const bareResult = apply(lookalike, okOutcome(bare));
+  const schemeResult = apply(lookalike, okOutcome(withScheme));
+  check("正文只印域名、二维码指向仿冒域名：判不符", bareResult.notice.status, "mismatch");
+  check("有无协议头的比对结果相同", bareResult.notice.comparisons.map((item) => item.verdict), schemeResult.notice.comparisons.map((item) => item.verdict));
+  check("正文只印域名：结论升为可疑", bareResult.result.originalAssessment.risk, "suspicious");
+  checkTrue("比对说明里保留正文原文", bareResult.notice.comparisons[0]?.statement.includes("www.chsi.com.cn") === true, bareResult.notice.comparisons[0]?.statement);
+
+  const official = baseSnapshot({ url: "https://www.chsi.com.cn/", passwordForm: true });
+  check("正文只印域名、与二维码去向一致：判一致", apply(official, okOutcome(bare)).notice.comparisons.find((item) => item.aspect === "printed_url")?.verdict, "consistent");
+  const withPath: NoticeReading = { ...CHSI_NOTICE, printedUrls: [{ url: "chsi.com.cn/xuesi/", quote: "详见 chsi.com.cn/xuesi/" }] };
+  check("正文网址带路径：按主域比对，判一致", apply(official, okOutcome(withPath)).notice.comparisons.find((item) => item.aspect === "printed_url")?.verdict, "consistent");
+  const prose: NoticeReading = { ...CHSI_NOTICE, printedUrls: [{ url: "见附件", quote: "详见附件" }] };
+  check("无法解析的正文仍如实标为无法对照", apply(official, okOutcome(prose)).notice.comparisons.find((item) => item.aspect === "printed_url")?.verdict, "not_comparable");
+}
+
+console.log("== 审核 2026-12-16 复核：截断的读图答复");
+{
+  const official = baseSnapshot({ url: "https://www.chsi.com.cn/", passwordForm: true });
+  // 第一项操作里就点名了学信网：截断后身份仍能确认，这样才能单独看「行为对照」这一条
+  const reading: NoticeReading = { institution: SCHOOL, actions: [{ kind: "view", quote: "学信网已开放学籍查询" }, { kind: "login", quote: "请扫描下方二维码登录学信网" }], printedUrls: [], pressureCues: [], notes: "" };
+  const whole = apply(official, okOutcome(reading));
+  const cut = apply(official, okOutcome({ ...reading, actions: [reading.actions[0]], truncated: true }));
+  check("完整答复：判一致", whole.notice.status, "confirmed");
+  check("完整答复：通知要求登录、页面有密码框，行为相符", whole.notice.comparisons.map((item) => item.verdict), ["consistent"]);
+  check("截断的答复（登录项没读到）：不判不符", cut.notice.status, "confirmed");
+  check("截断的答复：行为对照标为无法对照", cut.notice.comparisons.map((item) => item.verdict), ["not_comparable"]);
+  check("截断的答复：风险不变", cut.result.originalAssessment.risk, "no_significant_risk");
+  check("截断的答复：核对步骤标为部分完成", cut.result.coverage.at(-1)?.state, "partial");
+  checkTrue("截断的答复：步骤原因写明被截断", (cut.result.coverage.at(-1)?.reason ?? "").includes("读图答复被截断"), cut.result.coverage.at(-1)?.reason);
+  checkTrue("截断的答复：记录里带说明", cut.notice.reading.note?.includes("截断") === true, cut.notice.reading);
+  check("截断但已读到登录项：行为相符仍成立", apply(official, okOutcome({ ...reading, actions: [reading.actions[1]], truncated: true })).notice.comparisons.map((item) => item.verdict), ["consistent"]);
+  check("截断且没读到任何操作、页面有密码框：无法对照", apply(official, okOutcome({ ...reading, actions: [], truncated: true })).notice.comparisons.map((item) => item.verdict), ["not_comparable"]);
+  check("完整答复里没有操作要求：不做行为对照", apply(official, okOutcome({ ...reading, actions: [] })).notice.comparisons.length, 0);
+  // 读到的内容照常比对：截断答复里读到了正文印的网址，仍能判不符
+  const cutPrinted = apply(baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", passwordForm: true }), okOutcome({ ...CHSI_NOTICE, actions: [], truncated: true }));
+  check("截断的答复里读到的正文网址照常比对", cutPrinted.notice.status, "mismatch");
+  checkTrue("截断的答复：追加后的快照通过校验", hardErrors(cut.result).length === 0, hardErrors(cut.result));
+
+  // 读图任务：第一次被截断就再要一次完整的
+  const answer = (content: string) => ({ content, toolCalls: [], model: "fixture-vision" });
+  const full = JSON.stringify(reading);
+  // 在第二项（登录）之前截断：只读到第一项
+  const cutJson = full.slice(0, full.indexOf(',{"kind":"login"'));
+  checkTrue("夹具自检：截断的答复只读到第一项并带截断标记", parseNoticeReading(cutJson)?.truncated === true && parseNoticeReading(cutJson)?.actions.length === 1, parseNoticeReading(cutJson));
+  const prompts: string[] = [];
+  const retry = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async (text) => { prompts.push(text); return answer(prompts.length === 1 ? cutJson : full); } } }).result;
+  check("第一次被截断：再要一次", prompts.length, 2);
+  checkTrue("重试拿到完整答复：不再标记截断，登录项读到了", retry.ok && retry.reading.truncated !== true && retry.reading.actions.length === 2, retry);
+  checkTrue("重试提示说的是「被截断」，不是「不是 JSON」", prompts[1]?.includes(NOTICE_TRUNCATION_HINT) === true && !prompts[1]?.includes(NOTICE_RETRY_HINT), prompts[1]?.slice(-160));
+  const bothCut = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => answer(cutJson) } }).result;
+  checkTrue("两次都被截断：保留截断标记，交给规则层按「不完整」处理", bothCut.ok && bothCut.reading.truncated === true && bothCut.reading.actions.length === 1 && bothCut.attempts === 2, bothCut);
+  let step = 0;
+  const cutThenGarbage = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => answer(step++ === 0 ? cutJson : "看不清") } }).result;
+  checkTrue("第一次被截断、重试无法解析：退回截断的结果，不判失败；调用次数照实记两次", cutThenGarbage.ok && cutThenGarbage.reading.truncated === true && cutThenGarbage.attempts === 2, cutThenGarbage);
+}
+
+console.log("== 审核 2026-12-16 复核：页面没有打开时，入口归属不等于落地一致");
+{
+  // 官方入口导航超时：没有跳转记录，也没有采集到主文档，链接检测给「无法判断」
+  const notOpened = baseSnapshot({ url: "https://www.chsi.com.cn/", risk: "unknown", sufficiency: "partial", pageCaptured: false });
+  const { notice, result, finding } = apply(notOpened, okOutcome(CHSI_NOTICE));
+  check("没观测到落地地址：身份保留为待核实", notice.status, "unverified");
+  checkTrue("结论句写明页面没有打开", notice.conclusion.includes("通知身份待核实") && notice.conclusion.includes("页面没有打开"), notice.conclusion);
+  checkTrue("身份结论说的是入口域名的归属，并说明落地未能核对", finding("f-notice-identity")[0]?.statement.startsWith("二维码入口域名 chsi.com.cn 是通知点名的") === true && finding("f-notice-identity")[0]?.statement.includes("落地身份未能核对"), finding("f-notice-identity")[0]?.statement);
+  check("结论不变", result.originalAssessment.risk, "unknown");
+  checkTrue("待补项如实说没有观测到落地地址", result.originalAssessment.gaps.some((gap) => gap.includes("没有观测到二维码的落地地址")), result.originalAssessment.gaps);
+  check("核对步骤部分完成", result.coverage.at(-1)?.state, "partial");
+  checkTrue("追加后的快照通过校验", hardErrors(result).length === 0, hardErrors(result));
+
+  const opened = baseSnapshot({ url: "https://www.chsi.com.cn/", finalUrl: "https://www.chsi.com.cn/" });
+  check("观测到落地地址且是官方域名：判一致", apply(opened, okOutcome(CHSI_NOTICE)).notice.status, "confirmed");
+  const away = apply(baseSnapshot({ url: "https://www.chsi.com.cn/", finalUrl: "https://portal.school-demo.cn/login" }), okOutcome(CHSI_NOTICE));
+  check("入口是官方域名、落地是别的域名：按落地域名判为待核实", away.notice.status, "unverified");
+  checkTrue("身份结论说的是落地域名", away.finding("f-notice-identity")[0]?.statement.includes("落地域名 school-demo.cn"), away.finding("f-notice-identity")[0]?.statement);
 }
 
 console.log(`${pass} 项通过，${fail} 项失败`);
