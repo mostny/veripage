@@ -9,11 +9,16 @@
  *   仅 VERIPAGE_BROWSER_NO_SANDBOX=1 显式逃生阀时才关沙箱。
  * - F16：VERIPAGE_ANALYZER_MAX_TOKENS 解析（lib/agent/orchestrator.ts
  *   parseAnalyzerMaxTokens）——只接受有限正整数，非法值回落 6000 并打明确警告。
+ * - 审核 2026-12-16 P1：deploy/Caddyfile 的请求体上限——代理在应用之前拒绝请求，
+ *   POST /api/scan 的限额不能低于应用的 MAX_SCAN_BODY_BYTES，其余路由保持小限额。
+ *   这里只做静态结构检查；从实际代理入口提交截图的验收要在部署主机上做。
  *
  * Dockerfile / docker-compose.yml 的文件级静态断言见 eval/dockerfile.check.mjs。
  */
+import { readFileSync } from "node:fs";
 import { buildChromiumLaunchPlan, BROWSER_NO_SANDBOX_ENV } from "../lib/tools/fetch-page.ts";
 import { parseAnalyzerMaxTokens } from "../lib/agent/orchestrator.ts";
+import { MAX_SCAN_BODY_BYTES } from "../lib/scans/handler.ts";
 
 let failures = 0;
 function check(name: string, passed: boolean, detail = ""): void {
@@ -95,6 +100,87 @@ check("F03 逃生阀环境变量名正确", BROWSER_NO_SANDBOX_ENV === "VERIPAGE
       );
     }
   }
+}
+
+// --- 审核 2026-12-16 P1：代理层请求体上限必须放得下带通知截图的扫描请求 -------------------
+// 带截图的扫描请求约 100–200 kB，Caddy 的默认限额只有 128 KiB：代理限额比应用的小，
+// 应用自己的 8 MiB 上限就不会生效，正常截图在入口被 413 拒掉，读图和报告都不会开始。
+{
+  interface CaddyBlock {
+    header: string;
+    lines: string[];
+    children: CaddyBlock[];
+  }
+  /** 只认本文件用到的 Caddyfile 语法：一行一条指令，`{` 单独或跟在块头后面开块，`#` 起注释 */
+  const parse = (text: string): CaddyBlock => {
+    const root: CaddyBlock = { header: "", lines: [], children: [] };
+    const stack: CaddyBlock[] = [root];
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.replace(/#.*$/, "").trim();
+      if (line === "") continue;
+      if (line === "}") {
+        stack.pop();
+        continue;
+      }
+      const current = stack[stack.length - 1];
+      if (line === "{") {
+        const block: CaddyBlock = { header: current.lines.pop() ?? "", lines: [], children: [] };
+        current.children.push(block);
+        stack.push(block);
+      } else if (line.endsWith(" {")) {
+        const block: CaddyBlock = { header: line.slice(0, -2).trim(), lines: [], children: [] };
+        current.children.push(block);
+        stack.push(block);
+      } else current.lines.push(line);
+    }
+    return root;
+  };
+  const sizeBytes = (value: string | undefined): number => {
+    const match = /^(\d+)(KiB|MiB|GiB|KB|MB|GB|B)?$/i.exec(value ?? "");
+    if (!match) return Number.NaN;
+    const unit = (match[2] ?? "B").toLowerCase();
+    const scale =
+      unit === "kib" ? 1024 : unit === "mib" ? 1024 ** 2 : unit === "gib" ? 1024 ** 3 : unit === "kb" ? 1000 : unit === "mb" ? 1000 ** 2 : unit === "gb" ? 1000 ** 3 : 1;
+    return Number(match[1]) * scale;
+  };
+  const maxSizeOf = (handle: CaddyBlock): number => {
+    const body = handle.children.find((child) => child.header === "request_body");
+    const line = body?.lines.find((item) => item === "max_size" || item.startsWith("max_size "));
+    return line ? sizeBytes(line.split(/\s+/)[1]) : Number.NaN;
+  };
+
+  const site = parse(readFileSync(new URL("../deploy/Caddyfile", import.meta.url), "utf8")).children.find((block) => block.header.startsWith("https://"));
+  check("代理层：站点块存在", Boolean(site));
+  const handles = (site?.children ?? []).filter((block) => block.header === "handle" || block.header.startsWith("handle @"));
+  const matcherOf = (handle: CaddyBlock) => {
+    const name = handle.header.slice("handle @".length).trim();
+    return (site?.children ?? []).find((block) => block.header === `@${name}`) ?? null;
+  };
+  const scanHandles = handles.filter((handle) => {
+    const matcher = matcherOf(handle);
+    return Boolean(matcher && matcher.lines.includes("method POST") && matcher.lines.includes("path /api/scan"));
+  });
+  const fallbackHandles = handles.filter((handle) => handle.header === "handle");
+  check("代理层：POST /api/scan 有专门的放行块", scanHandles.length === 1, handles.map((handle) => handle.header).join(" | "));
+  const scanLimit = scanHandles[0] ? maxSizeOf(scanHandles[0]) : Number.NaN;
+  check(
+    "代理层：扫描接口的请求体上限不低于应用的 MAX_SCAN_BODY_BYTES",
+    scanLimit >= MAX_SCAN_BODY_BYTES,
+    `${scanLimit} 对 ${MAX_SCAN_BODY_BYTES}`,
+  );
+  const fallbackLimit = fallbackHandles[0] ? maxSizeOf(fallbackHandles[0]) : Number.NaN;
+  check("代理层：其余路由仍是 128 KiB 的小限额", fallbackHandles.length === 1 && fallbackLimit === 128 * 1024, String(fallbackLimit));
+  const proxyOf = (handle: CaddyBlock) => handle.children.find((child) => child.header.startsWith("reverse_proxy "));
+  const scanProxy = scanHandles[0] ? proxyOf(scanHandles[0]) : undefined;
+  check(
+    "代理层：扫描接口仍转发到应用回环端口并即时刷新（SSE）",
+    Boolean(scanProxy && scanProxy.header === "reverse_proxy 127.0.0.1:3080" && scanProxy.lines.includes("flush_interval -1")),
+    scanProxy ? `${scanProxy.header} ${scanProxy.lines.join(" ")}` : "缺 reverse_proxy",
+  );
+  check(
+    "代理层：放行块排在兜底块之前（handle 互斥，先匹配的生效）",
+    scanHandles.length === 1 && fallbackHandles.length === 1 && (site?.children.indexOf(scanHandles[0]) ?? -1) < (site?.children.indexOf(fallbackHandles[0]) ?? 0),
+  );
 }
 
 console.log(failures === 0 ? "ALL-PASS" : `FAIL（${failures} 例未过）`);

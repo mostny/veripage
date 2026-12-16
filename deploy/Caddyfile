@@ -19,6 +19,20 @@ https://43.136.20.106 {
 			disable_http_challenge
 		}
 	}
+	# 扫描接口要接收带通知截图的 JSON，上限与应用一致（lib/scans/handler.ts 的 MAX_SCAN_BODY_BYTES）。
+	# 其余路由保持小限额。两个 handle 互斥，带匹配器的在前（审核 2026-12-16 P1）。
+	@scan_upload {
+		method POST
+		path /api/scan
+	}
+	handle @scan_upload {
+		request_body {
+			max_size 8MiB
+		}
+		reverse_proxy 127.0.0.1:3080 {
+			flush_interval -1
+		}
+	}
 	handle {
 		request_body {
 			max_size 128KiB
