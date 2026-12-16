@@ -42,6 +42,7 @@ import { buildNoticeTable } from "./notice-table.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");
 const ANALYZER_STEP = "gate3-analyzer";
+const VISION_STEP = "gate3-vision";
 const BASELINE_GROUP = "C";
 const NOTICE_GROUP = "C-notice";
 const DEFAULT_BUDGET = { text: 40, vision: 40, notice: 40 };
@@ -56,7 +57,7 @@ const usage = `用法：node --env-file=.env eval/experiments/run-notice.mjs --o
   --max-notice N        整批读图上限（默认 ${DEFAULT_BUDGET.notice}）
   --max-tokens N        覆盖模型的输出 token 上限
   --timeout 秒          单样本链接检测与读图的时限（默认 180）
-  --overwrite           目标产物已存在时允许覆盖
+  --overwrite           目标产物已存在时允许覆盖（raw/、snapshots/、case-packages/ 一并重建）
   --fake-model 脚本.mjs  离线试跑：脚本默认导出 ({ sampleId, kind, turn, prompt }) => string，
                         kind 为 "chat"（主分析）、"vision"（页面视觉）、"notice"（读通知截图）`;
 
@@ -130,14 +131,16 @@ try {
 const RESULTS_DIR = resolveIsolatedDir(path.join(HERE, "results"), outSegment);
 const RAW_DIR = path.join(RESULTS_DIR, "raw");
 const SNAPSHOT_DIR = path.join(RESULTS_DIR, "snapshots");
+const CASE_DIR = path.join(RESULTS_DIR, "case-packages");
 const groupPath = (group) => path.join(RESULTS_DIR, `${group}.jsonl`);
 if (!args.overwrite && existsSync(groupPath(BASELINE_GROUP))) {
   console.error(`目标产物已存在，拒绝覆盖：${RESULTS_DIR}（如确要覆盖请显式加 --overwrite）`);
   process.exit(2);
 }
-// 显式覆盖时清掉上一批留在 raw/ 与 snapshots/ 的中间产物：一个批次目录只对应一次运行
+// 显式覆盖时清掉上一批的中间产物和由它打出的案例包：一个批次目录只对应一次运行。
+// 留着旧案例包的话，评审可能导入上一轮的报告
 if (args.overwrite) {
-  for (const dir of [RAW_DIR, SNAPSHOT_DIR]) rmSync(dir, { recursive: true, force: true });
+  for (const dir of [RAW_DIR, SNAPSHOT_DIR, CASE_DIR]) rmSync(dir, { recursive: true, force: true });
 }
 mkdirSync(RAW_DIR, { recursive: true });
 mkdirSync(SNAPSHOT_DIR, { recursive: true });
@@ -280,19 +283,16 @@ async function countedVisionChat(prompt, imageBase64, opts = {}) {
   noteUsage(res);
   return res;
 }
-/** 读通知截图：计入单独的 notice 预算；输出上限与线上一致（--max-tokens 显式给出时以它为准） */
+/**
+ * 读通知截图：计入单独的 notice 预算；输出上限与线上一致（--max-tokens 显式给出时以它为准）。
+ * 读图失败不在这里记：startNoticeReading 会把抛错、超时、两次无法解析统一成 ok:false 的结果，主循环按它记一次
+ */
 async function countedReadNotice(prompt, imageBase64, opts = {}) {
   noteBudget("notice");
   counters.notice += 1;
-  let res;
-  try {
-    res = fakeReply
-      ? fakeResult("notice", counters.notice, prompt)
-      : await realVisionChat(prompt, imageBase64, { ...opts, maxTokens: maxTokens ?? NOTICE_MAX_TOKENS });
-  } catch (err) {
-    noteModelFailure("notice", err);
-    throw err;
-  }
+  const res = fakeReply
+    ? fakeResult("notice", counters.notice, prompt)
+    : await realVisionChat(prompt, imageBase64, { ...opts, maxTokens: maxTokens ?? NOTICE_MAX_TOKENS });
   noteUsage(res);
   return res;
 }
@@ -430,11 +430,18 @@ for (const entry of selection) {
     });
     clearTimeout(timer);
     const snapshotRef = persistSnapshot(snapshot, `${entry.id}-${BASELINE_GROUP}`);
+    // 页面视觉和主分析分别记：页面视觉没有拿到结果时主分析仍可能出报告，但这一行不能当作一次有效的链接检测。
+    // 编排器把页面视觉的调用失败记成 skipped（原因以「视觉核验失败」开头），不是 failed；
+    // 只有「未采集到整页截图」那种 skipped 是取证缺口，不算模型失败
+    const baselineFailedSteps = snapshot.coverage
+      .filter((step) => step.step === ANALYZER_STEP ? step.state === "failed" : step.step === VISION_STEP && (step.state === "failed" || step.state === "partial" || (step.state === "skipped" && !step.reason?.startsWith("未采集到整页截图"))))
+      .map((step) => step.step);
     const row = {
       ...base,
       group: BASELINE_GROUP,
       status: "ok",
-      modelFailed: snapshot.coverage.find((c) => c.step === ANALYZER_STEP)?.state === "failed",
+      modelFailed: baselineFailedSteps.length > 0,
+      baselineFailedSteps,
       ...summaryOf(snapshot),
       latencyMs: { collection: collectionMs, vision: visionMs, group: Date.now() - started },
       calls: { chat: counters.text - before.text, vision: counters.vision - before.vision },
@@ -470,6 +477,9 @@ for (const entry of selection) {
   try {
     const outcome = await reading.result;
     const readingMs = Date.now() - readingStarted;
+    // 没有拿到可用的读图结果（两次答复都无法解析、超时或请求失败）：这一行不纳入对照，
+    // 整批按「模型调用失败」以非零状态退出，不能当作一次成功的运行
+    if (!outcome.ok) modelFailures.push({ sampleId: entry.id, kind: "notice", message: outcome.reason });
     const readingRaw = persistRaw(`${entry.id}-notice-reading`, {
       noticePrompt: NOTICE_PROMPT_VERSION,
       attempts: outcome.attempts,
@@ -500,6 +510,8 @@ for (const entry of selection) {
       riskEffect: riskEffectOf(baseline.row.risk, final.risk),
       noticeStatus: notice.status,
       noticeConclusion: notice.conclusion,
+      // 读图未完成时的原因，汇总表逐条写明
+      ...(outcome.ok ? {} : { noticeFailure: outcome.reason }),
       noticeReading: notice.reading,
       noticeSteps,
       institution: notice.institution,
@@ -507,7 +519,7 @@ for (const entry of selection) {
       printedUrls: notice.printedUrls,
       pressureCues: notice.pressureCues,
       comparisons: notice.comparisons,
-      // 对照是否成立：读图完成、追加后的快照通过校验，这一行才进入汇总表的统计
+      // 对照是否成立：读图完成、追加后的快照通过校验、基线没有模型调用失败，这一行才进入汇总表的统计
       comparable: notice.status !== "failed" && final.validateOk && !baseline.row.modelFailed,
       ...final,
       latencyMs: { ...baseline.row.latencyMs, reading: readingMs },
@@ -522,6 +534,9 @@ for (const entry of selection) {
     errorRows += 1;
     appendRow(NOTICE_GROUP, {
       ...base, group: NOTICE_GROUP, status: "error", error: err instanceof Error ? err.message : String(err), baselineRisk: baseline.row.risk,
+      // 已经花掉的调用照样计入成本
+      calls: { ...baseline.row.calls, notice: counters.notice - noticeBefore.notice },
+      tokens: { prompt: baseline.row.tokens.prompt + (counters.promptTokens - noticeBefore.promptTokens), completion: baseline.row.tokens.completion + (counters.completionTokens - noticeBefore.completionTokens) },
     });
     if (!/调用预算/.test(String(err?.message))) modelFailures.push({ sampleId: entry.id, kind: "notice", message: err instanceof Error ? err.message : String(err) });
   }
@@ -537,5 +552,5 @@ if (budgetStopped) console.log("  预算已用尽：余下样本记为 budget-st
 
 await fetcher.close();
 await server.close();
-// 与配对运行器同一口径：出错或模型调用失败 → 4；预算用尽 → 3；否则 0
+// 与配对运行器同一口径：出错或模型调用失败（含读图两次都无法解析）→ 4；预算用尽 → 3；否则 0
 process.exit(errorRows > 0 || modelFailures.length > 0 ? 4 : budgetStopped ? 3 : 0);

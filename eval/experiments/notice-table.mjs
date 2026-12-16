@@ -56,16 +56,58 @@ function metrics(rows, pick) {
   };
 }
 
-/** 这一行为什么不纳入对照：基线没产出报告 / 读图未完成 / 追加后未通过校验 / 基线有模型调用失败 */
+const STEP_LABEL = { "gate3-vision": "页面视觉", "gate3-analyzer": "主分析" };
+
+/** 这一行为什么不纳入对照。可能同时有多个原因，全部列出：基线没产出报告 / 基线有模型调用失败 / 读图未完成 / 追加后未通过校验 */
 function excludedReason(base, blue) {
   if (!base || base.status !== "ok") return `基线未产出报告（${base?.status ?? "缺行"}${base?.error ? `：${base.error}` : ""}）`;
   if (blue?.comparable === false) {
-    if (blue.noticeStatus === "failed") return "读图未完成（超时、出错或输出无法解析）";
-    if (blue.validateOk === false) return "追加后的快照未通过校验，已撤回";
-    if (base.modelFailed) return "基线链接检测有模型调用失败";
-    return `对照不成立（通知状态 ${blue.noticeStatus ?? "未知"}）`;
+    const reasons = [];
+    if (base.modelFailed) {
+      // 早期批次只记了主分析是否失败，没有逐条步骤：按当时的状态记作主分析
+      const steps = base.baselineFailedSteps?.length ? base.baselineFailedSteps.map((step) => STEP_LABEL[step] ?? step) : ["主分析"];
+      reasons.push(`基线链接检测有模型调用失败（${steps.join("、")}）`);
+    }
+    if (blue.noticeStatus === "failed") reasons.push(`读图未完成：${blue.noticeFailure ?? "超时、出错或输出无法解析"}`);
+    if (blue.validateOk === false) reasons.push("追加后的快照未通过校验，已撤回");
+    if (reasons.length === 0) reasons.push(`对照不成立（通知状态 ${blue.noticeStatus ?? "未知"}）`);
+    return reasons.join("；");
   }
   return `蓝图组未产出（${blue?.status ?? "缺行"}${blue?.error ? `：${blue.error}` : ""}）`;
+}
+
+/**
+ * 成本按整批实际执行过的行汇总，含未纳入对照的行：模型额度是实实在在花掉的。
+ * 检出、误报这些比例的分母仍只用纳入对照的行（见 metrics）。
+ */
+function costOf(baselineRows, noticeRows) {
+  const baseline = new Map(baselineRows.map((row) => [row.noticeId, row]));
+  const calls = { chat: 0, vision: 0, notice: 0 };
+  const tokens = { prompt: 0, completion: 0 };
+  let linkRows = 0;
+  let readingRows = 0;
+  for (const row of baselineRows) {
+    // budget-stopped、not-run 的行没有执行，不计
+    if (!["ok", "error", "timeout"].includes(row.status)) continue;
+    linkRows += 1;
+    calls.chat += row.calls?.chat ?? 0;
+    calls.vision += row.calls?.vision ?? 0;
+    tokens.prompt += row.tokens?.prompt ?? 0;
+    tokens.completion += row.tokens?.completion ?? 0;
+  }
+  for (const row of noticeRows) {
+    // 读图抛错的行没有形成报告，但调用已经发出，照样计入
+    if (!["ok", "error"].includes(row.status)) continue;
+    readingRows += 1;
+    calls.notice += row.calls?.notice ?? 0;
+    // 蓝图行的 token 含基线那一份：读图的部分 = 蓝图行 − 基线行
+    const base = baseline.get(row.noticeId);
+    if (base?.tokens && row.tokens) {
+      tokens.prompt += Math.max(0, row.tokens.prompt - base.tokens.prompt);
+      tokens.completion += Math.max(0, row.tokens.completion - base.tokens.completion);
+    }
+  }
+  return { linkRows, readingRows, calls, tokens };
 }
 
 /** 把基线行与蓝图行按通知样本对齐，产出统计与逐样本行 */
@@ -91,6 +133,7 @@ export function summarizeNotice(baselineRows, noticeRows, order = []) {
       riskEffect: comparable ? blue.riskEffect : null,
       noticeStatus: blue?.noticeStatus ?? null,
       noticeConclusion: blue?.noticeConclusion ?? null,
+      noticeFailure: blue?.noticeFailure ?? null,
       expectStatus: base?.expectStatus ?? null,
       // 结论变化不写死在清单里：按判定规则由基线风险与实际状态推出
       expectRiskEffect: base?.status === "ok" && blue?.noticeStatus ? expectRiskEffect(base.risk, blue.noticeStatus) : null,
@@ -118,8 +161,8 @@ export function summarizeNotice(baselineRows, noticeRows, order = []) {
     statusMatches: included.filter((row) => row.noticeStatus === row.expectStatus).length,
     effectMatches: included.filter((row) => row.riskEffect === row.expectRiskEffect).length,
     statusCounts: Object.fromEntries(Object.entries(NOTICE_STATUS_LABEL).map(([status]) => [status, included.filter((row) => row.noticeStatus === status).length])),
-    calls: pairs.reduce((sum, { row }) => ({ chat: sum.chat + (row.calls?.chat ?? 0), vision: sum.vision + (row.calls?.vision ?? 0), notice: sum.notice + (row.calls?.notice ?? 0) }), { chat: 0, vision: 0, notice: 0 }),
-    tokens: pairs.reduce((sum, { row }) => ({ prompt: sum.prompt + (row.tokens?.prompt ?? 0), completion: sum.completion + (row.tokens?.completion ?? 0) }), { prompt: 0, completion: 0 }),
+    // 成本是整批实际花掉的；比例只看纳入对照的行
+    cost: costOf(baselineRows, noticeRows),
   };
   return { rows, stats };
 }
@@ -179,8 +222,9 @@ export function renderNoticeTable({ meta, rows, stats }) {
   lines.push("");
   lines.push("## 成本与耗时");
   lines.push("");
-  lines.push(`- 模型调用（含基线）：主分析 ${stats.calls.chat} 次，页面视觉 ${stats.calls.vision} 次，读通知截图 ${stats.calls.notice} 次`);
-  lines.push(`- token：输入 ${stats.tokens.prompt}，输出 ${stats.tokens.completion}`);
+  lines.push(`- 统计范围：成本按整批实际执行汇总（链接检测 ${stats.cost.linkRows} 行、读图 ${stats.cost.readingRows} 行，含未纳入对照的）；耗时只算纳入对照的 ${stats.included} 行`);
+  lines.push(`- 模型调用：主分析 ${stats.cost.calls.chat} 次，页面视觉 ${stats.cost.calls.vision} 次，读通知截图 ${stats.cost.calls.notice} 次`);
+  lines.push(`- token：输入 ${stats.cost.tokens.prompt}，输出 ${stats.cost.tokens.completion}`);
   lines.push(`- 平均耗时：链接检测 ${mean(rows.filter((row) => row.comparable).map((row) => row.latencyMs?.group))}，读通知截图 ${mean(rows.filter((row) => row.comparable).map((row) => row.latencyMs?.reading))}`);
   lines.push("");
   lines.push("## 实验壳偏离");
@@ -203,7 +247,8 @@ export function buildNoticeTable(dir) {
   const markdown = renderNoticeTable({ meta, rows, stats });
   writeFileSync(path.join(dir, "rows.jsonl"), rows.map((row) => JSON.stringify(row)).join("\n") + (rows.length ? "\n" : ""));
   const file = path.join(dir, "table.md");
-  writeFileSync(file, `${markdown}\n`);
+  // 以单个换行收尾：renderNoticeTable 的结果末尾自带一个空行，不能再补一个
+  writeFileSync(file, `${markdown.trimEnd()}\n`);
   return { file, markdown, stats };
 }
 

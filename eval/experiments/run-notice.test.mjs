@@ -14,7 +14,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,13 +48,22 @@ const READINGS = {
     printedUrls: [], pressureCues: [], notes: "",
   }),
 };
-/** noticeThrows=true：读图一律抛错，用来检查「读图未完成的行不纳入对照」 */
-function fakeModel({ noticeThrows = false } = {}) {
+/**
+ * 回复脚本的可选行为：
+ *   noticeThrows  读图调用抛错（超时、网络这类失败）
+ *   noticeGarbage 读图连续返回无法解析的答复（模型答复了，但没用）
+ *   visionThrows  页面视觉调用抛错（主分析仍会出报告，但这一行不能算有效的链接检测）
+ */
+function fakeModel({ noticeThrows = false, noticeGarbage = false, visionThrows = false } = {}) {
   return `
 const READINGS = ${JSON.stringify(READINGS)};
 export default ({ sampleId, kind }) => {
-  if (kind === "vision") return "截图显示一个登录页面";
-  if (kind === "notice") { ${noticeThrows ? 'throw new Error("vision upstream unavailable");' : ""} return READINGS[sampleId] ?? JSON.stringify({ institution: null, actions: [], printedUrls: [], pressureCues: [], notes: "" }); }
+  if (kind === "vision") { ${visionThrows ? 'throw new Error("vision upstream unavailable");' : ""} return "截图显示一个登录页面"; }
+  if (kind === "notice") {
+    ${noticeThrows ? 'throw new Error("vision upstream unavailable");' : ""}
+    ${noticeGarbage ? 'return "抱歉，我无法识别这张图片。";' : ""}
+    return READINGS[sampleId] ?? JSON.stringify({ institution: null, actions: [], printedUrls: [], pressureCues: [], notes: "" });
+  }
   // 主分析：仿冒落地页判可疑，其余暂未发现显著风险（模拟「链接本身看不出问题」的常态）
   const risk = sampleId === "notice-chsi-lookalike" ? "suspicious" : "no_significant_risk";
   return JSON.stringify({ risk, evidenceSufficiency: "sufficient", gaps: [], summary: "离线模拟结论。",
@@ -186,6 +195,7 @@ test("通知对照运行器：读图失败的行不纳入对照", () => {
     for (const row of notice) {
       assert.equal(row.status, "ok", "读图失败也产出报告行");
       assert.equal(row.noticeStatus, "failed");
+      assert.match(row.noticeFailure ?? "", /^读图请求失败：/, "逐行写明读图未完成的原因");
       assert.equal(row.comparable, false, `${row.noticeId} 不纳入对照`);
       assert.equal(row.risk, row.baselineRisk, "读图失败不改结论");
       assert.equal(row.validateOk, true);
@@ -194,8 +204,61 @@ test("通知对照运行器：读图失败的行不纳入对照", () => {
     const table = readFileSync(path.join(dir, "table.md"), "utf8");
     assert.match(table, /纳入对照 0 个，未纳入 2 个/);
     assert.match(table, /notice-school-portal \| .* \| 未纳入对照 \|/);
+    assert.match(table, /读图未完成：读图请求失败：vision upstream unavailable/);
     assert.match(table, /\| 仿冒检出率 \| 0\/0 \| 0\/0 \|/, "没有可对照的行时分母为 0");
     assert.match(table, /模型调用失败 2 次/);
+    assert.match(table, /读通知截图 2 次/, "失败的读图调用照样计入成本");
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：读图两次都无法解析时不算一次成功的运行", () => {
+  const tmp = makeTemp({ noticeGarbage: true });
+  try {
+    const dir = tmp.dir("garbage");
+    const result = node([RUNNER, "--samples", "notice-school-portal,notice-moe", "--out", tmp.out("garbage"), "--fake-model", tmp.script]);
+    assert.equal(result.code, 4, `读图没有拿到可用结果应以 4 退出\n${result.stdout}\n${result.stderr}`);
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.equal(notice.length, 2);
+    for (const row of notice) {
+      assert.equal(row.status, "ok", "链接检测的报告行照常产出");
+      assert.equal(row.noticeStatus, "failed");
+      assert.equal(row.noticeFailure, "模型两次都没有给出可解析的读取结果");
+      assert.equal(row.comparable, false);
+      assert.equal(row.calls.notice, 2, "两次尝试都计入成本");
+    }
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /读图未完成：模型两次都没有给出可解析的读取结果/);
+    assert.match(table, /模型调用失败 2 次/);
+    assert.match(table, /读通知截图 4 次/);
+    const meta = JSON.parse(readFileSync(path.join(dir, "run-meta.json"), "utf8"));
+    assert.deepEqual(meta.modelFailures.map((item) => `${item.sampleId}/${item.kind}`), ["notice-school-portal/notice", "notice-moe/notice"]);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：页面视觉调用失败的基线不纳入对照", () => {
+  const tmp = makeTemp({ visionThrows: true });
+  try {
+    const dir = tmp.dir("vision");
+    const result = node([RUNNER, "--samples", "notice-chsi-official,notice-chsi-lookalike", "--out", tmp.out("vision"), "--fake-model", tmp.script]);
+    assert.equal(result.code, 4, `页面视觉调用失败应以 4 退出\n${result.stdout}\n${result.stderr}`);
+    const baseline = readJsonl(path.join(dir, "C.jsonl"));
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.equal(notice.length, 2);
+    notice.forEach((row, index) => {
+      assert.equal(baseline[index].status, "ok", "页面视觉失败时主分析仍会出报告");
+      assert.equal(baseline[index].modelFailed, true);
+      assert.deepEqual(baseline[index].baselineFailedSteps, ["gate3-vision"], "分别记下是哪一步失败");
+      assert.equal(row.comparable, false, "这样的基线不能当作有效的链接检测");
+      assert.equal(row.noticeStatus, index === 0 ? "confirmed" : "mismatch", "读图本身是成功的");
+      assert.equal(row.risk, row.baselineRisk, "结论不变");
+    });
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /纳入对照 0 个，未纳入 2 个/);
+    assert.equal((table.match(/基线链接检测有模型调用失败（页面视觉）/g) ?? []).length, 2, "每条排除记录都写明原因");
   } finally {
     tmp.cleanup();
   }
@@ -262,11 +325,16 @@ test("通知对照运行器：目标已存在时拒绝覆盖，显式 --overwrit
     assert.equal(run("notice-moe").code, 0);
     const stale = readdirSync(path.join(dir, "snapshots"));
     assert.ok(stale.length > 0 && stale.every((name) => name.startsWith("notice-moe-")), "第一批的快照产物已落盘");
+    // 上一批打出的评审案例包：重跑同名批次时不能留着，否则评审可能导入上一轮的报告
+    const stalePackageDir = path.join(dir, "case-packages");
+    mkdirSync(stalePackageDir, { recursive: true });
+    writeFileSync(path.join(stalePackageDir, "veripage-case-notice-moe.json"), "{}");
 
     const second = run("notice-chsi-official");
     assert.equal(second.code, 2);
     assert.match(second.stderr, /拒绝覆盖/);
     assert.deepEqual(readdirSync(path.join(dir, "snapshots")).sort(), stale.sort(), "拒绝覆盖时原产物一字未动");
+    assert.equal(existsSync(path.join(stalePackageDir, "veripage-case-notice-moe.json")), true);
 
     const third = run("notice-chsi-official", ["--overwrite"]);
     assert.equal(third.code, 0, third.stderr);
@@ -275,6 +343,7 @@ test("通知对照运行器：目标已存在时拒绝覆盖，显式 --overwrit
     }
     const fresh = readdirSync(path.join(dir, "snapshots"));
     assert.ok(fresh.length > 0 && fresh.every((name) => name.startsWith("notice-chsi-official-")), "上一批的中间产物已清掉，目录里只有新批次");
+    assert.equal(existsSync(stalePackageDir), false, "上一批的案例包随覆盖一并清掉");
   } finally {
     tmp.cleanup();
   }
@@ -377,18 +446,57 @@ test("summarizeNotice：按清单顺序对齐，排除不成立的对照", () =>
     [row("d", { comparable: false, noticeStatus: "failed" }), row("e", { risk: "suspicious", riskEffect: "raise", noticeStatus: "mismatch" })],
     ["d", "e"],
   );
-  assert.equal(failed.rows[0].excludedReason, "读图未完成（超时、出错或输出无法解析）");
+  assert.equal(failed.rows[0].excludedReason, "读图未完成：超时、出错或输出无法解析", "没有记原因时用兜底说法");
   assert.equal(failed.rows[0].baselineRisk, "no_significant_risk");
   assert.equal(failed.rows[0].risk, null);
   assert.deepEqual(failed.stats.notice.detection, [1, 1], "分母只算纳入对照的行");
   assert.deepEqual(failed.stats.newlyDetected, ["e"]);
-  // 其余三种不纳入的原因
+  // 读图未完成的原因逐条带出来
+  const unparseable = summarizeNotice([row("d")], [row("d", { comparable: false, noticeStatus: "failed", noticeFailure: "模型两次都没有给出可解析的读取结果" })], ["d"]);
+  assert.equal(unparseable.rows[0].excludedReason, "读图未完成：模型两次都没有给出可解析的读取结果");
+  // 其余不纳入的原因；同一行有多个原因时全部列出
   const rolledBack = summarizeNotice([row("d")], [row("d", { comparable: false, noticeStatus: "confirmed", validateOk: false })], ["d"]);
   assert.equal(rolledBack.rows[0].excludedReason, "追加后的快照未通过校验，已撤回");
-  const baseFailed = summarizeNotice([row("d", { modelFailed: true })], [row("d", { comparable: false })], ["d"]);
-  assert.equal(baseFailed.rows[0].excludedReason, "基线链接检测有模型调用失败");
+  const visionFailed = summarizeNotice([row("d", { modelFailed: true, baselineFailedSteps: ["gate3-vision"] })], [row("d", { comparable: false })], ["d"]);
+  assert.equal(visionFailed.rows[0].excludedReason, "基线链接检测有模型调用失败（页面视觉）");
+  const analyzerFailed = summarizeNotice([row("d", { modelFailed: true, baselineFailedSteps: ["gate3-analyzer"] })], [row("d", { comparable: false })], ["d"]);
+  assert.equal(analyzerFailed.rows[0].excludedReason, "基线链接检测有模型调用失败（主分析）");
+  const legacyFailed = summarizeNotice([row("d", { modelFailed: true })], [row("d", { comparable: false })], ["d"]);
+  assert.equal(legacyFailed.rows[0].excludedReason, "基线链接检测有模型调用失败（主分析）", "早期批次没有逐条步骤记录，按当时的状态记作主分析");
+  const bothFailed = summarizeNotice([row("d", { modelFailed: true, baselineFailedSteps: ["gate3-vision"] })], [row("d", { comparable: false, noticeStatus: "failed", noticeFailure: "读图超时" })], ["d"]);
+  assert.equal(bothFailed.rows[0].excludedReason, "基线链接检测有模型调用失败（页面视觉）；读图未完成：读图超时");
   const crashed = summarizeNotice([row("d")], [row("d", { status: "error", error: "ECONNRESET" })], ["d"]);
   assert.equal(crashed.rows[0].excludedReason, "蓝图组未产出（error：ECONNRESET）");
+});
+
+test("summarizeNotice：成本按整批实际执行汇总，比例只用纳入对照的行", () => {
+  const base = (noticeId, extra) => ({ noticeId, status: "ok", kind: "lookalike", risk: "no_significant_risk", ...extra });
+  const blue = (noticeId, extra) => ({ noticeId, status: "ok", comparable: true, risk: "no_significant_risk", noticeStatus: "unverified", ...extra });
+  const { stats, rows } = summarizeNotice(
+    [
+      base("a", { calls: { chat: 1, vision: 1 }, tokens: { prompt: 100, completion: 50 } }),
+      base("b", { modelFailed: true, baselineFailedSteps: ["gate3-vision"], calls: { chat: 2, vision: 1 }, tokens: { prompt: 300, completion: 200 } }),
+      base("c", { status: "budget-stopped" }),
+    ],
+    [
+      blue("a", { calls: { chat: 1, vision: 1, notice: 1 }, tokens: { prompt: 200, completion: 120 } }),
+      blue("b", { comparable: false, calls: { chat: 2, vision: 1, notice: 2 }, tokens: { prompt: 400, completion: 250 } }),
+    ],
+    ["a", "b", "c"],
+  );
+  assert.equal(stats.included, 1);
+  assert.deepEqual(stats.cost, {
+    linkRows: 2,
+    readingRows: 2,
+    calls: { chat: 3, vision: 2, notice: 3 },
+    // 蓝图行的 token 含基线那一份：读图部分是差值（a：100/70，b：100/50）
+    tokens: { prompt: 600, completion: 370 },
+  });
+  const markdown = renderNoticeTable({ meta: { batch: "cost-unit", models: { mode: "fake" } }, rows, stats });
+  assert.match(markdown, /成本按整批实际执行汇总（链接检测 2 行、读图 2 行，含未纳入对照的）；耗时只算纳入对照的 1 行/);
+  assert.match(markdown, /主分析 3 次，页面视觉 2 次，读通知截图 3 次/);
+  assert.match(markdown, /token：输入 600，输出 370/);
+  assert.ok(markdown.endsWith("\n") && !markdown.endsWith("\n\n"), "表格以单个换行收尾");
 });
 
 test("清单自检：通知样本的二维码链接与落地页登记一致", () => {
