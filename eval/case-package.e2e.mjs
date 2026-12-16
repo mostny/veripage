@@ -2,6 +2,7 @@
  * Actual package modules + native browser IndexedDB; no model/API or remote resources.
  * PLAYWRIGHT_BROWSERS_PATH=/path/to/browsers node eval/case-package.e2e.mjs
  * Run as a non-root user; Chromium sandbox stays enabled.
+ * The optional notice check record (snapshot.notice) is covered too.
  */
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -20,10 +21,11 @@ const repositoryUrl = await sourceModule("lib/cases/repository.ts", { "./review"
 const validationUrl = await sourceModule("lib/evidence/validate.ts", { "./types.ts": typesUrl });
 const limitsUrl = await sourceModule("lib/artifacts/constants.ts");
 const displayUrl = await sourceModule("lib/tools/url-display.ts");
+const noticeTypesUrl = await sourceModule("lib/notice/types.ts");
 const packageUrl = await sourceModule("lib/cases/package.ts", {
   "../evidence/types": typesUrl, "../evidence/validate": validationUrl,
   "../artifacts/constants": limitsUrl, "../tools/url-display": displayUrl,
-  "./review": reviewUrl, "./repository": repositoryUrl,
+  "./review": reviewUrl, "./repository": repositoryUrl, "../notice/types": noticeTypesUrl,
 });
 const server = createServer((_req, res) => { res.writeHead(200, { "Content-Type": "text/html" }); res.end("<!doctype html><title>Trusted case package fixture</title>"); });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -133,6 +135,45 @@ try {
     check("mid-import transaction abort leaves no report, image or review records", (await api.getCase("rollback-case")) === undefined && (await api.getArtifact("rollback-case", "png-1")) === undefined && (await api.listReviewEvents("rollback-case")).length === 0);
     await parcel.importCasePackage(asFile(rollback));
     check("retry after rollback commits one complete bundle", (await api.readCaseBundle("rollback-case")).reviews.length === 2 && (await api.getArtifact("rollback-case", "png-1")) !== undefined);
+
+    // 通知身份核对记录是快照的可选字段：声明过的字段原样保留并随导出带出，
+    // 未声明的属性不落盘；枚举外的值整包拒收，且不留任何记录
+    const canonical = (value) => JSON.stringify(value, (_key, item) =>
+      item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+    const noticeRecord = {
+      schema: 1, status: "mismatch",
+      institution: { name: "某学校", quote: "某学校教务处" },
+      actions: [{ kind: "login", quote: "请扫码登录" }],
+      printedUrls: ["jw.example.edu.cn"], pressureCues: ["今日内完成"],
+      comparisons: [
+        { aspect: "printed_url", verdict: "inconsistent", statement: "通知印的网址与二维码去向不一致" },
+        { aspect: "action", verdict: "consistent", statement: "通知要求登录，页面有密码框" },
+      ],
+      conclusion: "与通知不符", riskBefore: "no_significant_risk", riskChanged: true,
+      reading: { promptVersion: "1.0.0", model: "fixture", attempts: 1 },
+    };
+    const withNotice = cloneFor("notice-case");
+    withNotice.record.snapshot.notice = { ...structuredClone(noticeRecord), extraPrivateField: "never persist" };
+    withNotice.record.snapshot.notice.reading.extraPrivateField = "never persist";
+    await parcel.importCasePackage(asFile(withNotice));
+    check("notice record survives import with declared fields only", canonical((await api.getCase("notice-case")).snapshot.notice) === canonical(noticeRecord));
+    const noticeReexport = JSON.parse(await (await parcel.createCasePackage("notice-case")).text());
+    check("notice record survives re-export unchanged", canonical(noticeReexport.record.snapshot.notice) === canonical(noticeRecord));
+    const invalidNotice = [
+      ["invalid notice status", (n) => { n.status = "probably-fine"; }],
+      ["invalid notice action kind", (n) => { n.actions[0].kind = "steal_password"; }],
+      ["invalid notice comparison verdict", (n) => { n.comparisons[0].verdict = "fine"; }],
+      ["notice risk before is not a risk level", (n) => { n.riskBefore = "safe"; }],
+      ["notice risk changed is not a boolean", (n) => { n.riskChanged = "yes"; }],
+    ];
+    for (const [index, [name, mutate]] of invalidNotice.entries()) {
+      const owner = `invalid-notice-${index}`;
+      const bad = cloneFor(owner);
+      bad.record.snapshot.notice = structuredClone(noticeRecord); mutate(bad.record.snapshot.notice);
+      await rejects(() => parcel.importCasePackage(asFile(bad)));
+      check(`reject ${name} before persistent writes`, (await api.getCase(owner)) === undefined && (await api.listReviewEvents(owner)).length === 0 && (await api.getArtifact(owner, "png-1")) === undefined);
+    }
+    check("packages without a notice record keep importing without one", !Object.hasOwn((await api.readCaseBundle("rollback-case")).record.snapshot, "notice"));
     return passed;
   }, { repositoryUrl, packageUrl, reviewUrl });
   checks.forEach((name) => console.log(`PASS ${name}`));
