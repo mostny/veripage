@@ -6,7 +6,7 @@
  *   - B 组只做一轮分析，且复用 C 组同一请求的首轮答复（不独立采样）；C 组最多两次；B/C 首次请求一致（配对 ok）；
  *   - 主文档不可核验的样本，即使模型给低风险也出 unknown；
  *   - 汇总表行数、分母、改判清单、模型模式标注；
- *   - 预算停跑、参数校验、拒绝覆盖；配对失败的行单列；
+ *   - 预算停跑、参数校验、拒绝覆盖；显式 --overwrite 时整个批次目录重建；配对失败的行单列；
  *   - 补证归因：任一组模型没给出可用判断（例如 C 的补证轮输出无法解析）的行是无效对照，不算补证改判。
  */
 import { test } from "node:test";
@@ -431,6 +431,44 @@ test("配对运行器：C 的补证轮失败、去补证组的纠偏轮成功", 
     assert.match(table, /补证改变了 0 例的结论。另有 1 例是无效对照/);
     assert.doesNotMatch(table, /补证改变了 1 例/);
     rmSync(script, { force: true });
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("配对运行器：--overwrite 显式覆盖时整个批次目录重建", () => {
+  // 这个参数原来读错了字段，一直无效：同名批次即使带了 --overwrite 也永远被拒
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("over");
+    const first = node([RUNNER, "--samples", "official-abc,incomplete-empty", "--out", `over-${tmp.token}`, "--fake-model", tmp.script, "--with-no-supplement"]);
+    assert.equal(first.code, 0, `${first.stdout}\n${first.stderr}`);
+    assert.ok(existsSync(path.join(dir, "C-no-supplement.jsonl")));
+    // 上一轮留下的派生产物：评审案例包目录和一个别的文件
+    mkdirSync(path.join(dir, "case-packages"));
+    writeFileSync(path.join(dir, "case-packages", "stale.json"), "{}");
+    writeFileSync(path.join(dir, "stale.txt"), "上一轮");
+
+    // 不带 --overwrite：仍然拒绝，目录原样不动
+    const refused = node([RUNNER, "--samples", "official-abc", "--out", `over-${tmp.token}`, "--fake-model", tmp.script]);
+    assert.equal(refused.code, 2, refused.stderr);
+    assert.match(refused.stderr, /拒绝覆盖/);
+    assert.equal(readFileSync(path.join(dir, "stale.txt"), "utf8"), "上一轮");
+
+    // 带 --overwrite：整个目录重建，上一轮多出来的组、案例包和别的文件都不保留
+    const second = node([RUNNER, "--samples", "official-abc", "--out", `over-${tmp.token}`, "--fake-model", tmp.script, "--overwrite"]);
+    assert.equal(second.code, 0, `${second.stdout}\n${second.stderr}`);
+    assert.deepEqual(readdirSync(dir).sort(), ["A.summary.json", "B.summary.json", "C.summary.json", "raw", "run-meta.json", "rows.jsonl", "snapshots", "table.md", ...["A", "B", "C"].map((g) => `${g}.jsonl`)].sort(), readdirSync(dir).sort().join(", "));
+    assert.equal(readJsonl(path.join(dir, "C.jsonl")).length, 1);
+    assert.match(readFileSync(path.join(dir, "table.md"), "utf8"), /共 3 行/, "汇总表里没有上一轮的去补证组");
+
+    // 覆盖不能把删除带到 results/ 之外，也不能指向正式产物根目录：参数校验仍然先于任何写入
+    const before = readdirSync(RESULTS).length;
+    for (const out of ["..", ".", "../escape", "a/b"]) {
+      const bad = node([RUNNER, "--samples", "official-abc", "--out", out, "--fake-model", tmp.script, "--overwrite"]);
+      assert.equal(bad.code, 2, `--out ${out} 应退出 2：\n${bad.stdout}\n${bad.stderr}`);
+    }
+    assert.equal(readdirSync(RESULTS).length, before, "非法的 --out 不产生也不删除任何目录");
   } finally {
     tmp.cleanup();
   }

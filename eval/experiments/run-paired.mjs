@@ -28,10 +28,11 @@
  * - 结果逐样本增量落盘 results/national-<批次>/{A,B,C}.jsonl；原始请求与响应留档到 raw/；
  * - 预算：文本与视觉调用计数跨组累计，超限即停并如实记录（退出码 3）；有样本出错退出码 4；
  * - 所有阈值与样本清单来自 config.mjs（跑前写死）；run-meta.json 记录应用版本、样本校验值与模型参数。
- * - 参数全部验证通过之后才允许任何写入；--out 只接受单段目录名，已存在默认拒绝覆盖。
+ * - 参数全部验证通过之后才允许任何写入；--out 只接受单段目录名，已存在默认拒绝覆盖，
+ *   显式 --overwrite 时整个批次目录重建（上一轮的组、原始留档、评审案例包都不保留）。
  */
 
-import { appendFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { appendFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
@@ -92,7 +93,9 @@ function parseArgs(argv) {
     maxTokens: parsed.args["max-tokens"] ?? null,
     timeoutSec: parsed.args.timeout ?? "180",
     fakeModel: parsed.args["fake-model"] ?? null,
-    overwrite: parsed.overwrite === true,
+    // 布尔参数在 parseFlagArgs 的返回值里位于 args 下；原来读的是 parsed.overwrite，恒为 false，
+    // --overwrite 一直无效，同名批次永远「拒绝覆盖」
+    overwrite: parsed.args.overwrite === true,
     withNoSupplement: parsed.args["with-no-supplement"] === true,
     error: parsed.error,
   };
@@ -180,10 +183,14 @@ const RESULTS_DIR = resolveIsolatedDir(path.join(HERE, "results"), outSegment);
 const RAW_DIR = path.join(RESULTS_DIR, "raw");
 const SNAPSHOT_DIR = path.join(RESULTS_DIR, "snapshots");
 const groupPath = (group) => path.join(RESULTS_DIR, `${group}.jsonl`);
-if (!args.overwrite && GROUPS.some((g) => existsSync(groupPath(g)))) {
+if (!args.overwrite && existsSync(RESULTS_DIR)) {
   console.error(`目标产物已存在，拒绝覆盖：${RESULTS_DIR}（如确要覆盖请显式加 --overwrite）`);
   process.exit(2);
 }
+// 显式覆盖时整个批次目录重建，一个批次目录只对应一次运行。只清掉本轮会写的文件是不够的：
+// 上一轮带 --with-no-supplement 跑出的 C-no-supplement.jsonl 会被汇总表当成本轮的组，
+// 上一轮打出的评审案例包也可能被评审导入。目录已由 resolveIsolatedDir 限定在 results/ 之内
+if (args.overwrite) rmSync(RESULTS_DIR, { recursive: true, force: true });
 mkdirSync(RAW_DIR, { recursive: true });
 mkdirSync(SNAPSHOT_DIR, { recursive: true });
 for (const g of GROUPS) writeFileSync(groupPath(g), "");
