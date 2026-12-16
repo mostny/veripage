@@ -6,12 +6,13 @@
  *   - B 组只做一轮分析，且复用 C 组同一请求的首轮答复（不独立采样）；C 组最多两次；B/C 首次请求一致（配对 ok）；
  *   - 主文档不可核验的样本，即使模型给低风险也出 unknown；
  *   - 汇总表行数、分母、改判清单、模型模式标注；
- *   - 预算停跑、参数校验、拒绝覆盖；配对失败的行单列。
+ *   - 预算停跑、参数校验、拒绝覆盖；配对失败的行单列；
+ *   - 补证归因：任一组模型没给出可用判断（例如 C 的补证轮输出无法解析）的行是无效对照，不算补证改判。
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { writeFileSync, readFileSync, existsSync, rmSync, readdirSync } from "node:fs";
+import { writeFileSync, readFileSync, existsSync, rmSync, readdirSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -304,6 +305,132 @@ test("配对运行器：去补证组只关闭知识补证", () => {
     assert.match(readFileSync(path.join(plain, "table.md"), "utf8"), /共 3 行/);
     rmSync(script, { force: true });
     rmSync(turnLog, { force: true });
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("汇总表：补证归因里任一组模型没给出可用判断的行都是无效对照", () => {
+  // 复审 2026-12-16 P2：原来只排除去补证组的模型失败。C 的补证轮失败时结论是服务端降级出来的，
+  // 与去补证组的差异会被记成「补证改变了结论」。这里不起浏览器，直接写结果行重出汇总表
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("attr");
+    mkdirSync(dir, { recursive: true });
+    const base = {
+      category: "sso",
+      groupField: "sso-qcloud",
+      url: "https://example.com/",
+      expectRisk: "no_significant_risk",
+      expect: "benign",
+      blacklist: false,
+      status: "ok",
+      paired: "ok",
+      sufficiency: "sufficient",
+      latencyMs: { collection: 10, vision: 10, group: 10 },
+      tokens: { prompt: 0, completion: 0 },
+      finishLength: 0,
+    };
+    const second = (called, added, prompt) => ({ called, addedEvidenceIds: added, prompt });
+    const writeGroup = (group, row) =>
+      writeFileSync(path.join(dir, `${group}.jsonl`), `${JSON.stringify({ ...base, group, sampleId: "sso-qcloud-portal", ...row })}\n`);
+    /** @param {object} c C 组行上与默认值不同的字段；d 同理 */
+    const build = ({ c = {}, d = {} } = {}) => {
+      writeGroup("A", { paired: "n/a", risk: "no_significant_risk", calls: { chat: 0, vision: 0 }, latencyMs: { collection: 0, vision: 0, group: 0 } });
+      writeGroup("B", { risk: "unknown", modelFailed: false, calls: { chat: 0, vision: 0 }, firstTurnReplayed: true, secondTurn: second(false, [], null) });
+      writeGroup("C", {
+        risk: "unknown",
+        modelFailed: true,
+        calls: { chat: 2, vision: 1 },
+        firstTurnReplayed: false,
+        secondTurn: second(true, ["ev-knowledge-sup-1"], "补证轮"),
+        ...c,
+      });
+      writeGroup("C-no-supplement", {
+        risk: "no_significant_risk",
+        modelFailed: false,
+        calls: { chat: 1, vision: 0 },
+        firstTurnReplayed: true,
+        secondTurn: second(true, [], "修复"),
+        ...d,
+      });
+      const result = node([TABLE, dir]);
+      assert.equal(result.code, 0, result.stderr);
+      return readFileSync(path.join(dir, "table.md"), "utf8");
+    };
+    // 只取补证归因小节里的那一行（「C 组第二轮触发记录」小节里同样开头的行不是它）
+    const rowOf = (table) =>
+      table
+        .split("## 补证归因（C 去补证 vs C）")[1]
+        .split("\n")
+        .find((l) => l.startsWith("| `sso-qcloud-portal` |"));
+
+    // C 的补证轮失败、去补证组的纠偏轮成功：不能记成补证改变了结论
+    const cFailed = build();
+    assert.match(rowOf(cFailed), /无效对照：C 组模型未给出可用判断 \|$/);
+    assert.match(cFailed, /补证改变了 0 例的结论。另有 1 例是无效对照/);
+
+    // 反过来：去补证组失败（原有规则）
+    const dFailed = build({ c: { risk: "no_significant_risk", modelFailed: false }, d: { risk: "unknown", modelFailed: true } });
+    assert.match(rowOf(dFailed), /无效对照：去补证组模型未给出可用判断 \|$/);
+    assert.match(dFailed, /补证改变了 0 例的结论。另有 1 例是无效对照/);
+
+    // 两组都失败
+    const bothFailed = build({ d: { risk: "unknown", modelFailed: true } });
+    assert.match(rowOf(bothFailed), /无效对照：(?:C 组|去补证组)模型未给出可用判断 \|$/);
+    assert.match(bothFailed, /补证改变了 0 例的结论。另有 1 例是无效对照/);
+
+    // 两组都正常、C 补了证且结论不同：仍然算补证改判，不因为这次修改而被排除
+    const attributed = build({ c: { modelFailed: false } });
+    assert.match(rowOf(attributed), /补证改变了结论 \|$/);
+    assert.match(attributed, /补证改变了 1 例的结论。C 未补证/);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("配对运行器：C 的补证轮失败、去补证组的纠偏轮成功", () => {
+  const tmp = makeTemp();
+  try {
+    const dir = tmp.dir("attr");
+    const script = path.join(os.tmpdir(), `veripage-fake-model-attr-${tmp.token}.mjs`);
+    // 首轮同上一例（带知识库缺口、引用了不存在的证据）；第二轮 C 的答复无法解析，其余组的纠偏轮正常
+    writeFileSync(script, `
+      const first = JSON.stringify({
+        risk: "unknown", evidenceSufficiency: "insufficient", gaps: ["该站点是否收录于官方域白名单未知"], summary: "测试",
+        findings: [{ id: "f1", statement: "页面属于某品牌", kind: "observed_fact", evidenceIds: ["ev-not-exist"], alternativeExplanations: [] }],
+        unknowns: ["品牌归属待核验"], recommendedAction: "测试",
+      });
+      const second = JSON.stringify({
+        risk: "no_significant_risk", evidenceSufficiency: "partial", gaps: ["受控缺口"], summary: "测试",
+        findings: [{ id: "f1", statement: "测试结论", kind: "observed_fact", evidenceIds: ["ev-url"], alternativeExplanations: [] }],
+        unknowns: [], recommendedAction: "测试",
+      });
+      export default ({ group, turn, kind }) =>
+        kind === "vision" ? "截图显示一个测试页面" : turn === 1 ? first : group === "C" ? "这不是 JSON" : second;
+    `);
+    const result = node([RUNNER, "--samples", "sso-qcloud-portal", "--out", `attr-${tmp.token}`, "--fake-model", script, "--with-no-supplement"]);
+    // 答复无法解析不属于运行器的「模型调用失败」（那类是鉴权、额度、网络、超时，退出码 4），批次照常完成
+    assert.equal(result.code, 0, `${result.stdout}\n${result.stderr}`);
+    const c = readJsonl(path.join(dir, "C.jsonl"))[0];
+    const d = readJsonl(path.join(dir, "C-no-supplement.jsonl"))[0];
+    assert.equal(c.secondTurn.called, true, "C 触发补证轮");
+    assert.ok(c.secondTurn.addedEvidenceIds.length > 0, "C 的第二轮补了知识证据");
+    assert.equal(c.analyzerState, "failed", "C 的补证轮输出无法解析");
+    assert.equal(c.modelFailed, true, "C 的补证轮没有给出可用判断");
+    assert.equal(c.risk, "unknown", "C 的结论是服务端降级出来的");
+    assert.equal(d.firstTurnReplayed, true, "去补证组复用 C 的首轮答复");
+    assert.equal(d.modelFailed, false);
+    assert.equal(d.risk, "no_significant_risk", "去补证组的纠偏轮成功");
+    assert.notEqual(d.risk, c.risk, "两组结论不同");
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(
+      table,
+      /`sso-qcloud-portal` \| no_significant_risk \| no_significant_risk \| unknown \| 是 \| 是 \| 无效对照：C 组模型未给出可用判断 \|/,
+    );
+    assert.match(table, /补证改变了 0 例的结论。另有 1 例是无效对照/);
+    assert.doesNotMatch(table, /补证改变了 1 例/);
+    rmSync(script, { force: true });
   } finally {
     tmp.cleanup();
   }

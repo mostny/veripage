@@ -299,13 +299,15 @@ export function buildNationalTable(dir) {
       if (!cRun) continue;
       const differs = r.risk !== cRun.risk;
       const supplemented = cRun.secondTurn?.called === true && (cRun.secondTurn.addedEvidenceIds?.length ?? 0) > 0;
-      // 无效对照（任一组没形成报告、去补证组没有复用 C 的首轮答复、配对失败）不能算补证改判
+      // 无效对照（任一组没形成报告或模型没给出可用判断、去补证组没有复用 C 的首轮答复、配对失败）不能算补证改判
       const invalid =
         r.status !== "ok" ? `无效对照：去补证组${r.status}${r.error ? `（${r.error}）` : ""}`
         : cRun.status !== "ok" ? `无效对照：C 组${cRun.status}`
         : r.paired !== "ok" || cRun.paired !== "ok" ? "无效对照：配对失败"
         : r.firstTurnReplayed !== true ? "无效对照：去补证组未复用 C 的首轮答复"
         : r.modelFailed === true ? "无效对照：去补证组模型未给出可用判断"
+        // C 的补证轮失败时结论是服务端降级出来的，和去补证组的差异不是补证造成的（复审 2026-12-16 P2）
+        : cRun.modelFailed === true ? "无效对照：C 组模型未给出可用判断"
         : null;
       const verdict = invalid ??
         (differs && supplemented ? "补证改变了结论" : differs ? "结论不同但 C 未补证（第二轮为纠偏）" : "结论相同");
