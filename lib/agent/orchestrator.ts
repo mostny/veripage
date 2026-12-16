@@ -1082,6 +1082,17 @@ function adjudicateDocumentGap(
   if ((assessment.risk === "high" || assessment.risk === "suspicious") && supported.length > 0) {
     // 页面主体没有核验，只凭域名类证据最多支撑「可疑」；关于页面内容的推断全部不保留
     const capped = assessment.risk === "high";
+    // 摘要与建议也按保留下来的证据重写：模型原摘要讲的是它对页面内容的判断，
+    // 那些结论已经撤下，不能再留在报告顶部（复审 2026-12-16 P2）。
+    // 摘要点名的是保留下来的结论实际引用的那几项静态信号，和结论清单一一对应
+    const retainedIds = new Set(supported.flatMap((f) => f.evidenceIds));
+    const signalTitles = [
+      ...new Set(
+        ctx.staticFindings
+          .filter((f) => f.weight >= INDEPENDENT_SIGNAL_MIN_WEIGHT && retainedIds.has(f.id))
+          .map((f) => f.title),
+      ),
+    ];
     return {
       assessment: {
         ...assessment,
@@ -1098,6 +1109,9 @@ function adjudicateDocumentGap(
         unknowns: [
           ...new Set([...assessment.unknowns, "页面主体未能核验，该判断只依据域名与跳转链等不依赖页面内容的事实"]),
         ],
+        summary: `${DOCUMENT_GAP_LABEL[gap.shape]}。链接本身存在不依赖页面内容的风险信号：${signalTitles.join("、")}。据此按「可疑」呈现${capped ? "（页面主体未核验，不足以定为高风险）" : ""}；模型对未见到的页面内容的描述不作为依据。`,
+        recommendedAction:
+          "暂不要在该页面输入账号、密码或付款；页面主体未能核验，建议改从官方入口核实链接来源，或稍后重试。",
       },
       extraEvidence: [],
       overridden: false,

@@ -324,6 +324,43 @@ section("仿冒域名 + 验证页 + 模型给高风险");
   check("有独立风险证据时保留可疑", a.risk === "suspicious", a.risk);
   check("页面未核验，高风险封顶为可疑", a.gaps.some((g) => g.includes("已按「可疑」呈现")), a.gaps);
   check("只保留引用独立风险证据的结论", a.findings.length === 1 && a.findings[0].id === "f1", a.findings.map((f) => f.id));
+  // 复审 2026-12-16 P2：摘要与建议也要和保留下来的结论一致——模型原摘要里对页面内容的说法不能留在报告顶部
+  check("摘要不再复述模型对页面内容的说法", !a.summary.includes("仿冒银行") && !a.summary.includes("索取资料"), a.summary);
+  check("摘要写明页面主体未核验", a.summary.includes("未核验"), a.summary);
+  check(
+    "摘要点名保留下来的结论所引用的静态信号",
+      signalIds.every((id) => a.summary.includes(analyzeUrlStatic(url).findings.find((f) => f.id === id)?.title ?? "∅")),
+    a.summary,
+  );
+  check("建议操作与结论一致：提醒不要输入并另行核实", a.recommendedAction.includes("暂不要在该页面输入") && a.recommendedAction.includes("官方入口"), a.recommendedAction);
+  check("validateSnapshot 通过", validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
+}
+{
+  // 链接上有两项强信号，模型的结论只引用了其中一项：摘要只点名被引用的那项，和结论清单一致
+  section("仿冒域名 + 注入痕迹 + 验证页：结论只引用一项信号");
+  const { analyzeUrlStatic } = await import("../lib/tools/url-static.ts");
+  const url = "https://ccb.com.secure-login.icu/?q=%3Cscript";
+  const strong = analyzeUrlStatic(url).findings.filter((f) => f.weight >= 3).map((f) => f.id);
+  check("该链接有两项强信号", strong.length === 2, strong);
+  const cited = strong.find((id) => id.startsWith("subdomain-disguise"));
+  check("其中有子域伪装", !!cited, strong);
+  const snapshot = await scan({
+    url,
+    page: { ...pageOf({ title: "安全验证", body: "请完成安全验证", shape: "challenge", shapeReason: "主文档只显示验证或人机校验提示" }), startUrl: url, redirectChain: [url] },
+    reply: JSON.stringify({
+      risk: "suspicious",
+      evidenceSufficiency: "sufficient",
+      gaps: [],
+      summary: "该页面正在仿冒银行并索取资料。",
+      findings: [{ id: "f1", statement: "主域伪装成建设银行子域", kind: "observed_fact", evidenceIds: [cited ?? ""], alternativeExplanations: [] }],
+      unknowns: [],
+      recommendedAction: "不要输入信息。",
+    }),
+  });
+  const a = snapshot.originalAssessment;
+  check("仍是可疑", a.risk === "suspicious" && a.findings.length === 1, a.risk);
+  check("摘要点名被引用的信号", a.summary.includes(analyzeUrlStatic(url).findings.find((f) => f.id === cited)?.title ?? "∅"), a.summary);
+  check("摘要不点名没被引用的信号", !a.summary.includes("可疑脚本注入特征"), a.summary);
   check("validateSnapshot 通过", validateSnapshot(snapshot).ok, validateSnapshot(snapshot).errors);
 }
 
