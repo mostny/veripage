@@ -12,8 +12,10 @@
  *   2. 确认送检 → 请求体带 url 与 PNG 截图；进度面板多一格「通知身份核对」；
  *   3. 报告页：状态、结论、缺口、对照明细、从结论点回通知原图、放大；
  *   4. 自动存为本机案例 → 案例详情仍能看通知核对与原图 → 导出案例包 → 改号后导入，核对记录仍在；
- *   5. 反例：没有二维码、二维码不是网页链接、不支持的图片格式、超大图片缩放、手动输入链接不沿用截图。
- *   6.（可选）设置 VERIPAGE_NOTICE_CASE_PACKAGE=<案例包路径> 时，把 build-case-packages.mjs 从评测批次打出的
+ *   5. 反例：没有二维码、二维码不是网页链接、不支持的图片格式、超大图片缩放、手动输入链接不沿用截图；
+ *   6. 连续选图：先选的大图更晚完成时，不能覆盖后选的那张（预览、二维码、上传的 PNG 三者同源）；
+ *      重置之后，在途的旧任务不能把预览或送检按钮带回来。二维码定位框要真的画出三个角（审核 2026-12-16）；
+ *   7.（可选）设置 VERIPAGE_NOTICE_CASE_PACKAGE=<案例包路径> 时，把 build-case-packages.mjs 从评测批次打出的
  *      评审案例包经真实入口导入一次：导入门禁含浏览器内的 PNG 解码，生成脚本自己替代不了这一步。
  */
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -199,8 +201,9 @@ try {
     const preview = home.getByAltText("用户选择的通知截图预览");
     await home.waitForFunction(() => { const image = document.querySelector('img[alt="用户选择的通知截图预览"]'); return image?.complete && image.naturalWidth > 0; }, null, { timeout: 10_000 });
     check("预览图已加载", await preview.evaluate((image) => image.naturalWidth === 820));
-    const points = await home.locator("svg polygon").getAttribute("points");
-    check("预览图上标出了二维码的三个定位角", Boolean(points) && points.trim().split(/\s+/).length === 6, points);
+    // 数浏览器真正解析出来的点数，而不是属性字符串里有几段：写成百分比时属性还在，点却是 0 个
+    const corners = await home.locator("svg polygon").evaluate((node) => node.points.numberOfItems);
+    check("预览图上标出了二维码的三个定位角", corners === 3, corners);
     check("确认前写明截图将随链接提交", (await home.getByText("点击核验后，截图会随链接一起提交", { exact: false }).count()) === 1);
     void connected;
     await home.close();
@@ -215,6 +218,24 @@ try {
     await pick(scanPage, NOTICE_FILE);
     const status = scanPage.getByRole("status").filter({ hasText: "识别到二维码，指向：" });
     await status.waitFor({ timeout: 20_000 });
+
+    // 定位框要真的画出来：polygon 的 points 必须被浏览器解析成 3 个点，位置落在截图下半部居中的二维码上。
+    // 只看属性字符串不够——写成百分比时属性还在，浏览器却一个点都不认
+    const corners = await scanPage.getByTestId("notice-qr-corners").evaluate((node) => ({
+      count: node.points.numberOfItems,
+      points: Array.from({ length: node.points.numberOfItems }, (_, index) => {
+        const point = node.points.getItem(index);
+        return [Math.round(point.x * 10) / 10, Math.round(point.y * 10) / 10];
+      }),
+    }));
+    const [[x1, y1] = [], [x2, y2] = [], [x3, y3] = []] = corners.points;
+    check("二维码定位框被解析成 3 个点", corners.count === 3, corners);
+    check(
+      "定位角落在预览图的二维码上：上方两角齐平、左下角在左上角正下方",
+      corners.count === 3 && x2 - x1 > 25 && Math.abs(y2 - y1) < 5 && Math.abs(x3 - x1) < 5 && y3 - y1 > 25,
+      corners.points,
+    );
+    check("定位框在截图下半部居中", corners.count === 3 && y1 > 35 && y3 < 95 && x1 > 15 && x2 < 85, corners.points);
     await scanPage.getByRole("button", { name: "核验这个二维码链接" }).click();
     const connection = await connected;
 
@@ -372,7 +393,73 @@ try {
     await manual.close();
   }
 
-  // --- 6（可选）：评测批次生成的评审案例包，经真实入口导入 --------------------------------------
+  // --- 6：连续选图只采纳最后一次；重置后在途任务不能恢复 ------------------------------------------
+  // 测试夹具：给大图的 createImageBitmap 加 3 秒延迟并留两个标记——「已扣住」和「已放行」。
+  // 测试等「已扣住」再选第二张图，保证 A 的解码确实在进行中（而不是还没开始就被丢弃）；
+  // 再等「已放行」之后多等 4 秒，保证 A 的后续步骤都跑完
+  const installSlowBitmap = (target) => target.addInitScript(() => {
+    const original = window.createImageBitmap.bind(window);
+    window.createImageBitmap = async (...args) => {
+      const bitmap = await original(...args);
+      if (bitmap.width > 2300) {
+        window.__veripageSlowBitmapHeld = true;
+        await new Promise((resolve) => { setTimeout(resolve, 3000); });
+        window.__veripageSlowBitmapReleased = true;
+      }
+      return bitmap;
+    };
+  });
+  const slowFile = join(outputDirectory, "slow.png");
+  await writeFile(slowFile, await QRCode.toBuffer("https://www.example.edu.cn/", { type: "png", width: 2400, margin: 2 }));
+  const previewOf = (target) => target.locator('img[alt="用户选择的通知截图预览"]');
+  const previewWidth = async (target) => previewOf(target).evaluate((node) => (node.complete ? node.naturalWidth : 0));
+  /** 选大图 A，等它的解码确实在进行中 */
+  const pickHeldSlow = async (target) => {
+    await pick(target, slowFile);
+    await target.getByText("正在读取图片并解码二维码…", { exact: true }).waitFor();
+    await target.waitForFunction(() => window.__veripageSlowBitmapHeld === true, null, { timeout: 20_000 });
+  };
+  const waitSlowReleased = async (target) => {
+    await target.waitForFunction(() => window.__veripageSlowBitmapReleased === true, null, { timeout: 20_000 });
+    await target.waitForTimeout(4000);
+  };
+  {
+    const { page: race, slot, connected } = await openFixture("race");
+    await installSlowBitmap(race);
+    await race.goto(`${origin}/`);
+    await pickHeldSlow(race);
+    await pick(race, NOTICE_FILE);
+    const status = race.getByRole("status").filter({ hasText: "识别到二维码，指向：" });
+    await status.waitFor({ timeout: 20_000 });
+    await race.waitForFunction(() => [...document.images].some((image) => image.alt === "用户选择的通知截图预览" && image.complete && image.naturalWidth > 0), null, { timeout: 10_000 });
+    check("连续选图：后选的 B 先出结果", (await status.getByText(NOTICE_URL, { exact: true }).count()) === 1);
+    await waitSlowReleased(race);
+    check("先选的 A 更晚完成：二维码仍是 B 的", (await status.getByText(NOTICE_URL, { exact: true }).count()) === 1 && (await status.getByText("www.example.edu.cn", { exact: false }).count()) === 0);
+    const width = await previewWidth(race);
+    check("先选的 A 更晚完成：预览仍是 B 的图", width === 820, width);
+    await race.getByRole("button", { name: "核验这个二维码链接" }).click();
+    await connected;
+    const body = slot.posts[0];
+    const size = pngSize(body?.noticeImage?.data ?? "");
+    check("连续选图：上传的是 B 的链接和 B 的 PNG", body?.url === NOTICE_URL && Boolean(size) && size.width === 820 && size.height === 1264, { url: body?.url, size });
+    await race.close();
+  }
+  {
+    const { page: again } = await openFixture("race-reset");
+    await installSlowBitmap(again);
+    await again.goto(`${origin}/`);
+    await pickHeldSlow(again);
+    await pick(again, NOTICE_FILE);
+    await again.getByRole("button", { name: "核验这个二维码链接" }).waitFor({ timeout: 20_000 });
+    await again.getByRole("button", { name: "换一张", exact: true }).click();
+    await again.getByRole("button", { name: /选择通知截图，或把图片拖到这里/ }).waitFor();
+    await waitSlowReleased(again);
+    check("重置后旧任务完成：没有带回预览", (await previewOf(again).count()) === 0);
+    check("重置后旧任务完成：没有带回送检按钮，仍是选图入口", (await again.getByRole("button", { name: "核验这个二维码链接" }).count()) === 0 && (await again.getByRole("button", { name: /选择通知截图，或把图片拖到这里/ }).count()) === 1);
+    await again.close();
+  }
+
+  // --- 7（可选）：评测批次生成的评审案例包，经真实入口导入 --------------------------------------
   // 期望的通知身份状态取自包内快照，不写死；两张截图都要真的被浏览器解码出来
   if (process.env.VERIPAGE_NOTICE_CASE_PACKAGE) {
     const packagePath = resolve(process.env.VERIPAGE_NOTICE_CASE_PACKAGE);

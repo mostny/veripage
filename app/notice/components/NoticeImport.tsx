@@ -14,6 +14,13 @@ type Phase =
   | { kind: "not-link"; image: NoticeImage; content: string }
   | { kind: "error"; message: string };
 
+/** 一次选图：预览地址和解码结论同属这一次选择，更早选的图片不会覆盖它 */
+interface Selection {
+  id: number;
+  previewUrl: string;
+  phase: Phase;
+}
+
 /** 只保留预览与提交需要的字段，避免把宿主对象留在 React 状态里 */
 interface NoticeImage {
   blob: Blob;
@@ -23,14 +30,20 @@ interface NoticeImage {
 }
 
 const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp";
+const IDLE: Phase = { kind: "idle" };
 
-function previewPosition(point: QrPoint, image: NoticeImage): string {
-  return `${((point.x / image.width) * 100).toFixed(2)}% ${((point.y / image.height) * 100).toFixed(2)}%`;
+/**
+ * 定位角换算到预览图上的 viewBox（0–100）坐标。
+ * polygon 的 points 只接受不带单位的数字，写成百分比会被整段丢弃，一个点都画不出来。
+ */
+function viewBoxPoint(point: QrPoint, image: NoticeImage): string {
+  return `${((point.x / image.width) * 100).toFixed(2)},${((point.y / image.height) * 100).toFixed(2)}`;
 }
 
 /**
  * 首页的通知截图入口：选图 → 本机解码二维码 → 展示它指向的链接 → 用户确认后送检。
  * 选图和解码都不上传任何内容；只有用户点「核验这个二维码链接」后，截图才随链接一起提交。
+ * 解码是异步的：连续选了两张图时，只采纳最后一次选择的结果——用户看到的预览、二维码和最终上传的 PNG 必须是同一张图。
  */
 export function NoticeImport() {
   const router = useRouter();
@@ -38,42 +51,66 @@ export function NoticeImport() {
   const input = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const statusId = useId();
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // 每次选图、每次重置都递增；更早的解码任务更晚完成时，靠它认出来并丢弃
+  const selectionId = useRef(0);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const previewUrl = selection?.previewUrl ?? null;
+  const phase: Phase = selection?.phase ?? IDLE;
   const [dragging, setDragging] = useState(false);
 
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  useEffect(() => {
+    if (!previewUrl) return;
+    // 预览图：用户自己的截图，对象 URL 只在本页有效
+    return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
   const reset = () => {
-    setPhase({ kind: "idle" });
-    setPreviewUrl(null);
+    // 在途的解码任务一并作废，不能在重置之后把旧预览或送检按钮带回来
+    selectionId.current += 1;
+    setSelection(null);
     if (input.current) input.current.value = "";
   };
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    // 解码库只在选图后才加载，首页的首屏包不带上它
-    const client = await import("@/lib/notice/client");
+    const id = selectionId.current + 1;
+    selectionId.current = id;
     const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    setPhase({ kind: "working", message: "正在读取图片并解码二维码…" });
+    const isCurrent = () => selectionId.current === id;
+    // 预览、二维码和待上传的 PNG 一起更新；期间又选了别的图片或点了「换一张」，这次的结果作废
+    const commit = (next: Phase) => {
+      if (isCurrent()) setSelection({ id, previewUrl: url, phase: next });
+    };
+    commit({ kind: "working", message: "正在读取图片并解码二维码…" });
+    let client: typeof import("@/lib/notice/client");
     try {
+      // 解码库只在选图后才加载，首页的首屏包不带上它
+      client = await import("@/lib/notice/client");
+      if (!isCurrent()) return;
       const image = await client.prepareNoticeImage(file);
+      if (!isCurrent()) return;
       const match = await client.decodeNoticeImage(image);
+      if (!isCurrent()) return;
+      const noticeImage: NoticeImage = {
+        blob: image.blob,
+        width: image.width,
+        height: image.height,
+        corners: match?.corners ?? [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
+      };
       if (!match) {
-        setPhase({ kind: "no-qr", image: { blob: image.blob, width: image.width, height: image.height, corners: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }] } });
+        commit({ kind: "no-qr", image: noticeImage });
         return;
       }
       const link = qrContentToUrl(match.data);
       if (!link.ok) {
-        setPhase({ kind: "not-link", image: { blob: image.blob, width: image.width, height: image.height, corners: match.corners }, content: match.data.slice(0, 80) });
+        commit({ kind: "not-link", image: noticeImage, content: match.data.slice(0, 80) });
         return;
       }
-      setPhase({ kind: "ready", image: { blob: image.blob, width: image.width, height: image.height, corners: match.corners }, qrUrl: link.url, host: link.host });
+      commit({ kind: "ready", image: noticeImage, qrUrl: link.url, host: link.host });
     } catch (error) {
-      setPhase({ kind: "error", message: error instanceof client.NoticeImageError ? error.message : "图片处理失败，请换一张试试" });
+      // 不依赖 client 是否加载成功：NoticeImageError 靠 name 识别
+      const message = error instanceof Error && error.name === "NoticeImageError" ? error.message : "图片处理失败，请换一张试试";
+      commit({ kind: "error", message });
     }
   };
 
@@ -139,7 +176,8 @@ export function NoticeImport() {
             {phase.kind === "ready" && (
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
                 <polygon
-                  points={image.corners.map((point) => previewPosition(point, image)).join(" ")}
+                  data-testid="notice-qr-corners"
+                  points={image.corners.map((point) => viewBoxPoint(point, image)).join(" ")}
                   fill="rgba(37,99,235,0.12)"
                   stroke="#2563eb"
                   strokeWidth="1"
