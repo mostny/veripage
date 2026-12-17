@@ -460,6 +460,24 @@ console.log("== 审核 2026-12-16 复核：页面没有打开时，入口归属�
   checkTrue("身份结论说的是落地域名", away.finding("f-notice-identity")[0]?.statement.includes("落地域名 school-demo.cn"), away.finding("f-notice-identity")[0]?.statement);
 }
 
+console.log("== 复验 2026-12-17 P2：页面没有打开时，正文网址与入口不同不算不符");
+{
+  // 入口是学校统一认证的域名，通知正文印的是教务系统的域名：跳转之后才到正文印的地址
+  const reading: NoticeReading = { institution: SCHOOL, actions: [], printedUrls: [{ url: "https://jw.example.edu.cn/", quote: "详见 https://jw.example.edu.cn/" }], pressureCues: [], notes: "" };
+  const unfolded = apply(baseSnapshot({ url: "https://sso.school-demo.cn/", finalUrl: "https://jw.example.edu.cn/" }), okOutcome(reading));
+  check("能展开的跳转：落地就是正文印的网址，相符", unfolded.notice.comparisons.map((item) => item.verdict), ["consistent"]);
+  // 导航超时：没有跳转记录，也没采集到主文档，链接检测给「无法判断」
+  const timedOut = apply(baseSnapshot({ url: "https://sso.school-demo.cn/", risk: "unknown", sufficiency: "partial", pageCaptured: false }), okOutcome(reading));
+  check("导航超时：正文网址与入口不同，记为无法对照", timedOut.notice.comparisons.map((item) => item.verdict), ["not_comparable"]);
+  checkTrue("导航超时：说明写明没有观测到落地地址", timedOut.notice.comparisons[0]?.statement.includes("没有观测到二维码的落地地址") === true, timedOut.notice.comparisons[0]?.statement);
+  check("导航超时：状态是待核实，不是不符", timedOut.notice.status, "unverified");
+  check("导航超时：结论仍是无法判断，不升为可疑", timedOut.result.originalAssessment.risk, "unknown");
+  // 页面打开了、落地也观测到了，确实不是正文印的网址：这才是确证的不符
+  const confirmed = apply(baseSnapshot({ url: "https://sso.school-demo.cn/", finalUrl: "https://sso.school-demo.cn/" }), okOutcome(reading));
+  check("落地已观测且与正文网址不同：确证不符", confirmed.notice.comparisons.map((item) => item.verdict), ["inconsistent"]);
+  check("确证不符：升为可疑", confirmed.result.originalAssessment.risk, "suspicious");
+}
+
 console.log(`${pass} 项通过，${fail} 项失败`);
 console.log(fail === 0 ? "ALL-PASS" : "FAIL");
 process.exit(fail === 0 ? 0 : 1);

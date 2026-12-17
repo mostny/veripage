@@ -451,11 +451,16 @@ function comparePrintedUrl(printed: NoticeReading["printedUrls"][number], contex
       statement: `通知正文印的网址（${printedDomain}）与二维码去向一致`,
     };
   }
-  if (!context.facts.finalUrl && SHORT_LINK_HOSTS.has(qrDomain)) {
+  // 页面没有打开：没有观测到落地地址。正文网址与二维码入口不同，可能正是跳转之后才到的地址——
+  // 这里缺的是证据，不是不符的证据。能展开的跳转落地在正文网址上时按一致；这里只说明无法对照
+  // （复验 2026-12-17 P2：原来只对已知短链这样处理，其余入口在导航超时时被从「无法判断」升为「可疑」）
+  if (!context.facts.landingObserved) {
     return {
       aspect: "printed_url",
       verdict: "not_comparable",
-      statement: "二维码是短链接，落地页没有采集成功，无法对照通知正文印的网址",
+      statement: SHORT_LINK_HOSTS.has(qrDomain)
+        ? "二维码是短链接，落地页没有采集成功，无法对照通知正文印的网址"
+        : `页面没有打开，没有观测到二维码的落地地址；通知正文印的网址（${printedDomain}）与二维码入口不同，可能跳转之后才到那里，无法对照`,
     };
   }
   if (SHORT_LINK_HOSTS.has(printedDomain)) {
