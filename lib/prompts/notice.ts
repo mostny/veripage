@@ -120,7 +120,10 @@ function unique<T>(items: T[]): T[] {
 }
 
 /**
- * 输出被长度上限截断时的修复：补上没闭合的字符串与括号，去掉尾部悬空的键或逗号。
+ * 输出被长度上限截断时的修复：丢掉被截断的那一项，补上没闭合的括号，去掉尾部悬空的键或逗号。
+ * 被截断的是某个键的值时，连同键一起去掉——只读到一半的值不能当成读到了：
+ * 给它补上引号，会把「https://jw.xxx.edu」（原文是 .edu.cn）这样的半截网址变成一个看起来完整的网址
+ * （复验 2026-12-17 P2）。丢掉之后「没有读到」与「通知里没有」的区分由 truncated 标记交给规则层。
  * 只在结构确实没闭合时启用；修复后的内容仍走同一套归一化规则，不合法的条目照常丢弃。
  * 返回 undefined 表示不是截断（或修不好），调用方按解析失败处理。
  */
@@ -128,32 +131,46 @@ function repairTruncatedJson(text: string): string | undefined {
   const stack: string[] = [];
   let inString = false;
   let escaped = false;
-  for (const ch of text) {
+  /** 当前字符串的起始位置，以及它开始时还没闭合的括号 */
+  let stringStart = -1;
+  let openAtStringStart: string[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
     if (inString) {
       if (escaped) escaped = false;
       else if (ch === "\\") escaped = true;
       else if (ch === '"') inString = false;
       continue;
     }
-    if (ch === '"') inString = true;
-    else if (ch === "{" || ch === "[") stack.push(ch);
+    if (ch === '"') {
+      inString = true;
+      stringStart = i;
+      openAtStringStart = [...stack];
+    } else if (ch === "{" || ch === "[") stack.push(ch);
     else if (ch === "}" || ch === "]") stack.pop();
   }
   if (stack.length === 0) return undefined;
   let body = text;
+  let open = stack;
   if (inString) {
-    // 字符串被截断：先去掉尾部落单的反斜杠，再补上引号
-    body = `${text.replace(/\\+$/, (slashes) => (slashes.length % 2 ? slashes.slice(0, -1) : slashes))}"`;
+    body = text.slice(0, stringStart).replace(/\s+$/, "");
+    open = openAtStringStart;
+    if (body.endsWith(":")) {
+      body = body.slice(0, -1);
+      const key = /"[^"\\]*(?:\\.[^"\\]*)*"$/.exec(body);
+      if (!key) return undefined;
+      body = body.slice(0, key.index);
+    }
   }
   body = body.replace(/,\s*(?:"[^"]*"\s*:?)?\s*$/, "");
-  const closers = stack.reverse().map((open) => (open === "{" ? "}" : "]")).join("");
+  const closers = [...open].reverse().map((bracket) => (bracket === "{" ? "}" : "]")).join("");
   return body + closers;
 }
 
 /**
  * 模型输出 → NoticeReading。
  * 结构损坏时返回 null（调用方负责有限重试）；结构正常但内容为空时返回空结果，不当作失败。
- * 输出被截断时尽量保住已读出的部分，并标记 truncated。
+ * 输出被截断时保住读全的部分、丢掉被截断的那一项，并标记 truncated。
  * 归一化时的防线：
  *   - name 必须出现在它自己的引文里，url 必须出现在它自己的引文里——防止模型把引文之外的内容写成事实；
  *   - kind 不在枚举里的一律归为 other；

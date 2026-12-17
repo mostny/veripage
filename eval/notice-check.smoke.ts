@@ -139,9 +139,9 @@ check("空对象是合法的空结果", parseNoticeReading("{}") === null, false
 checkTrue("空结果：没有机构也没有操作", (() => { const empty = parseNoticeReading("{}"); return empty !== null && empty.institution === null && empty.actions.length === 0; })());
 check("不是 JSON：返回 null", parseNoticeReading("这张截图显示一个登录页面。"), null);
 {
-  // 输出被长度上限截断：保住已读出的部分并标记
+  // 输出被长度上限截断：保住读全的部分、丢掉被截断的那一项，并标记
   const cut = parseNoticeReading('{"institution":{"name":"示例大学 财务处","quote":"示例大学 财务处"},"actions":[{"kind":"pay","quote":"请扫码缴费"},{"kind":"view","quote":"缴费后可在财务处网');
-  checkTrue("截断在引文中间：保住机构与操作，被截断的引文只留已读出的前半句并标记", cut?.institution?.name === "示例大学财务处" && cut?.actions.length === 2 && cut?.actions[1]?.quote === "缴费后可在财务处网" && cut?.truncated === true, cut);
+  checkTrue("截断在引文中间：保住机构与读全的操作，被截断的那一项丢弃并标记", cut?.institution?.name === "示例大学财务处" && cut?.actions.length === 1 && cut?.actions[0]?.kind === "pay" && cut?.truncated === true, cut);
   const cutKey = parseNoticeReading('{"institution":{"name":"示例学校","quote":"示例学校 信息中心"},"actions":[],"printedUrls":[],"pressureCues":[],"notes');
   checkTrue("截断在键名上：悬空的键被去掉", cutKey?.institution?.name === "示例学校" && cutKey?.notes === "" && cutKey?.truncated === true, cutKey);
   const cutValue = parseNoticeReading('{"institution":null,"actions":[],"printedUrls":[],"pressureCues":[],"notes":');
@@ -149,8 +149,22 @@ check("不是 JSON：返回 null", parseNoticeReading("这张截图显示一个�
   const cutArray = parseNoticeReading('{"institution":null,"actions":[{"kind":"view","quote":"查看"},');
   checkTrue("截断在数组逗号后：数组正常闭合", cutArray?.actions.length === 1 && cutArray?.truncated === true, cutArray);
   const cutEsc = parseNoticeReading('{"institution":null,"actions":[],"printedUrls":[],"pressureCues":[],"notes":"图中写着 \\"请扫码');
-  checkTrue("截断在转义引号上：不因落单反斜杠而失败", cutEsc?.notes === '图中写着 "请扫码' && cutEsc?.truncated === true, cutEsc);
+  checkTrue("截断在转义引号上：不因落单反斜杠而失败，被截断的备注丢弃", cutEsc?.notes === "" && cutEsc?.truncated === true, cutEsc);
   check("已闭合但不是 JSON 的内容：不修复", parseNoticeReading('{"institution": xxx}'), null);
+  // 复验 2026-12-17 P2：只读到一半的值不能当成读到了——补上引号会把半截网址变成另一个看起来完整的网址。
+  // 引文写在网址前面时（模型不一定按提示词的键顺序输出），半截网址是原文的前缀，能通过引文核对
+  const cutUrl = parseNoticeReading('{"institution":{"name":"示例大学 信息化建设与管理办公室","quote":"示例大学 信息化建设与管理办公室"},"actions":[],"printedUrls":[{"quote":"详见 https://jw.example.edu.cn/","url":"https://jw.example.edu');
+  checkTrue("截断在网址中间（.edu.cn 只读到 .edu）：半截网址丢弃，不当成读到了", cutUrl?.printedUrls.length === 0 && cutUrl?.truncated === true && cutUrl?.institution?.name === "示例大学信息化建设与管理办公室", cutUrl);
+  const cutQuote = parseNoticeReading('{"institution":null,"actions":[],"printedUrls":[{"url":"https://jw.example.edu.cn/","quote":"详见 https://jw.exa');
+  checkTrue("网址读全、引文被截断：无法核实，整项丢弃", cutQuote?.printedUrls.length === 0 && cutQuote?.truncated === true, cutQuote);
+  const cutName = parseNoticeReading('{"institution":{"name":"示例大学 信息化');
+  checkTrue("机构名被截断：机构丢弃", cutName?.institution === null && cutName?.truncated === true, cutName);
+  const cutInstitutionQuote = parseNoticeReading('{"institution":{"name":"示例大学","quote":"示例大学 教');
+  checkTrue("机构名读全、引文被截断：机构丢弃", cutInstitutionQuote?.institution === null && cutInstitutionQuote?.truncated === true, cutInstitutionQuote);
+  const cutStringItem = parseNoticeReading('{"institution":null,"actions":[],"printedUrls":[],"pressureCues":["请于 12 月 31 日前');
+  checkTrue("数组里的字符串被截断：数组正常闭合", cutStringItem?.pressureCues.length === 0 && cutStringItem?.truncated === true, cutStringItem);
+  const cutSecondElement = parseNoticeReading('{"institution":null,"actions":[{"kind":"view","quote":"查看"},{"kind":"log');
+  checkTrue("数组里下一项刚开头就被截断：只留读全的那一项", cutSecondElement?.actions.length === 1 && cutSecondElement?.truncated === true, cutSecondElement);
 }
 check("是数组：返回 null", parseNoticeReading("[1,2]"), null);
 checkTrue("name 不在自己的引文里：机构丢弃", parseNoticeReading(JSON.stringify({ institution: { name: "清华大学", quote: "示例大学教务处" } }))?.institution === null);
@@ -438,6 +452,30 @@ console.log("== 审核 2026-12-16 复核：截断的读图答复");
   let step = 0;
   const cutThenGarbage = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => answer(step++ === 0 ? cutJson : "看不清") } }).result;
   checkTrue("第一次被截断、重试无法解析：退回截断的结果，不判失败；调用次数照实记两次", cutThenGarbage.ok && cutThenGarbage.reading.truncated === true && cutThenGarbage.attempts === 2, cutThenGarbage);
+
+  // 复验 2026-12-17 P2：半截的网址不能当成读到了；重试出错也不丢掉已读到的部分
+  // 正文印的官方网址是 https://www.chsi.com.cn/，引文写在前面、网址写在后面；网址在 .com 之后、.cn 之前被截断
+  const printedFirst = JSON.stringify({ ...CHSI_NOTICE, printedUrls: [{ quote: CHSI_NOTICE.printedUrls[0].quote, url: CHSI_NOTICE.printedUrls[0].url }] });
+  const cutPrintedJson = printedFirst.slice(0, printedFirst.lastIndexOf("https://www.chsi.com.cn/") + "https://www.chsi.com".length);
+  checkTrue("夹具自检：截断处后面本来还有 .cn/", cutPrintedJson.endsWith("https://www.chsi.com") && !cutPrintedJson.endsWith(".cn"), cutPrintedJson.slice(-60));
+  const plain = baseSnapshot({ url: "https://www.chsi.com.cn/" });
+  const uncutNotice = apply(plain, okOutcome(CHSI_NOTICE));
+  const kept = apply(plain, okOutcome(parseNoticeReading(cutPrintedJson) as NoticeReading));
+  const printedVerdict = (result: ReturnType<typeof apply>) => result.notice.comparisons.find((item) => item.aspect === "printed_url")?.verdict ?? "(没有网址比对)";
+  checkTrue("完整答复：网址一致、身份一致", uncutNotice.notice.status === "confirmed" && printedVerdict(uncutNotice) === "consistent", `${uncutNotice.notice.status} / ${printedVerdict(uncutNotice)}`);
+  checkTrue("半截的网址已丢弃：不做网址比对，身份照常核对为一致，不升为可疑", kept.notice.status === "confirmed" && printedVerdict(kept) === "(没有网址比对)" && kept.result.originalAssessment.risk === "no_significant_risk", `${kept.notice.status} / ${printedVerdict(kept)} / ${kept.result.originalAssessment.risk}`);
+  let attempt = 0;
+  const cutThenError = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => { attempt += 1; if (attempt === 1) return answer(cutPrintedJson); throw new Error("HTTP 502"); } } }).result;
+  checkTrue("第一次被截断、重试请求出错：保留已读到的部分，不判失败", cutThenError.ok && cutThenError.reading.truncated === true && cutThenError.reading.institution?.name?.startsWith("示例大学") === true && cutThenError.reading.printedUrls.length === 0 && cutThenError.attempts === 2, cutThenError);
+  const applied = apply(plain, cutThenError);
+  checkTrue("重试出错后保留的部分照常核对：身份一致、没有不符、核对步骤部分完成", applied.notice.status === "confirmed" && applied.result.originalAssessment.risk === "no_significant_risk" && applied.result.coverage.at(-1)?.state === "partial", applied.result.coverage.at(-1));
+  let hanging = 0;
+  const cutThenTimeout = await startNoticeReading({ pngBase64: "AAAA" }, { timeoutMs: 60, services: { readNotice: (_text, _png, opts) => { hanging += 1; if (hanging === 1) return Promise.resolve(answer(cutPrintedJson)); return new Promise((_resolve, reject) => { opts.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }); }); } } }).result;
+  checkTrue("第一次被截断、重试超时：同样保留已读到的部分", cutThenTimeout.ok && cutThenTimeout.reading.truncated === true && cutThenTimeout.attempts === 2, cutThenTimeout);
+  const cutFirstThenCancel = startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: (_text, _png, opts) => { hanging += 1; if (hanging % 2 === 1) return Promise.resolve(answer(cutJson)); return new Promise((_resolve, reject) => { opts.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }); }); } } });
+  setTimeout(() => cutFirstThenCancel.cancel(), 5);
+  const cancelledAfterCut = await cutFirstThenCancel.result;
+  checkTrue("检测被取消：即使读过截断的答复也算中止", !cancelledAfterCut.ok && cancelledAfterCut.reason === "检测已取消或结束，读图随之中止", cancelledAfterCut);
 }
 
 console.log("== 审核 2026-12-16 复核：页面没有打开时，入口归属不等于落地一致");

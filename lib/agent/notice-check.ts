@@ -228,6 +228,9 @@ export function startNoticeReading(
             : controller.signal.aborted
               ? "检测已取消或结束，读图随之中止"
               : `读图请求失败：${clip(errMsg(error).replace(/[\r\n\t]+/g, " "), REASON_LIMIT)}`;
+          // 上一次读到过被截断的答复，这次重试出错或超时：保留已经读到的部分（带截断标记，规则层只按读全的字段裁决），
+          // 不因为重试失败就把读到的内容整个丢掉。检测本身被取消时不必，这一步的结果不会再被使用
+          if (truncatedReading && !(controller.signal.aborted && !timedOut)) return { ok: true, reading: truncatedReading, attempts, model };
           return { ok: false, reason, attempts, model };
         }
         model = answer.model ?? model;
