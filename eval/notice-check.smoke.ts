@@ -558,6 +558,46 @@ console.log("== 复审 2026-12-17 P2：带端口的裸域名也能比对");
   check("端口不是数字：有无协议头都无法对照", printed({ ...CHSI_NOTICE, printedUrls: [{ url: "portal.school-b.edu.cn:abc/", quote: "详见 portal.school-b.edu.cn:abc/" }] }), printed({ ...CHSI_NOTICE, printedUrls: [{ url: "https://portal.school-b.edu.cn:abc/", quote: "详见 https://portal.school-b.edu.cn:abc/" }] }));
 }
 
+console.log("== 复审 2026-12-17 P3：截断恢复遇到冒号前的空白");
+{
+  const answer = (content: string) => ({ content, toolCalls: [], model: "fixture-vision" });
+  const head = (notesSep: string) => `{"institution":{"name":"示例大学","quote":"示例大学 信息化建设与管理办公室"},"actions":[{"kind":"login","quote":"请扫码登录校园统一认证"}],${notesSep}`;
+  // 备注写了一半被截断；键与冒号之间、冒号之后夹着 JSON 允许的空白。各种写法的结果必须相同
+  for (const [label, sep] of [
+    ["没有空白", '"notes": "'],
+    ["冒号前有空格", '"notes" : "'],
+    ["冒号前换行", '"notes"\n: "'],
+    ["冒号后换行", '"notes" :\n"'],
+    ["冒号两侧是制表符", '"notes"\t:\t"'],
+    ["冒号前两个空格、后两个空格", '"notes"  :  "'],
+  ] as const) {
+    const reading = parseNoticeReading(`${head(sep)}图中还有一`);
+    checkTrue(`备注截断（${label}）：机构与操作保留、备注丢弃、标记截断`, reading?.institution?.name === "示例大学" && reading.actions.length === 1 && reading.notes === "" && reading.truncated === true, reading);
+  }
+  // 半截的网址同样丢弃，不能当成读到了
+  const urlCut = parseNoticeReading('{"institution":{"name":"示例大学","quote":"示例大学"},"printedUrls":[{"quote":"官方网址：https://www.chsi.com.cn/","url" : "https://www.chsi.com');
+  checkTrue("网址截断（冒号前有空格）：半截网址丢弃", urlCut?.printedUrls.length === 0 && urlCut.truncated === true && urlCut.institution?.name === "示例大学", urlCut);
+  // 值还没开始写就被截断（冒号之后只有空白）
+  const valueNotStarted = parseNoticeReading('{"institution":{"name":"示例大学","quote":"示例大学"},"actions":[], "notes" : ');
+  checkTrue("备注还没开始写就截断：前面读到的保留，不标记截断以外的内容", valueNotStarted?.institution?.name === "示例大学" && valueNotStarted.actions.length === 0, valueNotStarted);
+
+  // 读图任务：第一次这样被截断、重试请求出错 → 保留已经读到的部分
+  const cutNotes = `${JSON.stringify({ ...CHSI_NOTICE, notes: undefined }).slice(0, -1)},"notes" : "图中还有一个教务处二维码`;
+  checkTrue("夹具自检：答复在备注半截处断开", cutNotes.endsWith('二维码') && !cutNotes.endsWith('"'), cutNotes.slice(-40));
+  let attempt = 0;
+  const outcome = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => { attempt += 1; if (attempt === 1) return answer(cutNotes); throw new Error("HTTP 502"); } } }).result;
+  checkTrue("第一次被截断（冒号前有空格）、重试请求出错：保留已读到的部分，不判失败", outcome.ok && outcome.reading.truncated === true && outcome.reading.institution?.name?.startsWith("示例大学") === true && outcome.reading.actions.length === 1 && outcome.reading.notes === "" && outcome.attempts === 2, outcome);
+  const applied = apply(baseSnapshot({ url: "https://www.chsi.com.cn/", passwordForm: true }), outcome);
+  checkTrue("保留下来的部分照常核对：身份一致、行为相符、风险不变", applied.notice.status === "confirmed" && applied.result.originalAssessment.risk === "no_significant_risk", `${applied.notice.status} / ${applied.result.originalAssessment.risk}`);
+  check("核对步骤只标为部分完成", applied.result.coverage.at(-1)?.state, "partial");
+  checkTrue("追加后的快照通过校验", hardErrors(applied.result).length === 0, hardErrors(applied.result));
+  // 重试拿到完整答复：用完整的
+  const complete = JSON.stringify({ ...CHSI_NOTICE, notes: "图中还有一个教务处二维码" });
+  let turn = 0;
+  const retried = await startNoticeReading({ pngBase64: "AAAA" }, { services: { readNotice: async () => answer(turn++ === 0 ? cutNotes : complete) } }).result;
+  checkTrue("重试拿到完整答复：用完整的，不再标记截断", retried.ok && retried.reading.truncated !== true && retried.reading.notes === "图中还有一个教务处二维码" && retried.attempts === 2, retried);
+}
+
 console.log(`${pass} 项通过，${fail} 项失败`);
 console.log(fail === 0 ? "ALL-PASS" : "FAIL");
 process.exit(fail === 0 ? 0 : 1);

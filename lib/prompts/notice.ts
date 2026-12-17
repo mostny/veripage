@@ -155,8 +155,11 @@ function repairTruncatedJson(text: string): string | undefined {
   if (inString) {
     body = text.slice(0, stringStart).replace(/\s+$/, "");
     open = openAtStringStart;
+    // 去掉悬空的「"键":」。键与冒号之间可以有 JSON 允许的空白（「"notes" : "」）：
+    // 去掉冒号后要先把尾部空白清掉再找键名，否则整段修不好，连前面读全的机构也一起丢掉
+    // （复审 2026-12-17 P3）
     if (body.endsWith(":")) {
-      body = body.slice(0, -1);
+      body = body.slice(0, -1).replace(/\s+$/, "");
       const key = /"[^"\\]*(?:\\.[^"\\]*)*"$/.exec(body);
       if (!key) return undefined;
       body = body.slice(0, key.index);
