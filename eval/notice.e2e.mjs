@@ -14,7 +14,8 @@
  *   4. 自动存为本机案例 → 案例详情仍能看通知核对与原图 → 导出案例包 → 改号后导入，核对记录仍在；
  *   5. 反例：没有二维码、二维码不是网页链接、不支持的图片格式、超大图片缩放、手动输入链接不沿用截图；
  *   6. 连续选图：先选的大图更晚完成时，不能覆盖后选的那张（预览、二维码、上传的 PNG 三者同源）；
- *      重置之后，在途的旧任务不能把预览或送检按钮带回来。二维码定位框要真的画出三个角（审核 2026-12-16）；
+ *      重置之后，在途的旧任务不能把预览或送检按钮带回来。二维码定位框要真的画出三个角（审核 2026-12-16），
+ *      并且在屏幕坐标上与图片的实际边界重合，横图也不例外（复验 2026-12-17）；
  *   7.（可选）设置 VERIPAGE_NOTICE_CASE_PACKAGE=<案例包路径> 时，把 build-case-packages.mjs 从评测批次打出的
  *      评审案例包经真实入口导入一次：导入门禁含浏览器内的 PNG 解码，生成脚本自己替代不了这一步。
  */
@@ -185,6 +186,24 @@ try {
   const pick = async (target, file) => {
     await pickerOf(target).setInputFiles(file);
   };
+  /** 预览图与定位图层在屏幕上的位置，以及三个定位角的屏幕坐标（复验 2026-12-17 P3：定位图层要与图片实际边界重合） */
+  const overlayBoxes = (target) => target.evaluate(() => {
+    const image = document.querySelector('img[alt="用户选择的通知截图预览"]');
+    const polygon = document.querySelector('[data-testid="notice-qr-corners"]');
+    const box = (node) => { const rect = node.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }; };
+    const matrix = polygon.getScreenCTM();
+    // 右格（识别结果与按钮）的高度：它比图片高时，左格最容易被网格默认的拉伸带高
+    const right = image.parentElement.parentElement.children[1];
+    return {
+      landscape: image.naturalWidth > image.naturalHeight,
+      image: box(image),
+      layer: box(polygon.ownerSVGElement),
+      right: right ? box(right) : null,
+      corners: Array.from({ length: polygon.points.numberOfItems }, (_, index) => { const point = polygon.points.getItem(index); const screen = new DOMPoint(point.x, point.y).matrixTransform(matrix); return { x: screen.x, y: screen.y }; }),
+    };
+  });
+  const sameBox = (a, b) => ["x", "y", "width", "height"].every((key) => Math.abs(a[key] - b[key]) <= 1);
+  const inside = (point, box) => point.x >= box.x - 1 && point.x <= box.x + box.width + 1 && point.y >= box.y - 1 && point.y <= box.y + box.height + 1;
 
   // --- 1. 首页：选图 → 本机解码 → 预览；确认之前不发请求 ------------------------------------
   {
@@ -206,6 +225,49 @@ try {
     check("预览图上标出了二维码的三个定位角", corners === 3, corners);
     check("确认前写明截图将随链接提交", (await home.getByText("点击核验后，截图会随链接一起提交", { exact: false }).count()) === 1);
     void connected;
+
+    // 横图（复验 2026-12-17 P3）：桌面宽度下左格原本被拉伸到与右格同高，预览只有 80 px 高、定位图层却有 176 px，
+    // 定位角整体偏移。在页面里用 canvas 把竖版样图缩放后放到一张宽画布的左侧，右侧补白并写一行说明
+    const landscapeFile = join(outputDirectory, "landscape.png");
+    const landscapeDataUrl = await home.evaluate(async (source) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 2400;
+      canvas.height = 1000;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, 648, 1000);
+      context.fillStyle = "#1f2937";
+      context.font = "48px sans-serif";
+      context.fillText("关于开展本学期学籍信息核对工作的通知", 760, 520);
+      return canvas.toDataURL("image/png");
+    }, `data:image/png;base64,${noticePng.toString("base64")}`);
+    await writeFile(landscapeFile, Buffer.from(landscapeDataUrl.split(",")[1], "base64"));
+    await home.getByRole("button", { name: "换一张", exact: true }).click();
+    await home.getByRole("button", { name: /选择通知截图，或把图片拖到这里/ }).waitFor();
+    await pick(home, landscapeFile);
+    await status.waitFor({ timeout: 20_000 });
+    check("横图：仍能解码出同一个链接", (await status.getByText(NOTICE_URL, { exact: true }).count()) === 1);
+    await home.waitForFunction(() => { const image = document.querySelector('img[alt="用户选择的通知截图预览"]'); return image?.complete && image.naturalWidth > 0; }, null, { timeout: 10_000 });
+    const wide = await overlayBoxes(home);
+    check("横图：预览是横向的，高度不到右格的一半", wide.landscape && wide.image.height < 100, { image: wide.image, layer: wide.layer });
+    check("横图：定位图层与图片实际边界同位置、同宽高", sameBox(wide.image, wide.layer), wide);
+    check("横图：三个定位角都落在图片范围内", wide.corners.length === 3 && wide.corners.every((corner) => inside(corner, wide.image)), wide.corners);
+
+    // 长说明：二维码里的链接很长，右格被撑得比左边的方图高，左格同样不能被拉伸
+    const longUrlFile = join(outputDirectory, "long-url.png");
+    await writeFile(longUrlFile, await QRCode.toBuffer(`${NOTICE_URL}?redirect_uri=${"a".repeat(320)}`, { type: "png", width: 1400, margin: 2 }));
+    await home.getByRole("button", { name: "换一张", exact: true }).click();
+    await home.getByRole("button", { name: /选择通知截图，或把图片拖到这里/ }).waitFor();
+    await pick(home, longUrlFile);
+    await status.waitFor({ timeout: 20_000 });
+    const tall = await overlayBoxes(home);
+    check("长说明：右格被长链接撑高，超过左边的方图", tall.image.width === tall.image.height && tall.right && tall.right.height > tall.image.height + 40, { image: tall.image, right: tall.right });
+    check("长说明：定位图层仍与图片实际边界同位置、同宽高", sameBox(tall.image, tall.layer), tall);
+    check("长说明：三个定位角都落在图片范围内", tall.corners.length === 3 && tall.corners.every((corner) => inside(corner, tall.image)), tall.corners);
     await home.close();
   }
 
@@ -236,6 +298,12 @@ try {
       corners.points,
     );
     check("定位框在截图下半部居中", corners.count === 3 && y1 > 35 && y3 < 95 && x1 > 15 && x2 < 85, corners.points);
+    {
+      // 屏幕坐标上再核一次：定位图层与竖版样图的实际边界重合，三个角都落在图片里
+      const portrait = await overlayBoxes(scanPage);
+      check("竖图：定位图层与图片实际边界同位置、同宽高", sameBox(portrait.image, portrait.layer), portrait);
+      check("竖图：三个定位角都落在图片范围内", portrait.corners.length === 3 && portrait.corners.every((corner) => inside(corner, portrait.image)), portrait.corners);
+    }
     await scanPage.getByRole("button", { name: "核验这个二维码链接" }).click();
     const connection = await connected;
 

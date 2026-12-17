@@ -168,7 +168,9 @@ export function NoticeImport() {
       {phase.kind === "error" && <p role="alert" className="mt-2 text-sm text-red-600">{phase.message}</p>}
 
       {image && previewUrl && (
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+        // 两列顶端对齐：不写的话左格会被拉伸到与右格同高，定位图层（铺满左格）就比横图高出一段，
+        // 三个定位角整体下移（复验 2026-12-17 P3）
+        <div className="mt-3 grid grid-cols-1 items-start gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
           <div className="relative overflow-hidden rounded-lg border border-line bg-slate-50">
             {/* 预览图：用户自己的截图，对象 URL 只在本页有效 */}
             {/* eslint-disable-next-line @next/next/no-img-element -- 本地对象 URL，不能也不该走服务端图片优化器 */}
