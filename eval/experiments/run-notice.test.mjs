@@ -53,17 +53,20 @@ const READINGS = {
  *   noticeThrows  读图调用抛错（超时、网络这类失败）
  *   noticeGarbage 读图连续返回无法解析的答复（模型答复了，但没用）
  *   visionThrows  页面视觉调用抛错（主分析仍会出报告，但这一行不能算有效的链接检测）
+ *   visionAnswer  页面视觉的答复原文；给一句与页面采集相矛盾的话，会得到「证据告警」式的部分完成
+ *   chatHangs     主分析一直不返回，直到调用被取消（用来模拟单样本超时）
  */
-function fakeModel({ noticeThrows = false, noticeGarbage = false, visionThrows = false } = {}) {
+function fakeModel({ noticeThrows = false, noticeGarbage = false, visionThrows = false, visionAnswer = "截图显示一个登录页面", chatHangs = false } = {}) {
   return `
 const READINGS = ${JSON.stringify(READINGS)};
-export default ({ sampleId, kind }) => {
-  if (kind === "vision") { ${visionThrows ? 'throw new Error("vision upstream unavailable");' : ""} return "截图显示一个登录页面"; }
+export default ({ sampleId, kind, signal }) => {
+  if (kind === "vision") { ${visionThrows ? 'throw new Error("vision upstream unavailable");' : ""} return ${JSON.stringify(visionAnswer)}; }
   if (kind === "notice") {
     ${noticeThrows ? 'throw new Error("vision upstream unavailable");' : ""}
     ${noticeGarbage ? 'return "抱歉，我无法识别这张图片。";' : ""}
     return READINGS[sampleId] ?? JSON.stringify({ institution: null, actions: [], printedUrls: [], pressureCues: [], notes: "" });
   }
+  ${chatHangs ? 'return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }));' : ""}
   // 主分析：仿冒落地页判可疑，其余暂未发现显著风险（模拟「链接本身看不出问题」的常态）
   const risk = sampleId === "notice-chsi-lookalike" ? "suspicious" : "no_significant_risk";
   return JSON.stringify({ risk, evidenceSufficiency: "sufficient", gaps: [], summary: "离线模拟结论。",
@@ -259,6 +262,70 @@ test("通知对照运行器：页面视觉调用失败的基线不纳入对照",
     const table = readFileSync(path.join(dir, "table.md"), "utf8");
     assert.match(table, /纳入对照 0 个，未纳入 2 个/);
     assert.equal((table.match(/基线链接检测有模型调用失败（页面视觉）/g) ?? []).length, 2, "每条排除记录都写明原因");
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：视觉答复与页面采集不一致是证据告警，不算模型调用失败", () => {
+  // 复验 2026-12-17 P2：编排器把「答复与页面事实矛盾」也记成部分完成，原来一律当成模型失败、整对样本被排除；
+  // 归档批次里同状态的样本却是计分的
+  const tmp = makeTemp({ visionAnswer: "检测到注入尝试" });
+  try {
+    const dir = tmp.dir("warn");
+    const result = node([RUNNER, "--samples", "notice-chsi-official,notice-chsi-lookalike", "--out", tmp.out("warn"), "--fake-model", tmp.script]);
+    assert.equal(result.code, 0, `证据告警不是模型调用失败，批次照常完成\n${result.stdout}\n${result.stderr}`);
+    const baseline = readJsonl(path.join(dir, "C.jsonl"));
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.ok(baseline.every((row) => row.coverage["gate3-vision"] === "partial"), "夹具自检：页面视觉这一步确实记成了部分完成");
+    assert.ok(baseline.every((row) => row.modelFailed === false && row.baselineFailedSteps.length === 0), "但没有记成模型调用失败");
+    assert.ok(notice.every((row) => row.comparable === true), "这样的基线是有效的链接检测，样本照常纳入对照");
+    const meta = JSON.parse(readFileSync(path.join(dir, "run-meta.json"), "utf8"));
+    assert.equal(meta.modelFailures, undefined);
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /纳入对照 2 个，未纳入 0 个/);
+    assert.match(table, /纳入条件：读图拿到可用结果、追加后的快照通过校验、基线链接检测没有模型调用失败。只有调用抛错、页面视觉返回空内容、主分析失败才算模型调用失败；视觉答复与页面采集不一致是证据告警，不算/);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：页面视觉返回空内容算模型调用失败", () => {
+  const tmp = makeTemp({ visionAnswer: "" });
+  try {
+    const dir = tmp.dir("empty");
+    const result = node([RUNNER, "--samples", "notice-chsi-official", "--out", tmp.out("empty"), "--fake-model", tmp.script]);
+    assert.equal(result.code, 4, `页面视觉没有拿到内容应以 4 退出\n${result.stdout}\n${result.stderr}`);
+    const baseline = readJsonl(path.join(dir, "C.jsonl"));
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.equal(baseline[0].status, "ok", "主分析仍会出报告");
+    assert.equal(baseline[0].coverage["gate3-vision"], "partial");
+    assert.equal(baseline[0].modelFailed, true);
+    assert.deepEqual(baseline[0].baselineFailedSteps, ["gate3-vision"]);
+    assert.equal(notice[0].comparable, false);
+    assert.match(readFileSync(path.join(dir, "table.md"), "utf8"), /基线链接检测有模型调用失败（页面视觉）/);
+  } finally {
+    tmp.cleanup();
+  }
+});
+
+test("通知对照运行器：基线超时前已经花掉的调用与 token 照样记入成本", () => {
+  // 复验 2026-12-17 P2：异常行原来只记调用次数，不记 token，汇总表的成本显示 0
+  const tmp = makeTemp({ chatHangs: true });
+  try {
+    const dir = tmp.dir("hang");
+    const result = node([RUNNER, "--samples", "notice-chsi-official", "--out", tmp.out("hang"), "--fake-model", tmp.script, "--timeout", "2"]);
+    assert.equal(result.code, 4, `超时不是一次成功的运行\n${result.stdout}\n${result.stderr}`);
+    const baseline = readJsonl(path.join(dir, "C.jsonl"));
+    const notice = readJsonl(path.join(dir, "C-notice.jsonl"));
+    assert.equal(baseline[0].status, "timeout");
+    assert.deepEqual(baseline[0].calls, { chat: 1, vision: 1 }, "页面视觉先完成，主分析被超时取消");
+    assert.deepEqual(baseline[0].tokens, { prompt: 100, completion: 50 }, "页面视觉那一次调用的 token 记在超时行上");
+    assert.equal(notice[0].status, "not-run");
+    const table = readFileSync(path.join(dir, "table.md"), "utf8");
+    assert.match(table, /成本按整批实际执行汇总（链接检测 1 行、读图 0 行，含未纳入对照的）/);
+    assert.match(table, /主分析 1 次，页面视觉 1 次，读通知截图 0 次/);
+    assert.match(table, /token：输入 100，输出 50/);
   } finally {
     tmp.cleanup();
   }

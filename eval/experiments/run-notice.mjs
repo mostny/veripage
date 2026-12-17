@@ -43,6 +43,17 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");
 const ANALYZER_STEP = "gate3-analyzer";
 const VISION_STEP = "gate3-vision";
+/**
+ * 页面视觉这一步算不算「模型调用失败」。各状态的来源见 lib/agent/orchestrator.ts 闸门③的视觉段：
+ * 调用抛错记成 skipped（原因以「视觉核验失败」开头）；返回空内容记成 partial；
+ * 答复与页面采集不一致也记成 partial，但那是收到答复之后的证据告警，不是调用失败。
+ * 「未采集到整页截图」的 skipped 是取证缺口。
+ */
+function visionCallFailed(step) {
+  if (step.state === "failed") return true;
+  if (step.state === "skipped") return !step.reason?.startsWith("未采集到整页截图");
+  return step.state === "partial" && String(step.reason ?? "").includes("空内容");
+}
 const BASELINE_GROUP = "C";
 const NOTICE_GROUP = "C-notice";
 const DEFAULT_BUDGET = { text: 40, vision: 40, notice: 40 };
@@ -58,8 +69,8 @@ const usage = `用法：node --env-file=.env eval/experiments/run-notice.mjs --o
   --max-tokens N        覆盖模型的输出 token 上限
   --timeout 秒          单样本链接检测与读图的时限（默认 180）
   --overwrite           目标产物已存在时允许覆盖（raw/、snapshots/、case-packages/ 一并重建）
-  --fake-model 脚本.mjs  离线试跑：脚本默认导出 ({ sampleId, kind, turn, prompt }) => string，
-                        kind 为 "chat"（主分析）、"vision"（页面视觉）、"notice"（读通知截图）`;
+  --fake-model 脚本.mjs  离线试跑：脚本默认导出 ({ sampleId, kind, turn, prompt, signal }) => string，
+                        kind 为 "chat"（主分析）、"vision"（页面视觉）、"notice"（读通知截图）；signal 是本次调用的取消信号`;
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const rel = (file) => path.relative(REPO_ROOT, file).split(path.sep).join("/");
@@ -249,8 +260,9 @@ function noteUsage(res) {
 function noteModelFailure(kind, err) {
   modelFailures.push({ sampleId: currentRun.sampleId, kind, message: err instanceof Error ? err.message : String(err) });
 }
-const fakeResult = (kind, turn, prompt) => ({
-  content: fakeReply({ ...currentRun, kind, turn, prompt }),
+/** 假模型的一次调用。回复脚本可以返回 Promise（例如一直等到调用被取消） */
+const fakeResult = async (kind, turn, prompt, opts = {}) => ({
+  content: await fakeReply({ ...currentRun, kind, turn, prompt, signal: opts.signal }),
   toolCalls: [],
   finishReason: "stop",
   usage: { promptTokens: 100, completionTokens: 50 },
@@ -262,7 +274,7 @@ async function countedChat(messages, opts = {}, turn) {
   counters.text += 1;
   let res;
   try {
-    res = fakeReply ? fakeResult("chat", turn, String(messages.at(-1)?.content ?? "")) : await realChat(messages, opts);
+    res = fakeReply ? await fakeResult("chat", turn, String(messages.at(-1)?.content ?? ""), opts) : await realChat(messages, opts);
   } catch (err) {
     noteModelFailure("chat", err);
     throw err;
@@ -275,7 +287,7 @@ async function countedVisionChat(prompt, imageBase64, opts = {}) {
   counters.vision += 1;
   let res;
   try {
-    res = fakeReply ? fakeResult("vision", 1, prompt) : await realVisionChat(prompt, imageBase64, opts);
+    res = fakeReply ? await fakeResult("vision", 1, prompt, opts) : await realVisionChat(prompt, imageBase64, opts);
   } catch (err) {
     noteModelFailure("vision", err);
     throw err;
@@ -291,7 +303,7 @@ async function countedReadNotice(prompt, imageBase64, opts = {}) {
   noteBudget("notice");
   counters.notice += 1;
   const res = fakeReply
-    ? fakeResult("notice", counters.notice, prompt)
+    ? await fakeResult("notice", counters.notice, prompt, opts)
     : await realVisionChat(prompt, imageBase64, { ...opts, maxTokens: maxTokens ?? NOTICE_MAX_TOKENS });
   noteUsage(res);
   return res;
@@ -431,11 +443,21 @@ for (const entry of selection) {
     clearTimeout(timer);
     const snapshotRef = persistSnapshot(snapshot, `${entry.id}-${BASELINE_GROUP}`);
     // 页面视觉和主分析分别记：页面视觉没有拿到结果时主分析仍可能出报告，但这一行不能当作一次有效的链接检测。
-    // 编排器把页面视觉的调用失败记成 skipped（原因以「视觉核验失败」开头），不是 failed；
-    // 只有「未采集到整页截图」那种 skipped 是取证缺口，不算模型失败
+    // 算「模型调用失败」的只有三类：调用抛错（编排器把页面视觉的调用失败记成 skipped，原因以「视觉核验失败」开头）、
+    // 页面视觉返回空内容（记成 partial）、主分析失败。「未采集到整页截图」是取证缺口，不算。
+    // 视觉答复与页面采集不一致也记成 partial，但那是收到答复之后的证据告警，不是调用失败，不能据此排除样本
+    // （复验 2026-12-17 P2：原来把所有 partial 都当成失败，归档里同状态的样本却是计分的）
     const baselineFailedSteps = snapshot.coverage
-      .filter((step) => step.step === ANALYZER_STEP ? step.state === "failed" : step.step === VISION_STEP && (step.state === "failed" || step.state === "partial" || (step.state === "skipped" && !step.reason?.startsWith("未采集到整页截图"))))
+      .filter((step) => step.step === ANALYZER_STEP ? step.state === "failed" : step.step === VISION_STEP && visionCallFailed(step))
       .map((step) => step.step);
+    // 模型答复了却没有给出可用内容（页面视觉返回空、主分析两轮都解析不了）时没有异常可接，
+    // 这里补记一次模型调用失败：整批才会以非零状态退出，不会被当成一次成功的运行
+    for (const step of baselineFailedSteps) {
+      const kind = step === VISION_STEP ? "vision" : "chat";
+      if (!modelFailures.some((item) => item.sampleId === entry.id && item.kind === kind)) {
+        modelFailures.push({ sampleId: entry.id, kind, message: step === VISION_STEP ? "页面视觉返回空内容" : "主分析未给出可用判断" });
+      }
+    }
     const row = {
       ...base,
       group: BASELINE_GROUP,
@@ -459,6 +481,8 @@ for (const entry of selection) {
       ...base, group: BASELINE_GROUP, status: timedOut ? "timeout" : "error", error: message,
       latencyMs: { collection: collectionMs, vision: visionMs, group: Date.now() - started },
       calls: { chat: calls.length, vision: counters.vision - before.vision },
+      // 超时或出错之前已经花掉的 token 照样记下：成本按整批实际执行汇总，汇总表读的就是这两个字段
+      tokens: { prompt: counters.promptTokens - before.promptTokens, completion: counters.completionTokens - before.completionTokens },
       rawIndex: calls.map((call, index) => persistRaw(`${entry.id}-${BASELINE_GROUP}-${index + 1}`, call)),
     });
     // 基线没有产出报告：蓝图组没有可追加的快照，如实记下，不单独跑

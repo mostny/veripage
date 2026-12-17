@@ -6,7 +6,9 @@
  * 口径（docs/innovation-blueprint.md「同批样本对照评测」）：
  *   - 样本单位是「通知截图 + 二维码链接」，类别按这一对的整体性质划分，不是按落地页单独划分：
  *     official / third-party 是正常样本，lookalike / contradiction 是模拟仿冒，incomplete 是取证不足；
- *   - 只有「读图完成、追加后快照通过校验、基线没有模型失败」的行才纳入统计，其余逐条列在「未纳入对照」；
+ *   - 只有「读图完成、追加后快照通过校验、基线没有模型调用失败」的行才纳入统计，其余逐条列在「未纳入对照」；
+ *     模型调用失败指调用抛错、页面视觉返回空内容、主分析失败（由运行器判定并记在基线行上），
+ *     视觉答复与页面采集不一致是证据告警，不算；
  *   - 离线模拟批次（run-meta.models.mode=fake）在表头标明，不能作为成绩引用。
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -185,6 +187,7 @@ export function renderNoticeTable({ meta, rows, stats }) {
   lines.push(`- 应用：\`${meta?.app?.gitSha ?? "未知"}\`（${meta?.app?.dirty ? "含未提交改动" : "工作区干净"}）；提示词 ${meta?.versions?.prompt ?? "未知"} · 通知读图 ${meta?.versions?.noticePrompt ?? "未知"} · 知识库 ${meta?.versions?.knowledge ?? "未知"}`);
   lines.push(`- 模型：文本 ${meta?.models?.text ?? "未知"} / 视觉 ${meta?.models?.vision ?? "未知"}；模式：${fake ? "离线模拟" : "真实调用"}${meta?.models?.returned?.length ? `；上游返回 ${meta.models.returned.join(", ")}` : ""}`);
   lines.push(`- 样本：${stats.total} 个「通知截图 + 二维码链接」；纳入对照 ${stats.included} 个，未纳入 ${stats.excluded} 个`);
+  lines.push(`- 纳入条件：读图拿到可用结果、追加后的快照通过校验、基线链接检测没有模型调用失败。只有调用抛错、页面视觉返回空内容、主分析失败才算模型调用失败；视觉答复与页面采集不一致是证据告警，不算。未纳入的行在逐样本表里写明原因`);
   lines.push(`- 基线组 ${NOTICE_BASELINE_GROUP} 只收到链接；蓝图组 ${NOTICE_GROUP} 在同一份链接检测结果上追加通知核对（读一次通知截图 + 规则对照）。`);
   lines.push("");
   lines.push("## 主表");
