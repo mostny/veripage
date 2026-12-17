@@ -14,6 +14,8 @@
  *   - 通知的发出机构与落地域名的归属可以不同（学校通知学生去学信网查学籍），
  *     所以「落地域名登记在别的机构名下」只算待核实，不算不符。
  */
+import { parse as parsePublicSuffix } from "psl";
+
 import type { CaseSnapshot, EvidenceItem, Finding, RiskLevel, StepState } from "../evidence/types.ts";
 import { validateSnapshot } from "../evidence/validate.ts";
 import { visionChat, type ChatOptions, type ChatResult } from "../models.ts";
@@ -49,6 +51,8 @@ export const NOTICE_READING_TIMEOUT_MS = 60_000;
 const MAX_READING_ATTEMPTS = 2;
 const EXCERPT_LIMIT = 1200;
 const REASON_LIMIT = 160;
+/** IPv4 点分写法的主机名：不是域名，不查公共后缀列表 */
+const IPV4_LITERAL = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 const RISK_LABEL: Record<RiskLevel, string> = {
   high: "高风险",
@@ -126,14 +130,14 @@ function hostOf(url: string | null | undefined): string | null {
 /**
  * 通知正文印的网址 → 主机名。正文常只印域名而不带协议头（「www.chsi.com.cn」），
  * 直接解析会失败而被当成「无法对照」，本该判不符的就漏掉了：这里补上协议头再解析。
+ * 主机名里可以有非 ASCII 字符（国际化域名，「学信网.中国」），有无协议头的判定必须一致。
+ * 只认后缀在公共后缀列表里的域名（com、cn、中国……）：一句话里的「教务处.通知」不会被当成域名。
  * 只用于比对，展示和引文仍用模型读出的原文。
  */
 function printedHostOf(value: string): string | null {
-  const direct = hostOf(value);
-  if (direct) return direct;
   const bare = value.trim().replace(/^\/+/, "").replace(/[。，；、）」』】\s]+$/, "");
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#].*)?$/i.test(bare)) return null;
-  return hostOf(`https://${bare}`);
+  const host = hostOf(value) ?? (/^[^\s/:?#@]+(\.[^\s/:?#@]+)+(:\d+)?([/?#].*)?$/.test(bare) ? hostOf(`https://${bare}`) : null);
+  return host && (IPV4_LITERAL.test(host) || parsePublicSuffix(host)?.listed === true) ? host : null;
 }
 
 function uniqueId(base: string, taken: Set<string>): string {

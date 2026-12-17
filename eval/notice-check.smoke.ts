@@ -478,6 +478,22 @@ console.log("== 复验 2026-12-17 P2：页面没有打开时，正文网址与�
   check("确证不符：升为可疑", confirmed.result.originalAssessment.risk, "suspicious");
 }
 
+console.log("== 复验 2026-12-17 P3：裸的中文域名也能比对");
+{
+  const lookalike = baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", passwordForm: true });
+  // 只看网址这一项：夹具带密码框、通知要求登录，另有一条「行为相符」
+  const verdicts = (reading: NoticeReading) => apply(lookalike, okOutcome(reading)).notice.comparisons.filter((item) => item.aspect === "printed_url").map((item) => item.verdict);
+  const idn = verdicts({ ...CHSI_NOTICE, printedUrls: [{ url: "示例大学.中国", quote: "官方网址：示例大学.中国" }] });
+  check("裸的中文域名：能解析并比对", idn, ["inconsistent"]);
+  check("中文域名有无协议头的判定相同", idn, verdicts({ ...CHSI_NOTICE, printedUrls: [{ url: "https://示例大学.中国/", quote: "官方网址：https://示例大学.中国/" }] }));
+  check("中文标签配 ASCII 后缀：同样能比对", verdicts({ ...CHSI_NOTICE, printedUrls: [{ url: "学信网.com", quote: "官方网址：学信网.com" }] }), ["inconsistent"]);
+  checkTrue("比对说明里保留正文原文", apply(lookalike, okOutcome({ ...CHSI_NOTICE, printedUrls: [{ url: "示例大学.中国", quote: "官方网址：示例大学.中国" }] })).notice.comparisons[0]?.statement.includes("示例大学.中国") === true);
+  // 不像域名的不当成域名：后缀不在公共后缀列表里、只有一个标签
+  check("后缀不在公共后缀列表里：无法对照", verdicts({ ...CHSI_NOTICE, printedUrls: [{ url: "教务处.通知", quote: "详见 教务处.通知" }] }), ["not_comparable"]);
+  check("只有一个标签的主机名（带协议头）：无法对照", verdicts({ ...CHSI_NOTICE, printedUrls: [{ url: "https://校内通知", quote: "详见 https://校内通知" }] }), ["not_comparable"]);
+  check("IP 地址的网址仍能比对", verdicts({ ...CHSI_NOTICE, printedUrls: [{ url: "https://1.2.3.4/", quote: "详见 https://1.2.3.4/" }] }), ["inconsistent"]);
+}
+
 console.log(`${pass} 项通过，${fail} 项失败`);
 console.log(fail === 0 ? "ALL-PASS" : "FAIL");
 process.exit(fail === 0 ? 0 : 1);
