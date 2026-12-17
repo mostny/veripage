@@ -55,26 +55,40 @@ const MAX_CUE_DISTANCE = 12;
  * （「未见输入框以及密码框」里的「以」会被当成别的字，打断了并列）。
  */
 const CONNECTOR = /[和与及、以或跟同]/g;
+/**
+ * 转折词：前面的否定到这里为止，后面是新的一句（「未见表单和按钮但页面有验证码」里的验证码
+ * 是被肯定的那一项）。中间有没有连接词都一样，否定不能跨过转折管到后面（复审 2026-12-17 P2）。
+ */
+const ADVERSATIVE = /但是|不过|然而|可是|反而|而是|但|却|而/;
+/**
+ * 肯定的谓语。并列项是名词短语，连接词之后出现这些词说明并列已经结束，后面是新的一条肯定声明
+ * （「未见表单和按钮页面有验证码」）。名词短语里常见的「要求」「提示」不算，否则「未见输入框和
+ * 要求验证码的提示」会被当成肯定；「带有」「含有」里的「有」是定语的一部分，也不算
+ * （「未见输入框和带有验证码的图片」说的仍是没看到）。
+ */
+const AFFIRMING = /(?<![带含拥所还只仅并均])有|存在|出现|显示|包含/;
 
 /**
  * 引导词与本次命中之间的文字是不是并列结构：一个否定词带着几项并列的名词，
  * 「未见输入框和密码框」「不需要填写信息和验证码」「未见输入框、密码框和验证码」。
- * 判法：中间有连接词，且最后一个连接词之后没有别的声明用词——本次命中就是并列的最后一项，
- * 同一个否定一直管到这里。并列项不要求是声明用词（「无需登录或输入密码」里的「登录」不是）。
- * 连接词之后还有别的声明（「未见输入框和密码框的页面有验证码」），说明否定到那里就结束了。
+ * 判法：中间有连接词，且最后一个连接词之后没有别的声明用词、也没有肯定的谓语——
+ * 本次命中就是并列的最后一项，同一个否定一直管到这里。
+ * 并列项不要求是声明用词（「无需登录或输入密码」里的「登录」不是）。
+ * 连接词之后还有别的声明或肯定的谓语（「未见输入框和密码框的页面有验证码」），说明否定到那里就结束了。
  */
 function coordinated(between: string): boolean {
   let last = -1;
   for (const mark of between.matchAll(CONNECTOR)) last = mark.index;
   if (last < 0) return false;
   const tail = between.slice(last + 1);
-  return tail.length <= MAX_CUE_DISTANCE && !ALL_CLAIMS.test(tail);
+  return tail.length <= MAX_CUE_DISTANCE && !ALL_CLAIMS.test(tail) && !AFFIRMING.test(tail);
 }
 
 /**
  * 某个命中之前、同一分句内，是否有紧挨着它的否定或不确定引导词。
  * 引导词只否定它后面紧接着的那一项声明：引导词与本次命中之间若还有别的声明用词
  * （「无需付款的页面有验证码」里的「付款」），说明这个否定是说那一项的，本次命中不算被否定。
+ * 引导词与本次命中之间有转折词（「但」「却」）时同样不算：否定到转折为止。
  * 例外是并列项：引导词与本次命中之间是「另一项加连接词」（「未见输入框和密码框」）时，
  * 同一个否定一直管到并列的末尾。
  */
@@ -89,6 +103,7 @@ function negatedBefore(text: string, start: number, length: number): boolean {
     const cueEnd = cueStart + cue[0].length;
     if (cueStart >= start || cueEnd > start + length) continue;
     const between = text.slice(cueEnd, start);
+    if (ADVERSATIVE.test(between)) continue;
     if (!coordinated(between) && (between.length > MAX_CUE_DISTANCE || ALL_CLAIMS.test(between))) continue;
     return true;
   }

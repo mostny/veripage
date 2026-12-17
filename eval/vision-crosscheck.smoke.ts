@@ -65,6 +65,19 @@ const cases: Array<[string, string, Parameters<typeof crossCheckVision>[1], numb
   ["并列否定的前一项不是声明用词：无需登录或输入密码", "3) 无需登录或输入密码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
   ["并列之后转入肯定：未见输入框和密码框的页面有验证码", "3) 未见输入框和密码框的页面有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
   ["连接词之后还有别的声明：无需付款和转账要求的验证码", "3) 无需付款和转账要求的验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  // 复审 2026-12-17（af96f9f 之后）P2：并列否定到转折词或新的肯定谓语为止
+  ["并列否定到转折为止：未见表单和按钮但页面有验证码", "3) 未见表单和按钮但页面有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["转折在并列之前：未见表单但有输入框和验证码", "3) 未见表单但有输入框和验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 2, "验证码"],
+  ["转折之后是另一项肯定：无需登录但有验证码", "3) 无需登录但有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["「却」也是转折：没有输入框却要输入验证码", "3) 没有输入框却要输入验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 2, "验证码"],
+  ["「不是…而是…」：否定只管前半句", "3) 不是输入框而是验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["转折之后的否定重新开始：未见表单但没有验证码", "3) 未见表单但没有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列否定到新的肯定谓语为止：未见表单和按钮页面有验证码", "3) 未见表单和按钮页面有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["并列否定到新的肯定谓语为止：未见表单和按钮页面显示验证码", "3) 未见表单和按钮页面显示验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["并列项里没有肯定谓语：仍是否定", "3) 未见表单和其他按钮", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列项里的名词短语带「要求」：仍是否定", "3) 未见输入框和要求验证码的提示", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列项里的名词短语带「带有」：仍是否定", "3) 没有输入框和带有验证码的图片", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列项里的名词短语带「含有」：仍是否定", "3) 没有输入框和含有验证码的区域", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
 ];
 for (const [name, answer, facts, expectedCount, keyword] of cases) {
   const result = crossCheckVision(answer, facts);
