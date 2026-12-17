@@ -130,13 +130,16 @@ function hostOf(url: string | null | undefined): string | null {
 /**
  * 通知正文印的网址 → 主机名。正文常只印域名而不带协议头（「www.chsi.com.cn」），
  * 直接解析会失败而被当成「无法对照」，本该判不符的就漏掉了：这里补上协议头再解析。
+ * 直接解析只认非空主机名：「portal.school-b.edu.cn:8443/notice」不带协议头时，冒号前面会被当成协议，
+ * 解析不报错但主机名是空串——空串同样要走补协议头那一步（复审 2026-12-17 P2）。
  * 主机名里可以有非 ASCII 字符（国际化域名，「学信网.中国」），有无协议头的判定必须一致。
  * 只认后缀在公共后缀列表里的域名（com、cn、中国……）：一句话里的「教务处.通知」不会被当成域名。
  * 只用于比对，展示和引文仍用模型读出的原文。
  */
 function printedHostOf(value: string): string | null {
   const bare = value.trim().replace(/^\/+/, "").replace(/[。，；、）」』】\s]+$/, "");
-  const host = hostOf(value) ?? (/^[^\s/:?#@]+(\.[^\s/:?#@]+)+(:\d+)?([/?#].*)?$/.test(bare) ? hostOf(`https://${bare}`) : null);
+  const parsed = hostOf(value);
+  const host = parsed || (/^[^\s/:?#@]+(\.[^\s/:?#@]+)+(:\d+)?([/?#].*)?$/.test(bare) ? hostOf(`https://${bare}`) : null);
   return host && (IPV4_LITERAL.test(host) || parsePublicSuffix(host)?.listed === true) ? host : null;
 }
 

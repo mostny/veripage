@@ -532,6 +532,32 @@ console.log("== 复验 2026-12-17 P3：裸的中文域名也能比对");
   check("IP 地址的网址仍能比对", verdicts({ ...CHSI_NOTICE, printedUrls: [{ url: "https://1.2.3.4/", quote: "详见 https://1.2.3.4/" }] }), ["inconsistent"]);
 }
 
+console.log("== 复审 2026-12-17 P2：带端口的裸域名也能比对");
+{
+  // 只看网址这一项：夹具带密码框、通知要求登录，另有一条「行为相符」
+  const lookalikeOf = () => baseSnapshot({ url: "https://chsi.com.cn.verify-acc.cn/", passwordForm: true });
+  const portalOf = () => baseSnapshot({ url: "https://portal.school-b.edu.cn:8443/notice", passwordForm: true });
+  const printed = (reading: NoticeReading) => apply(lookalikeOf(), okOutcome(reading)).notice.comparisons.filter((item) => item.aspect === "printed_url").map((item) => item.verdict);
+  const portalPrinted = (reading: NoticeReading) => apply(portalOf(), okOutcome(reading)).notice.comparisons.filter((item) => item.aspect === "printed_url").map((item) => item.verdict);
+  // 正文印的是学校门户的域名加端口，二维码却指向仿冒域名：应当判不符。
+  // 不带协议头时，「portal.school-b.edu.cn:」会被标准解析器当成协议，直接解析得到的主机名是空串
+  const withPort: NoticeReading = { ...CHSI_NOTICE, printedUrls: [{ url: "portal.school-b.edu.cn:8443/notice", quote: "详见 portal.school-b.edu.cn:8443/notice" }] };
+  const withScheme: NoticeReading = { ...CHSI_NOTICE, printedUrls: [{ url: "https://portal.school-b.edu.cn:8443/notice", quote: "详见 https://portal.school-b.edu.cn:8443/notice" }] };
+  check("带端口的裸域名：能比对，判不符", printed(withPort), ["inconsistent"]);
+  check("带端口时有无协议头的判定相同", printed(withPort), printed(withScheme));
+  check("带端口、不带路径：同样能比对", printed({ ...CHSI_NOTICE, printedUrls: [{ url: "portal.school-b.edu.cn:8443", quote: "详见 portal.school-b.edu.cn:8443" }] }), ["inconsistent"]);
+  check("入口就是正文印的地址：带端口的裸域名判一致", portalPrinted(withPort), ["consistent"]);
+  check("一致时有无协议头的判定相同", portalPrinted(withPort), portalPrinted(withScheme));
+  // 二维码入口在默认端口上：比对按可注册主域，端口不参与
+  check("端口不同不构成不符", apply(baseSnapshot({ url: "https://portal.school-b.edu.cn/notice", passwordForm: true }), okOutcome(withPort)).notice.comparisons.filter((item) => item.aspect === "printed_url").map((item) => item.verdict), ["consistent"]);
+  const idnPort: NoticeReading = { ...CHSI_NOTICE, printedUrls: [{ url: "示例大学.中国:8443/", quote: "详见 示例大学.中国:8443/" }] };
+  check("中文域名带端口：能比对", printed(idnPort), ["inconsistent"]);
+  check("中文域名带端口时有无协议头的判定相同", printed(idnPort), printed({ ...CHSI_NOTICE, printedUrls: [{ url: "https://示例大学.中国:8443/", quote: "详见 https://示例大学.中国:8443/" }] }));
+  // 协议头位置上放的不是网页协议：补协议头也不会把它变成可对照的网址
+  check("不是网址的写法仍无法对照", printed({ ...CHSI_NOTICE, printedUrls: [{ url: "javascript:alert(1)", quote: "详见 javascript:alert(1)" }] }), ["not_comparable"]);
+  check("端口不是数字：有无协议头都无法对照", printed({ ...CHSI_NOTICE, printedUrls: [{ url: "portal.school-b.edu.cn:abc/", quote: "详见 portal.school-b.edu.cn:abc/" }] }), printed({ ...CHSI_NOTICE, printedUrls: [{ url: "https://portal.school-b.edu.cn:abc/", quote: "详见 https://portal.school-b.edu.cn:abc/" }] }));
+}
+
 console.log(`${pass} 项通过，${fail} 项失败`);
 console.log(fail === 0 ? "ALL-PASS" : "FAIL");
 process.exit(fail === 0 ? 0 : 1);
