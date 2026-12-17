@@ -57,6 +57,14 @@ const cases: Array<[string, string, Parameters<typeof crossCheckVision>[1], numb
   ["并列否定跨类别：不需要填写信息和验证码", "3) 不需要填写信息和验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
   ["并列否定用完就结束：后面分句里的肯定仍算肯定", "3) 未见输入框和密码框，但有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
   ["否定词后面隔着别的字再出现声明：仍算肯定", "3) 无付款要求的页面有输入框", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
+  // 复验 2026-12-17 P2：后置否定只在同一行有效；按完整连接词处理并列否定，支持两个以上的并列项
+  ["跨行：下一行的否定不压掉上一行的告警", "3) 页面有验证码\n无其他异常", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["跨行逐项：后一项的「无」仍只否定后一项", "3) 输入框：有\n验证码：无", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "未观察到表单"],
+  ["并列否定：未见输入框以及密码框", "3) 未见输入框以及密码框", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列否定三项：未见输入框、密码框和验证码", "3) 未见输入框、密码框和验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列否定的前一项不是声明用词：无需登录或输入密码", "3) 无需登录或输入密码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["并列之后转入肯定：未见输入框和密码框的页面有验证码", "3) 未见输入框和密码框的页面有验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["连接词之后还有别的声明：无需付款和转账要求的验证码", "3) 无需付款和转账要求的验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
 ];
 for (const [name, answer, facts, expectedCount, keyword] of cases) {
   const result = crossCheckVision(answer, facts);

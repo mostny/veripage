@@ -43,26 +43,39 @@ const ALL_CLAIMS = new RegExp(
 const ANY_CUE = new RegExp(NEGATION_CUE.source, "g");
 /**
  * 逐项作答时否定词放在后面：「输入框：无」。冒号后可以跟空白，然后直接是引导词，中间不能夹别的字。
+ * 空白只认同一行里的（空格、制表符、全角空格）：换行之后的否定说的是下一项，
+ * 「页面有验证码\n无其他异常」里的「无」不能压掉上一行的验证码（复验 2026-12-17 P2）。
  * 必须用 String.raw：普通模板字符串里的 `\s` 会丢掉反斜杠，变成字面量 s，
  * 「输入框： 无」这种冒号后带空格的写法就认不出来（复审 2026-12-16 P2）
  */
-const NEGATED_AFTER = new RegExp(String.raw`^[\s:：=]{0,4}(?:${NEGATION_CUE.source})`);
+const NEGATED_AFTER = new RegExp(String.raw`^[ \t　:：=]{0,4}(?:${NEGATION_CUE.source})`);
 const MAX_CUE_DISTANCE = 12;
 /**
- * 引导词与本次命中之间的文字是「另一项声明（可带宾语）+ 并列连接词」：一个否定词带着几项并列的名词，
- * 「未见输入框和密码框」「不需要填写信息和验证码」。同一个否定一直管到并列的末尾。
- * 用 String.raw 写，避免模板字符串吃掉 `\s` 的反斜杠。
+ * 并列连接词。单字成词，只有「以及」是两个字：按完整连接词处理，不能只认单个字
+ * （「未见输入框以及密码框」里的「以」会被当成别的字，打断了并列）。
  */
-const COORDINATED = new RegExp(
-  String.raw`^\s*(?:${ALL_CLAIMS.source})[^，。；！？,;!?\n和与及、以及或跟同]{0,8}[和与及、以及或跟同]\s*$`,
-  "i",
-);
+const CONNECTOR = /[和与及、以或跟同]/g;
+
+/**
+ * 引导词与本次命中之间的文字是不是并列结构：一个否定词带着几项并列的名词，
+ * 「未见输入框和密码框」「不需要填写信息和验证码」「未见输入框、密码框和验证码」。
+ * 判法：中间有连接词，且最后一个连接词之后没有别的声明用词——本次命中就是并列的最后一项，
+ * 同一个否定一直管到这里。并列项不要求是声明用词（「无需登录或输入密码」里的「登录」不是）。
+ * 连接词之后还有别的声明（「未见输入框和密码框的页面有验证码」），说明否定到那里就结束了。
+ */
+function coordinated(between: string): boolean {
+  let last = -1;
+  for (const mark of between.matchAll(CONNECTOR)) last = mark.index;
+  if (last < 0) return false;
+  const tail = between.slice(last + 1);
+  return tail.length <= MAX_CUE_DISTANCE && !ALL_CLAIMS.test(tail);
+}
 
 /**
  * 某个命中之前、同一分句内，是否有紧挨着它的否定或不确定引导词。
  * 引导词只否定它后面紧接着的那一项声明：引导词与本次命中之间若还有别的声明用词
  * （「无需付款的页面有验证码」里的「付款」），说明这个否定是说那一项的，本次命中不算被否定。
- * 例外是并列项：引导词与本次命中之间只有「另一项声明加连接词」（「未见输入框和密码框」）时，
+ * 例外是并列项：引导词与本次命中之间是「另一项加连接词」（「未见输入框和密码框」）时，
  * 同一个否定一直管到并列的末尾。
  */
 function negatedBefore(text: string, start: number, length: number): boolean {
@@ -76,8 +89,7 @@ function negatedBefore(text: string, start: number, length: number): boolean {
     const cueEnd = cueStart + cue[0].length;
     if (cueStart >= start || cueEnd > start + length) continue;
     const between = text.slice(cueEnd, start);
-    if (between.length > MAX_CUE_DISTANCE) continue;
-    if (ALL_CLAIMS.test(between) && !COORDINATED.test(between)) continue;
+    if (!coordinated(between) && (between.length > MAX_CUE_DISTANCE || ALL_CLAIMS.test(between))) continue;
     return true;
   }
   return false;
