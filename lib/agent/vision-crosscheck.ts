@@ -65,8 +65,22 @@ const ADVERSATIVE = /但是|不过|然而|可是|反而|而是|但|却|而/;
  * （「未见表单和按钮页面有验证码」）。名词短语里常见的「要求」「提示」不算，否则「未见输入框和
  * 要求验证码的提示」会被当成肯定；「带有」「含有」里的「有」是定语的一部分，也不算
  * （「未见输入框和带有验证码的图片」说的仍是没看到）。
+ * 谓语修饰的是后面的名词时也不算，见 attributive。
  */
 const AFFIRMING = /(?<![带含拥所还只仅并均])有|存在|出现|显示|包含/;
+/** 命中后面紧跟「的」：本次命中在「包含验证码的图片」这类名词短语的定语里 */
+const ATTRIBUTIVE_MARK = /^\s*的/;
+
+/**
+ * 本次命中是不是定语的一部分。名词短语里的「的」有两种位置，两种都算：
+ * 命中在定语里、后面接「的＋名词」（「包含验证码的图片」），或者命中就是被修饰的名词、
+ * 前面以「的」结尾（「页面显示的验证码」）。谓语只是在修饰名词，整段仍是名词短语；
+ * 它出现在并列项里时（「没有输入框和包含验证码的图片」），和前一项一样在否定之内。
+ * 「未见表单和按钮页面有验证码」没有「的」，「页面有验证码」才是新的一句（复审 2026-12-18 P2）。
+ */
+function attributive(text: string, start: number, length: number): boolean {
+  return ATTRIBUTIVE_MARK.test(text.slice(start + length));
+}
 
 /**
  * 引导词与本次命中之间的文字是不是并列结构：一个否定词带着几项并列的名词，
@@ -74,14 +88,17 @@ const AFFIRMING = /(?<![带含拥所还只仅并均])有|存在|出现|显示|�
  * 判法：中间有连接词，且最后一个连接词之后没有别的声明用词、也没有肯定的谓语——
  * 本次命中就是并列的最后一项，同一个否定一直管到这里。
  * 并列项不要求是声明用词（「无需登录或输入密码」里的「登录」不是）。
- * 连接词之后还有别的声明或肯定的谓语（「未见输入框和密码框的页面有验证码」），说明否定到那里就结束了。
+ * 连接词之后还有别的声明或肯定的谓语（「未见输入框和密码框的页面有验证码」），说明否定到那里就结束了；
+ * 谓语只是在修饰本次命中后面的名词时除外（「没有输入框和显示验证码的图片」）。
  */
-function coordinated(between: string): boolean {
+function coordinated(between: string, attributive: boolean): boolean {
   let last = -1;
   for (const mark of between.matchAll(CONNECTOR)) last = mark.index;
   if (last < 0) return false;
   const tail = between.slice(last + 1);
-  return tail.length <= MAX_CUE_DISTANCE && !ALL_CLAIMS.test(tail) && !AFFIRMING.test(tail);
+  // 命中就是被修饰的名词时（「页面显示的验证码」），连接词之后到命中之前以「的」结尾
+  const nounPhrase = attributive || /的$/.test(tail);
+  return tail.length <= MAX_CUE_DISTANCE && !ALL_CLAIMS.test(tail) && (nounPhrase || !AFFIRMING.test(tail));
 }
 
 /**
@@ -90,7 +107,7 @@ function coordinated(between: string): boolean {
  * （「无需付款的页面有验证码」里的「付款」），说明这个否定是说那一项的，本次命中不算被否定。
  * 引导词与本次命中之间有转折词（「但」「却」）时同样不算：否定到转折为止。
  * 例外是并列项：引导词与本次命中之间是「另一项加连接词」（「未见输入框和密码框」）时，
- * 同一个否定一直管到并列的末尾。
+ * 同一个否定一直管到并列的末尾；后一项是「显示验证码的图片」这类带定语的名词短语时也一样。
  */
 function negatedBefore(text: string, start: number, length: number): boolean {
   const before = text.slice(0, start);
@@ -104,7 +121,7 @@ function negatedBefore(text: string, start: number, length: number): boolean {
     if (cueStart >= start || cueEnd > start + length) continue;
     const between = text.slice(cueEnd, start);
     if (ADVERSATIVE.test(between)) continue;
-    if (!coordinated(between) && (between.length > MAX_CUE_DISTANCE || ALL_CLAIMS.test(between))) continue;
+    if (!coordinated(between, attributive(text, start, length)) && (between.length > MAX_CUE_DISTANCE || ALL_CLAIMS.test(between))) continue;
     return true;
   }
   return false;

@@ -78,6 +78,12 @@ const cases: Array<[string, string, Parameters<typeof crossCheckVision>[1], numb
   ["并列项里的名词短语带「要求」：仍是否定", "3) 未见输入框和要求验证码的提示", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
   ["并列项里的名词短语带「带有」：仍是否定", "3) 没有输入框和带有验证码的图片", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
   ["并列项里的名词短语带「含有」：仍是否定", "3) 没有输入框和含有验证码的区域", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  // 复审 2026-12-18 P2：谓语后面接「的＋名词」的是定语，整段仍是被否定的并列项；前两句是报告点名的反例
+  ["否定名词短语：没有输入框和包含验证码的图片", "3) 没有输入框和包含验证码的图片", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["否定名词短语：没有输入框和显示验证码的图片", "3) 没有输入框和显示验证码的图片", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["否定名词短语：未见输入框和页面显示的验证码", "3) 未见输入框和页面显示的验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 0, ""],
+  ["转折之后带「的」的名词短语仍算新的肯定：未见表单和按钮但包含验证码的图片", "3) 未见表单和按钮但包含验证码的图片", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
+  ["转折之后以「的」结尾的名词短语同样算新的肯定：未见表单和按钮但页面显示的验证码", "3) 未见表单和按钮但页面显示的验证码", { pageText: "欢迎访问本站", formsCaptured: true, formCount: 0 }, 1, "验证码"],
 ];
 for (const [name, answer, facts, expectedCount, keyword] of cases) {
   const result = crossCheckVision(answer, facts);
@@ -123,15 +129,20 @@ const reply = JSON.stringify({
 });
 async function scan(visionAnswer: string) {
   const steps: ScanEvent[] = [];
+  // 传给主分析的消息：视觉矛盾告警会写进取证告警，这里原样留一份用来核对
+  let analyzerInput = "";
   const snapshot = await runScan("https://example.com/", (ev) => steps.push(ev), {
     services: {
       guard: async () => ({ allowed: true, resolvedIps: ["93.184.216.34"] }),
       fetchPage: async () => page("某门户", "使用第三方账号登录，仅获取公开资料"),
       visionChat: async () => ({ content: visionAnswer, toolCalls: [] }),
-      chat: async () => ({ content: reply, toolCalls: [] }),
+      chat: async (messages) => {
+        analyzerInput = JSON.stringify(messages);
+        return { content: reply, toolCalls: [] };
+      },
     },
   });
-  return { snapshot, steps };
+  return { snapshot, steps, analyzerInput };
 }
 
 {
@@ -162,6 +173,29 @@ async function scan(visionAnswer: string) {
     "否定陈述：不产生视觉矛盾告警",
     !(snapshot.evidence.find((e) => e.id === "ev-warnings")?.excerpt ?? "").includes("视觉核验与页面采集不一致"),
   );
+}
+
+{
+  // 复审 2026-12-18 P2：否定的名词短语不告警，肯定分句与 DOM 矛盾时仍告警。
+  // 三处要一致：覆盖状态、报告里的证据告警、传给主分析的内容
+  const mark = "视觉核验与页面采集不一致";
+  const outcomeOf = async (visionAnswer: string) => {
+    const { snapshot, steps, analyzerInput } = await scan(visionAnswer);
+    const visionStep = steps.find((ev) => ev.type === "step" && ev.step === "gate3-vision");
+    return {
+      state: visionStep?.type === "step" ? visionStep.state : "(没有视觉步骤)",
+      evidence: (snapshot.evidence.find((e) => e.id === "ev-warnings")?.excerpt ?? "").includes(mark),
+      analyzer: analyzerInput.includes(mark),
+    };
+  };
+  for (const answer of ["3) 没有输入框和包含验证码的图片", "3) 没有输入框和显示验证码的图片"]) {
+    const result = await outcomeOf(answer);
+    check(`否定名词短语：不告警，也不进主分析输入 → ${answer}`, result.state === "completed" && !result.evidence && !result.analyzer, result);
+  }
+  for (const answer of ["3) 未见表单和按钮但页面有验证码", "3) 没有输入框，但页面显示验证码"]) {
+    const result = await outcomeOf(answer);
+    check(`肯定分句与 DOM 矛盾：覆盖降为 partial，告警进证据和主分析输入 → ${answer}`, result.state === "partial" && result.evidence && result.analyzer, result);
+  }
 }
 
 console.log(`${pass} 项通过，${fail} 项失败`);
