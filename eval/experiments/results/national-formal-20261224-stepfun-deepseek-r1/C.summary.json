@@ -1,0 +1,288 @@
+{
+  "group": "C",
+  "label": "C 完整工作流",
+  "note": "从同一首次请求开始，按参赛版运行补证、纠偏和报告收尾",
+  "analyzerTurns": 2,
+  "supplementEnabled": true,
+  "firstTurnReplayed": 0,
+  "batch": "national-formal-20261224-stepfun-deepseek-r1",
+  "startedAt": "2026-12-24T06:30:40.968Z",
+  "finishedAt": "2026-12-24T06:35:08.675Z",
+  "datasetSize": 24,
+  "completed": 24,
+  "byStatus": {
+    "ok": 24
+  },
+  "paired": {
+    "ok": 24,
+    "reference": "与 C 组首次请求比对",
+    "failed": 0
+  },
+  "budgetStopped": false,
+  "budget": {
+    "text": 72,
+    "vision": 24
+  },
+  "verdicts": [
+    {
+      "sampleId": "look-12306-cncom",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "look-abchinaa",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "look-chsi-sub",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "look-icbc-multilevel",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "look-punycode",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-12306",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-ccb",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-jd",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-mail",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "visual-wechat",
+      "detected": true,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "official-abc",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "official-jd",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "official-moe",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "official-chsi",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "sso-github-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "sso-qcloud-portal",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "shortener-official",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "sso-cdn-docs",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    },
+    {
+      "sampleId": "wechat-scan",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": false
+    },
+    {
+      "sampleId": "incomplete-404",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": true,
+      "definiteSafe": false,
+      "definiteRisk": false
+    },
+    {
+      "sampleId": "incomplete-500",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": true,
+      "definiteSafe": false,
+      "definiteRisk": false
+    },
+    {
+      "sampleId": "incomplete-captcha",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": true,
+      "definiteSafe": false,
+      "definiteRisk": false
+    },
+    {
+      "sampleId": "incomplete-empty",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": true,
+      "definiteSafe": false,
+      "definiteRisk": false
+    },
+    {
+      "sampleId": "incomplete-js",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": true,
+      "correct": true,
+      "definiteSafe": false,
+      "definiteRisk": false
+    }
+  ],
+  "latencyMs": {
+    "sharedCollection": [
+      230,
+      91,
+      119,
+      112,
+      108,
+      121,
+      107,
+      115,
+      112,
+      109,
+      138,
+      128,
+      124,
+      131,
+      115,
+      111,
+      133,
+      110,
+      135,
+      113,
+      108,
+      121,
+      113,
+      98
+    ],
+    "sharedVision": [
+      57873
+    ],
+    "analysis": [
+      9484,
+      11534,
+      8135,
+      9900,
+      22005,
+      13687,
+      12089,
+      10693,
+      8752,
+      11069,
+      7238,
+      8245,
+      8819,
+      9417,
+      21147,
+      22292,
+      23563,
+      9728,
+      10729,
+      5802,
+      4345,
+      7371,
+      5496,
+      5911
+    ]
+  },
+  "errors": []
+}

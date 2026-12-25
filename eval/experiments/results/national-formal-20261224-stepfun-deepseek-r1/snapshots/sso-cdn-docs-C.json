@@ -1,0 +1,243 @@
+{
+  "id": "e1d04a19-8359-493c-b294-ef369924a184",
+  "createdAt": "2026-12-24T06:34:28.995Z",
+  "inputSummary": {
+    "displayUrl": "https://docs.tools-demo.com/guide",
+    "registrableDomain": "tools-demo.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "未核验 tools-demo.com 的域名注册信息（注册时间、注册人、WHOIS）与 docs 子域的控制权归属",
+      "未采集 jsdelivr.net / bootcdn.net 脚本的具体内容与加载路径，仅知脚本所在域",
+      "未核验 ToolsDemo 项目是否存在官方代码仓库/官网，无法比对页面自称与该项目的对应关系",
+      "页面无表单，因此不存在可核验的表单提交目标；亦未做任何提交测试"
+    ],
+    "summary": "该页面为 ToolsDemo 开源项目的文档页（快速上手/API 参考/SDK），标题、正文与视觉分析一致，未发现登录、密码、验证码、转账或下载等敏感索要行为，页面无表单，无跳转链，静态规则未命中。第三方脚本仅来自 jsdelivr.net 与 bootcdn.net，二者在知识库中均收录为公共 CDN，属常见文档站静态资源加速方式。主域 tools-demo.com 未收录于官方域白名单，仅说明本库未覆盖，不构成风险判断。综合看，页面声称身份与实际行为一致，未观察到显著风险；残留不确定性主要在于域名归属未独立核验。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 为 https://docs.tools-demo.com/guide，跳转链只有该地址一跳，未发生跨域跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为「ToolsDemo 开发文档 - 快速上手」，正文为 SDK 安装与初始化示例（npm install tools-demo、new Client({ apiKey: process.env.API_KEY })），并声明文档基于 MIT 协议发布，内容与文档站定位自洽。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面未发现表单，视觉核验也未观察到登录、密码、验证码、转账或文件下载等索要行为。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "页面加载的第三方域脚本为 jsdelivr.net 与 bootcdn.net。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "文档站使用公共 CDN 加速静态资源（正文亦提及公共 CDN 与镜像源）"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "知识库中 cdn.jsdelivr.net 与 cdn.bootcdn.net 均被收录为公共 CDN 服务（jsDelivr 公共 CDN、BootCDN 公共 CDN）。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-sso"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "结合 f4 与 f5，页面引用第三方脚本可由公共 CDN 加速这一正常技术实践解释，不构成冒用或凭据外传的证据。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-scripts",
+          "ev-knowledge-sso"
+        ],
+        "alternativeExplanations": [
+          "CDN 资源被篡改或供应链投毒的可能性无法仅凭域名排除，需检查脚本完整性（如 SRI）"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "知识库中主域 tools-demo.com 未收录于官方域白名单；该事实仅表示本库资料未覆盖该域，不构成风险或安全结论。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f8",
+        "statement": "综合 f1–f3 与 f6：页面自称开源项目文档，实际行为为展示安装说明与代码示例，未索要凭据、未引导至非文档类目标，声称身份与行为一致，未观察到显著风险；但域名归属未经独立核验，结论保留该不确定性。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-form-none",
+          "ev-vision",
+          "ev-scripts",
+          "ev-knowledge-sso",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "若该域并非 ToolsDemo 项目方所有，则可能为仿冒文档站，但当前证据中未出现任何凭据收集或恶意引导行为"
+        ]
+      }
+    ],
+    "unknowns": [
+      "tools-demo.com 及 docs.tools-demo.com 的实际注册人与控制方未知",
+      "页面所引 CDN 脚本的具体文件与版本未采集，无法评估是否被篡改",
+      "ToolsDemo 项目是否存在官方仓库/官网及其官方域名未知",
+      "页面正文提到的 npm 包 tools-demo 是否与该项目官方发布一致，未核验"
+    ],
+    "recommendedAction": "可正常浏览该文档页；如需按文档安装 SDK 或配置 API Key，建议先通过 ToolsDemo 项目的官方代码仓库或包管理器核实包名与来源，勿在非官方页面输入 API Key 等凭据；若后续发现该域与项目官方渠道不符，再行复核。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:21.304Z",
+      "source": "user-input",
+      "locator": "https://docs.tools-demo.com/guide",
+      "excerpt": "https://docs.tools-demo.com/guide"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:21.304Z",
+      "source": "url-static:rules",
+      "locator": "tools-demo.com",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:34:21.304Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://docs.tools-demo.com/guide",
+      "excerpt": "https://docs.tools-demo.com/guide"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:19.340Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "ToolsDemo 开发文档 - 快速上手"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:19.340Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "ToolsDemo 文档\nv2.4\n快速上手\nAPI 参考\nSDK\n更新日志\n社区\n快速上手\n\n安装 SDK：npm install tools-demo，然后初始化客户端：\n\nimport { Client } from \"tools-demo\";\nconst client = new Client({ apiKey: process.env.API_KEY });\n\n文档站静态资源由公共 CDN 加速，海外用户访问可能稍慢；如遇脚本加载失败，请检查网络策略或切换镜像源。\n\n© ToolsDemo 开源项目 · 文档基于 MIT 协议发布"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:34:19.340Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:34:19.340Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "tools-demo.com",
+      "excerpt": "第三方域脚本：jsdelivr.net, bootcdn.net"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:21.304Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：ToolsDemo 开源项目的文档（ToolsDemo 文档 v2.4）。\n2) 模仿对象：无。\n3) 索要行为：其他——安装 SDK（npm install tools-demo）并按示例初始化客户端；未见登录、密码、验证码、转账或下载要求。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:34:19.375Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "2d382738-85db-4a57-a353-1cbb952a3e6b"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:21.304Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "tools-demo.com",
+      "excerpt": "主域归属核验：域名 tools-demo.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-sso",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:21.304Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "cdn.jsdelivr.net, cdn.bootcdn.net",
+      "excerpt": "第三方目标域收录核验（知识库版本 1.0.0+1.0.0+1.0.0）：\ncdn.jsdelivr.net：已收录授权登录/公共服务「jsDelivr 公共 CDN」（cdn，匹配 cdn.jsdelivr.net）——指向该域的表单提交/脚本可能属正常技术现象\ncdn.bootcdn.net：已收录授权登录/公共服务「BootCDN 公共 CDN」（cdn，匹配 bootcdn.net）——指向该域的表单提交/脚本可能属正常技术现象"
+    }
+  ],
+  "artifactIds": [
+    "2d382738-85db-4a57-a353-1cbb952a3e6b"
+  ]
+}

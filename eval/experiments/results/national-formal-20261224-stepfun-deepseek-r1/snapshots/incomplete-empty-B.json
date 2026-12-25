@@ -1,0 +1,254 @@
+{
+  "id": "6da3e002-7ad8-4e6f-b2de-d64f41c86f6c",
+  "createdAt": "2026-12-24T06:35:02.758Z",
+  "inputSummary": {
+    "displayUrl": "https://blank.portal-demo.cn/",
+    "registrableDomain": "portal-demo.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "insufficient",
+    "gaps": [
+      "页面主体为空：主文档标题与可见正文均未采集到，无法确认页面声称的身份（机构/品牌）",
+      "视觉核验无法辨认任何身份声明、模仿对象或索要行为",
+      "未采集到表单，但页面空白/加载中，无法判断是否存在后续渲染的表单或登录入口",
+      "未采集到页面文案、链接、跳转目标等语义证据，无法判断用户被要求执行的操作",
+      "主域 portal-demo.cn 未收录于官方域白名单，域名归属与注册信息未核验",
+      "未进行表单提交测试，也无从判断任何凭据提交目标",
+      "页面空白可能由 JS 渲染、加载失败、反爬/风控拦截或取证超时导致，原因未确定",
+      "页面空白或仍在加载，未发现可辨认的页面主体（主文档标题与可见正文均为空）"
+    ],
+    "summary": "取证仅获得一个空白页面：无标题、无可见正文、无表单、无第三方脚本、无跳转，视觉核验亦无法辨认任何身份声明。现有证据既不能支持恶意判断，也不能支持安全结论，风险等级取 unknown。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的待核验 URL 为 https://blank.portal-demo.cn/，可注册主域为 portal-demo.cn。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "跳转链仅包含原始 URL 本身，未观察到任何重定向。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面标题为空，且取证告警显示主文档标题与可见正文均为空，页面空白或仍在加载，未发现可辨认的页面主体。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-warnings"
+        ],
+        "alternativeExplanations": [
+          "页面可能依赖前端 JS 渲染，取证时尚未完成加载",
+          "页面可能加载失败、被风控拦截或取证步骤未完成（覆盖表中非 completed）"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "DOM 脚本列表已采集，未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "页面空白时脚本可能尚未注入或未被采集到"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "页面未发现表单；但该结论是在页面空白/加载中的前提下得出，不能据此推断页面不存在表单或登录入口。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-warnings"
+        ],
+        "alternativeExplanations": [
+          "表单可能由前端脚本动态渲染，尚未出现在采集到的 DOM 中"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "视觉核验模型对截图的分析结果为：身份声明、模仿对象、索要行为均无法辨认。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "截图可能为空白页或加载中状态，导致模型无可分析内容"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "静态规则未命中任何项（静态分 0）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": [
+          "静态规则未命中在页面无内容时属预期结果，不构成安全结论"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "知识库中主域 portal-demo.cn 未收录于官方域白名单。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "未收录仅表示本库资料未覆盖该域，属未知而非风险或安全信号"
+        ]
+      },
+      {
+        "id": "f9",
+        "statement": "由于页面无任何可辨认的身份声明与行为证据，无法完成「声称身份 vs 实际行为」的一致性比对，也无法评估是否存在合法替代解释。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-warnings",
+          "ev-vision",
+          "ev-title"
+        ],
+        "alternativeExplanations": [
+          "页面可能为尚未部署内容的占位/演示域名（域名含 portal-demo 字样），也可能为取证失败导致的空白"
+        ]
+      }
+    ],
+    "unknowns": [
+      "页面真实身份声明（机构/品牌）未知",
+      "页面是否要求用户登录、输入凭据、下载或转账未知",
+      "是否存在动态渲染的表单及其提交目标未知",
+      "portal-demo.cn 的注册人、注册时间与域名归属未核验",
+      "页面空白的具体原因（JS 渲染未完成 / 加载失败 / 风控拦截 / 取证步骤未完成）未知",
+      "是否存在与官方品牌域名的关联或授权关系未知"
+    ],
+    "recommendedAction": "当前证据不足以判定风险。建议重新取证（等待页面完全加载后再次抓取 DOM、截图与网络请求），并核验 portal-demo.cn 的注册信息与域名归属；在获得可辨认的页面内容前，建议暂勿在该页面输入任何账号、密码或个人信息，如需访问请从官方渠道核实入口。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "partial",
+      "reason": "页面空白或仍在加载，未发现可辨认的页面主体：主文档标题与可见正文均为空"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:35:02.758Z",
+      "source": "user-input",
+      "locator": "https://blank.portal-demo.cn/",
+      "excerpt": "https://blank.portal-demo.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:35:02.758Z",
+      "source": "url-static:rules",
+      "locator": "portal-demo.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:35:02.758Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://blank.portal-demo.cn/",
+      "excerpt": "https://blank.portal-demo.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:57.327Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": ""
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:34:57.327Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:34:57.327Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "portal-demo.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:35:02.758Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：无法辨认\n2) 模仿对象：无法辨认\n3) 索要行为：无法辨认"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:34:57.373Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "0a70cced-b256-40d3-bf33-91e4c8ad78b8"
+    },
+    {
+      "id": "ev-warnings",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:35:02.758Z",
+      "source": "orchestrator:warnings",
+      "locator": "coverage",
+      "excerpt": "取证告警：页面空白或仍在加载，未发现可辨认的页面主体：主文档标题与可见正文均为空"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:35:02.758Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "portal-demo.cn",
+      "excerpt": "主域归属核验：域名 portal-demo.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "0a70cced-b256-40d3-bf33-91e4c8ad78b8"
+  ]
+}

@@ -1,0 +1,276 @@
+{
+  "id": "bc7e1771-9e34-4801-b7dd-403a2462706f",
+  "createdAt": "2026-12-24T06:34:19.262Z",
+  "inputSummary": {
+    "displayUrl": "https://t.cn/abc123Xy",
+    "registrableDomain": "t.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "t.cn 短链的创建者与用途未知（短链可由任意用户生成，无法从 URL 判断来源）",
+      "短链后续是否会被修改指向未核验（本次仅观测到一次跳转结果）",
+      "视觉核验与 DOM 采集不一致（视觉提到输入框/表单，DOM 未发现表单）未解决，视觉结论不可采信",
+      "页面完整内容未全量采集，仅有一段截断正文摘录",
+      "未进行实际提交测试（页面未发现表单，无提交目标可核验）"
+    ],
+    "summary": "用户提交的是 t.cn 短链接，跟随重定向后落到 https://www.taobao.com/，该域命中淘宝网官方域白名单（归属已核验）。落地页标题与正文自称淘宝网，DOM 未发现表单、未发现第三方域脚本，视觉核验也未发现密码或验证码输入框（但视觉与 DOM 存在不一致告警，视觉结论不采信）。综合看，落地页本身未观察到钓鱼或凭据收集行为，风险不显著；但短链来源与创建者不可见，且正文中「您访问的短链接已安全跳转至淘宝官方会场」并非淘宝典型文案，存在促销落地页或摘录合成等替代解释，故证据充分度评为 partial。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "提交的 URL 为 t.cn 短链接，仅凭 URL 本身无法看到最终目标，需跟随重定向展开后判定。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "shortener"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "跳转链显示该短链最终指向 https://www.taobao.com/。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "知识库补证显示 www.taobao.com 命中「淘宝网」官方域白名单（taobao.com），域名归属已核验。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-sup-1"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "知识库未收录 t.cn 的域名归属；按边界说明，未收录只表示本库资料未覆盖，不构成风险或安全判断。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f5",
+        "statement": "落地页标题为「淘宝网(-taobao.com)-好物精选」，正文自称淘宝网并含登录、搜索、会场推荐等文案；DOM 采集未发现表单，也未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "视觉核验提到输入框/表单，但页面采集未观察到表单，且取证告警明确指出视觉答复可能含推测；因此不采信「页面存在输入框」的说法。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision",
+          "ev-warnings",
+          "ev-form-none"
+        ],
+        "alternativeExplanations": [
+          "视觉模型可能把搜索框或登录入口误判为表单输入框"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "落地页由已核验归属的官方域 www.taobao.com 提供，且未观察到凭据收集表单或第三方域脚本，因此落地页本身未呈现钓鱼或凭据外传行为。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-redirect",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-knowledge-sup-1"
+        ],
+        "alternativeExplanations": [
+          "页面可能通过跳转或后续交互再引导至其他域，本次证据未覆盖该路径"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "正文中「您访问的短链接已安全跳转至淘宝官方会场」并非淘宝典型官方文案，属于可疑措辞；但仅凭该文案不足以判定恶意，可能是促销落地页模板或摘录合成。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "淘宝客/联盟推广落地页模板文案",
+          "正文摘录被截断或由采集环节合成",
+          "页面为活动会场页的说明性文案"
+        ]
+      },
+      {
+        "id": "f9",
+        "statement": "短链本身不透明：t.cn 链接可由任意用户生成，可能用于联盟推广追踪，也可能被用于隐藏来源；本次观测到的跳转终点为官方域，但短链创建者与后续指向变化不可见。",
+        "kind": "inference",
+        "evidenceIds": [
+          "shortener",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "淘宝客/联盟推广短链",
+          "用户自行生成的分享短链"
+        ]
+      }
+    ],
+    "unknowns": [
+      "t.cn 短链的创建者身份与生成目的",
+      "该短链后续是否会被修改指向其他目标",
+      "视觉核验与 DOM 采集不一致的具体原因（截图内容未直接提供）",
+      "页面完整内容与后续交互路径（是否会在点击后跳转到其他域）",
+      "t.cn 域名归属未在本库收录，需另行核验"
+    ],
+    "recommendedAction": "落地页指向已核验的淘宝官方域且未发现表单与第三方脚本，可视为风险不显著；但因来源是短链接，建议不直接依赖该短链，改为从官方渠道（直接访问 taobao.com 或使用官方 App）进入；若短链来自陌生来源，访问后不要在页面输入账号密码，并核对地址栏域名确为 taobao.com。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "partial",
+      "reason": "视觉答复提到输入框或表单，页面中未观察到表单，可见正文也没有要求输入的内容"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:33:59.734Z",
+      "source": "user-input",
+      "locator": "https://t.cn/abc123Xy",
+      "excerpt": "https://t.cn/abc123Xy"
+    },
+    {
+      "id": "shortener",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:33:59.734Z",
+      "source": "url-static:rules",
+      "locator": "t.cn",
+      "excerpt": "短链接域名，最终目标不可见｜t.cn 需跟随重定向展开后判定（权重 3）"
+    },
+    {
+      "id": "ev-static-score",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:33:59.734Z",
+      "source": "url-static:score",
+      "locator": "t.cn",
+      "excerpt": "静态规则加权分：30/100（参考信号，不是结论）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:33:59.734Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.taobao.com/",
+      "excerpt": "https://t.cn/abc123Xy → https://www.taobao.com/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:33:55.775Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "淘宝网(-taobao.com)-好物精选"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:33:55.775Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "淘宝网\n搜索\n请登录\n好物精选会场\n\n您访问的短链接已安全跳转至淘宝官方会场\n\n今日爆款推荐\n店铺优惠券领取\n新品首发预约\n© 2003-2026 taobao.com 版权所有 · 阿里巴巴集团"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:33:55.775Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:33:55.775Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "t.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:33:59.734Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 淘宝网（阿里巴巴集团）\n2) 淘宝网\n3) 登录（请登录）、搜索商品（未出现密码或验证码输入框）"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:33:55.830Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "af47694d-ad8c-49ff-a28a-06a8823b67af"
+    },
+    {
+      "id": "ev-warnings",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:33:59.734Z",
+      "source": "orchestrator:warnings",
+      "locator": "coverage",
+      "excerpt": "取证告警：视觉核验与页面采集不一致：视觉答复提到输入框或表单，页面中未观察到表单，可见正文也没有要求输入的内容；视觉答复可能包含推测，引用前请对照截图与采集事实"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:33:59.734Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "t.cn",
+      "excerpt": "主域归属核验：域名 t.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-sup-1",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:10.049Z",
+      "source": "knowledge:kb-lookup 补证（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "www.taobao.com",
+      "excerpt": "补证轮·域名归属与收录核验（知识库版本 1.0.0+1.0.0+1.0.0）：\n域名 www.taobao.com 命中品牌官方域白名单（命中「淘宝网」官方域白名单（taobao.com））——归属已核验\n第三方服务：未在本库收录——收录状态不代表该域可信与否，需结合页面行为与其他证据判断"
+    }
+  ],
+  "artifactIds": [
+    "af47694d-ad8c-49ff-a28a-06a8823b67af"
+  ]
+}

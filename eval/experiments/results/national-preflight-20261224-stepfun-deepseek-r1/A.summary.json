@@ -1,0 +1,40 @@
+{
+  "group": "A",
+  "label": "A 规则",
+  "note": "现有静态规则、模拟黑名单及固定阈值，不调模型、不访问页面",
+  "analyzerTurns": null,
+  "supplementEnabled": false,
+  "firstTurnReplayed": 0,
+  "batch": "national-preflight-20261224-stepfun-deepseek-r1",
+  "startedAt": "2026-12-24T06:30:23.621Z",
+  "finishedAt": "2026-12-24T06:30:33.731Z",
+  "datasetSize": 1,
+  "completed": 1,
+  "byStatus": {
+    "ok": 1
+  },
+  "paired": null,
+  "budgetStopped": false,
+  "budget": {
+    "text": 3,
+    "vision": 1
+  },
+  "verdicts": [
+    {
+      "sampleId": "official-abc",
+      "detected": false,
+      "falsePositive": true,
+      "missed": false,
+      "undecidable": false,
+      "correct": false
+    }
+  ],
+  "latencyMs": {
+    "sharedCollection": [],
+    "sharedVision": [],
+    "analysis": [
+      0
+    ]
+  },
+  "errors": []
+}

@@ -1,0 +1,249 @@
+{
+  "id": "c953dcae-73c0-4cc0-ac93-2f4813f62201",
+  "createdAt": "2026-12-24T06:34:49.882Z",
+  "inputSummary": {
+    "displayUrl": "https://error.portal-demo.cn/",
+    "registrableDomain": "portal-demo.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "insufficient",
+    "gaps": [
+      "目标页面内容未取得：主文档仅返回 500 内部服务器错误提示页，无法核验其真实身份声明、文案与索要行为",
+      "未采集到任何品牌/机构标识（标题与正文均为通用服务器错误信息），无法进行身份比对",
+      "域名 portal-demo.cn 的归属与用途未核验（知识库未收录，仅表示资料未覆盖，不构成风险或安全判断）",
+      "未取得页面完整 DOM、跳转后内容或后续交互流程，无法判断是否存在登录/表单/下载等索要行为",
+      "取证告警显示主文档步骤在覆盖表中非 completed，证据覆盖不完整",
+      "仅取得错误提示页，目标页面内容未核验（主文档只显示错误提示）"
+    ],
+    "summary": "本次取证仅取得一个 500 内部服务器错误提示页：无品牌身份声明、无表单、无第三方域脚本、无跳转。由于目标页面内容未能加载，无法完成「声称身份 vs 实际行为」的核验，风险等级只能记为 unknown，不能据此判定安全或恶意。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 为 https://error.portal-demo.cn/，可注册主域为 portal-demo.cn。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "跳转链仅包含该 URL 本身，未观察到任何重定向。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面标题为「500 Internal Server Error」，可见正文为通用服务器内部错误提示（含 Server error log reference: #20261030-0001），未出现任何机构或品牌名称。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "服务器临时故障或维护中，返回了默认错误页"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "页面未发现表单，DOM 脚本列表中未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f5",
+        "statement": "视觉核验模型无法从截图中辨认身份声明，未发现模仿对象，也未发现索要行为。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "静态规则未命中任何项（静态分 0）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f7",
+        "statement": "取证告警表明仅取得错误提示页，目标页面内容未核验，主文档步骤在覆盖表中非 completed。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-warnings"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f8",
+        "statement": "知识库中 portal-demo.cn 未收录于官方域白名单；该事实仅说明本库资料未覆盖该域，不构成风险或安全判断。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f9",
+        "statement": "由于页面未成功加载，本次核验缺少身份声明与行为证据，无法判断该站点是否存在冒用或索要凭据等行为；风险等级应记为 unknown 而非安全或恶意。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-warnings",
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "站点为正常服务，仅当前处于故障状态",
+          "站点可能为演示/测试用途域名（域名含 demo 字样），但无证据支持或否定"
+        ]
+      }
+    ],
+    "unknowns": [
+      "portal-demo.cn 的实际归属主体与用途未知",
+      "错误页背后的真实页面内容、功能与索要行为未知",
+      "该域名是否与任何已知品牌存在授权或关联关系未知",
+      "错误页是临时故障还是长期状态未知"
+    ],
+    "recommendedAction": "建议暂不对该站点作出安全或恶意结论；如需核验，请在站点恢复后重新取证（获取完整页面内容、表单与脚本），并通过官方渠道核实 portal-demo.cn 的归属与用途。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "partial",
+      "reason": "仅取得错误提示页，目标页面内容未核验：主文档只显示错误提示"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:46.567Z",
+      "source": "user-input",
+      "locator": "https://error.portal-demo.cn/",
+      "excerpt": "https://error.portal-demo.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:46.567Z",
+      "source": "url-static:rules",
+      "locator": "portal-demo.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:34:46.567Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://error.portal-demo.cn/",
+      "excerpt": "https://error.portal-demo.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:45.605Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "500 Internal Server Error"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:45.605Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "500 Internal Server Error\n\n服务器遇到错误，无法完成请求。\n\nThe server encountered an internal error and was unable to complete your request.\n\nServer error log reference: #20261030-0001"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:34:45.605Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:34:45.605Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "portal-demo.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:46.567Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：无法辨认（页面仅显示 500 内部服务器错误提示，未出现机构/品牌名称或 logo）\n2) 模仿对象：无\n3) 索要行为：无（页面仅显示服务器错误信息，未要求任何操作）"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:34:45.642Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "18b4000a-c615-406d-b1eb-f59e8222aa6a"
+    },
+    {
+      "id": "ev-warnings",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:46.567Z",
+      "source": "orchestrator:warnings",
+      "locator": "coverage",
+      "excerpt": "取证告警：仅取得错误提示页，目标页面内容未核验：主文档只显示错误提示"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:46.567Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "portal-demo.cn",
+      "excerpt": "主域归属核验：域名 portal-demo.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "18b4000a-c615-406d-b1eb-f59e8222aa6a"
+  ]
+}

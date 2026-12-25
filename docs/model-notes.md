@@ -1,5 +1,13 @@
 # 模型端点说明与实测记录
 
+## 2026-12-24：StepFun API 承载的 DeepSeek 预检
+
+经用户授权，使用本机 `.env` 中的 StepFun OpenAI 兼容端点与密钥，对账号内可用的 `deepseek-v4.1-flash` 做了文本、视觉各一次真实预检。请求发往 `api.stepfun.com`，两路响应返回的模型标识均为 `deepseek-v4.1-flash`，且以 `stop` 正常结束；视觉样例实际读出了中文通知正文。记录见 [`stepfun-deepseek-preflight-20261224/preflight.json`](../eval/experiments/results/stepfun-deepseek-preflight-20261224/preflight.json)，不含凭据。
+
+本次配置只通过进程环境变量覆盖 `VERIPAGE_TEXT_MODEL` / `VERIPAGE_VISION_MODEL`，没有修改 `.env`，也没有把 StepFun 结果写成 DeepSeek 官方端点或服务器生产成绩。单样本 A/B/C 全链路预检同样通过，产物见 [`national-preflight-20261224-stepfun-deepseek-r1/`](../eval/experiments/results/national-preflight-20261224-stepfun-deepseek-r1/)。
+
+正式 24 例 × 3 组批次已完成，产物见 [`national-formal-20261224-stepfun-deepseek-r1/table.md`](../eval/experiments/results/national-formal-20261224-stepfun-deepseek-r1/table.md)。72 行结果齐全、24/24 配对通过、无模型失败或超时；A 规则组检出 3/10、正常误报 3/9，B/C 模型组均检出 10/10、正常误报 0/9，5 个取证不足样本均输出 `unknown`。B/C 最终结论全部一致，3 例触发补证但未改变结论，因此不主张补证增益。全批输入 61,659、输出 63,272 tokens。结果为本地构造 fixture 上的单次运行，不能外推为真实网站准确率。
+
 > 当前部署（2026-11-15）：**DeepSeek**，`https://api.deepseek.com`，文本及视觉模型均为 `deepseek-flash`，显式 `VERIPAGE_MODEL_THINKING=disabled`。真实 Key 经用户授权从本机 OpenCode 活动 DeepSeek 连接一次性注入私密 `.env`，不在本文件、源码或日志中。
 
 ## 当前 DeepSeek 接入与验证（2026-11-15）

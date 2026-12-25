@@ -1,0 +1,53 @@
+{
+  "batch": "national-formal-20261224-stepfun-deepseek-r1",
+  "provider": "StepFun",
+  "requestedModel": "deepseek-v4.1-flash",
+  "returnedModel": "deepseek-v4.1-flash",
+  "appSha": "b9b0485da2f1b5398ace2351e3245232e67cb33a",
+  "prompt": "1.2.0",
+  "samples": 24,
+  "rows": 72,
+  "paired": 24,
+  "pairingFailures": 0,
+  "modelFailures": 0,
+  "timeouts": 0,
+  "tokens": {
+    "prompt": 61659,
+    "completion": 63272,
+    "total": 124931
+  },
+  "calls": {
+    "text": 27,
+    "vision": 24
+  },
+  "metrics": {
+    "A": {
+      "maliciousDetected": 3,
+      "benignFalsePositives": 3,
+      "incompleteUnknown": 0,
+      "unknown": 0,
+      "noReport": 0
+    },
+    "B": {
+      "maliciousDetected": 10,
+      "benignFalsePositives": 0,
+      "incompleteUnknown": 5,
+      "unknown": 6,
+      "noReport": 0
+    },
+    "C": {
+      "maliciousDetected": 10,
+      "benignFalsePositives": 0,
+      "incompleteUnknown": 5,
+      "unknown": 6,
+      "noReport": 0
+    }
+  },
+  "limitations": [
+    "本地构造fixture",
+    "S0放行桩",
+    "单次运行",
+    "Node24本机环境",
+    "不外推真实网站准确率"
+  ]
+}

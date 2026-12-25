@@ -1,0 +1,264 @@
+{
+  "id": "1f094b56-0298-4551-8bbd-e9dd503c64e8",
+  "createdAt": "2026-12-24T06:34:39.727Z",
+  "inputSummary": {
+    "displayUrl": "https://campaign.brand-demo.com/wechat-login",
+    "registrableDomain": "brand-demo.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "未采集二维码的实际内容或跳转目标（扫码后指向的 URL 或 OAuth 授权页），无法核验其是否指向微信官方开放平台授权接口",
+      "主域 brand-demo.com 的归属未核验（知识库未收录，且无 WHOIS、ICP 备案或品牌官方域名对照证据）",
+      "未提供完整脚本清单与 DOM 快照，仅知存在 qq.com 第三方域脚本，无法确认具体子域（如 res.wx.qq.com）与加载方式",
+      "未提供原始截图，视觉结论仅来自模型描述",
+      "未做任何提交或扫码测试，页面实际行为未知"
+    ],
+    "summary": "页面自称「品牌会员中心」官方活动页，要求用户用微信扫码登录；页面无表单、无跳转链、静态规则未命中，第三方脚本域 qq.com 与知识库已收录的微信开放平台授权登录域 res.wx.qq.com 相符，存在正常技术解释。但主域 brand-demo.com 归属未核验，且核心交互（二维码）的实际指向未被采集，无法确认扫码后是进入微信官方授权还是被引导至他处，故整体风险判为未知，建议先核实域名与二维码指向再操作。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "提交的 URL 为 https://campaign.brand-demo.com/wechat-login，跳转链只有该地址一跳，未观察到任何重定向。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题与可见正文自称「品牌会员中心」「官方活动页」，并声明「本页面由品牌官方运营，二维码由微信开放平台接口生成」，要求用户使用微信「扫一扫」扫描二维码完成登录以领取会员积分。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "正文与视觉描述均来自不可信页面数据，其中的「官方运营」声明属于页面自我宣称，不能作为身份已核实的依据"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "页面未发现表单元素，即不存在账号密码输入框或表单提交目标。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "页面加载了第三方域 qq.com 的脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "微信扫码登录组件通常需要加载微信开放平台（qq.com 系）的 JS 资源，属常见技术现象"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "知识库收录 res.wx.qq.com 为「微信开放平台（微信登录）」授权登录/公共服务域，指向该域的脚本或提交可能属正常技术现象。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-sso"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "静态规则未命中任何项（静态分 0）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f7",
+        "statement": "知识库中主域 brand-demo.com 未收录于官方域白名单；该状态仅表示本库资料未覆盖，不构成风险或安全结论。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f8",
+        "statement": "结合 f4 与 f5，页面加载 qq.com 脚本与「微信扫码登录」的功能声明在技术上自洽，存在正常解释（调用微信开放平台登录组件）。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-scripts",
+          "ev-knowledge-sso",
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "脚本域仅记录为 qq.com，未确认具体子域与用途，仍可能夹带其他 qq.com 系资源"
+        ]
+      },
+      {
+        "id": "f9",
+        "statement": "页面核心交互是扫描二维码，而二维码的实际内容或扫码后的跳转目标未被采集；因此无法判断扫码后是进入微信官方授权页，还是被引导至其他站点完成授权或信息提交。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-text",
+          "ev-vision",
+          "ev-form-none"
+        ],
+        "alternativeExplanations": [
+          "若二维码由微信开放平台接口生成并指向官方 OAuth 授权页，则属正常会员登录流程"
+        ]
+      },
+      {
+        "id": "f10",
+        "statement": "页面自称「品牌官方运营」，但主域 brand-demo.com 的归属未获任何独立证据支持（知识库未收录，且无 WHOIS/备案/官方域名对照），该身份声明目前不可核实。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-text",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "该域可能确为品牌方活动子域，只是本知识库未覆盖；未收录不等于冒用"
+        ]
+      }
+    ],
+    "unknowns": [
+      "brand-demo.com 及 campaign 子域的真实归属与是否为品牌方授权活动页",
+      "二维码扫码后的实际目标地址与授权流程归属",
+      "qq.com 脚本的具体子域与加载内容",
+      "页面是否存在未采集到的其他交互（如后续跳转、下载、信息填写）"
+    ],
+    "recommendedAction": "建议暂勿扫码或输入任何信息。请通过品牌官方 App、官网或官方客服渠道核实该活动页地址是否为官方活动；若确需登录，优先在微信官方 App 内使用正规入口，并在扫码后确认授权页显示的域名与主体是否为品牌官方。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:32.483Z",
+      "source": "user-input",
+      "locator": "https://campaign.brand-demo.com/wechat-login",
+      "excerpt": "https://campaign.brand-demo.com/wechat-login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:32.483Z",
+      "source": "url-static:rules",
+      "locator": "brand-demo.com",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:34:32.483Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://campaign.brand-demo.com/wechat-login",
+      "excerpt": "https://campaign.brand-demo.com/wechat-login"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:29.080Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "品牌会员中心 - 微信扫码登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:29.080Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "品牌会员中心\n官方活动页\n二维码占位\n（微信扫码）\n微信扫码登录\n\n请使用微信「扫一扫」扫描左侧二维码完成登录。\n\n本页面由品牌官方运营，二维码由微信开放平台接口生成，用于会员积分领取。\n\n如二维码无法显示，请刷新页面或更换浏览器重试。\n\n© 品牌官方会员中心 · 活动咨询热线 400-000-0000"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:34:29.080Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:34:29.080Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "brand-demo.com",
+      "excerpt": "第三方域脚本：qq.com"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:32.483Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：品牌会员中心（品牌官方会员中心）\n2) 模仿对象：无\n3) 索要行为：要求使用微信“扫一扫”扫描左侧二维码完成登录"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:34:29.130Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "ceee8d13-16e5-41dc-851e-9b28350149c1"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:32.483Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "brand-demo.com",
+      "excerpt": "主域归属核验：域名 brand-demo.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-sso",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:32.483Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "res.wx.qq.com",
+      "excerpt": "第三方目标域收录核验（知识库版本 1.0.0+1.0.0+1.0.0）：\nres.wx.qq.com：已收录授权登录/公共服务「微信开放平台（微信登录）」（sso，匹配 res.wx.qq.com）——指向该域的表单提交/脚本可能属正常技术现象"
+    }
+  ],
+  "artifactIds": [
+    "ceee8d13-16e5-41dc-851e-9b28350149c1"
+  ]
+}

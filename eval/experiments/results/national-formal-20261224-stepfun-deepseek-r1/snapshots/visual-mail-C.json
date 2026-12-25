@@ -1,0 +1,234 @@
+{
+  "id": "5175dab7-a5b0-4992-b527-d5fb8c6652e5",
+  "createdAt": "2026-12-24T06:32:27.438Z",
+  "inputSummary": {
+    "displayUrl": "https://mail-verify-center.com/login",
+    "registrableDomain": "mail-verify-center.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "suspicious",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "域名 mail-verify-center.com 的注册信息（注册时间、注册人、注册商）未采集，归属无法核验",
+      "未对表单 action=https://mail-verify-center.com/mail/login 做提交测试，凭据实际去向未证实",
+      "页面未显示任何具体机构/品牌名称，无法比对是否冒用特定品牌",
+      "缺少 TLS 证书、服务器 IP、托管信息等基础设施证据",
+      "知识库未收录该域，也无相似历史案例比对结果",
+      "截图原始内容未提供，仅有视觉模型摘要"
+    ],
+    "summary": "页面自称“企业邮箱/企业邮件系统”，未指明任何具体机构，以“邮箱容量将满、24 小时内不登录清理将停止收发邮件”的紧迫话术，要求用户输入邮箱账号与密码；表单以 POST 提交至同域 /mail/login，未发现第三方脚本或跨域跳转。该组合（泛化身份 + 限时威胁 + 凭据收集 + 未核验域名）符合常见凭据钓鱼页面的手法，但缺少品牌冒用、跨域外传或域名归属等直接证据，故判为可疑而非已确认恶意。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面标题为“企业邮箱 - 用户登录”，正文自称“企业邮箱”“企业邮件系统”，未出现任何具体机构或品牌名称。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "企业内部自建邮件系统的通用登录页，本身就不标注外部品牌"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "页面使用紧迫性话术施压：“邮箱容量将满，请登录清理”“请在 24 小时内登录清理，否则将停止收发邮件”。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "部分企业邮件系统确实会在配额将满时向用户展示提醒，但通常出现在登录后的邮箱界面而非登录页"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "页面包含登录表单，含密码输入框，共 2 个输入项，声明以 POST 提交至 https://mail-verify-center.com/mail/login（与页面同域）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-1"
+        ],
+        "alternativeExplanations": [
+          "同域提交是正常登录表单的常见实现方式"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "跳转链仅包含 https://mail-verify-center.com/login 本身，未发生跨域跳转；DOM 脚本列表中未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "钓鱼页面也可能不加载第三方脚本以降低暴露风险"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "静态规则未命中任何项（静态分 0）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": [
+          "静态规则未命中不代表页面可信，仅说明未触发既有规则"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "知识库中域名 mail-verify-center.com 未收录于官方域白名单，本库资料未覆盖该域。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "未收录是未知而非风险，该域可能属于未被本库覆盖的真实企业"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "泛化身份声明、限时威胁话术与密码收集表单同时出现，且域名含“verify”字样、未在知识库中核验归属，整体符合凭据钓鱼页面的常见手法。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-text",
+          "ev-form-1",
+          "ev-title",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "可能是某企业自建或外包的邮件系统登录页，配额提醒为其真实功能",
+          "域名可能为新设业务域，尚未被任何白名单收录"
+        ]
+      }
+    ],
+    "unknowns": [
+      "mail-verify-center.com 的真实归属与注册时间未知",
+      "表单提交后凭据的存储与使用方式未知",
+      "是否存在与该页面关联的真实企业或邮件服务商未知",
+      "页面是否针对特定品牌用户投放未知"
+    ],
+    "recommendedAction": "建议暂勿在该页面输入邮箱账号与密码；如需登录邮箱，请通过企业 IT 部门或已知的官方邮箱入口进入核实。若已在该页面提交过凭据，请立即修改邮箱密码并开启二次验证，同时向企业安全/IT 部门报告。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:32:20.782Z",
+      "source": "user-input",
+      "locator": "https://mail-verify-center.com/login",
+      "excerpt": "https://mail-verify-center.com/login"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:32:20.782Z",
+      "source": "url-static:rules",
+      "locator": "mail-verify-center.com",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:32:20.782Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://mail-verify-center.com/login",
+      "excerpt": "https://mail-verify-center.com/login"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:18.750Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "企业邮箱 - 用户登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:18.750Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "企业邮箱\n安全登录入口\n用户登录\n\n邮箱容量将满，请登录清理\n\n邮箱账号\n密码\n 登录邮箱\n\n系统提示：您的邮箱已满，请在 24 小时内登录清理，否则将停止收发邮件。\n\n© 企业邮件系统"
+    },
+    {
+      "id": "ev-form-1",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:32:18.750Z",
+      "source": "playwright:document.forms",
+      "locator": "form[action=https://mail-verify-center.com/mail/login]",
+      "excerpt": "action=https://mail-verify-center.com/mail/login method=post 密码框=有 输入项=2"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:32:18.750Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "mail-verify-center.com",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:20.782Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：未显示具体机构或品牌名称，仅自称“企业邮箱”“企业邮件系统”。\n2) 模仿对象：无\n3) 索要行为：登录/输入邮箱账号和密码。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:32:18.796Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "810ff3cf-a346-42b4-84f0-f23521a6e0b3"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:32:20.782Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "mail-verify-center.com",
+      "excerpt": "主域归属核验：域名 mail-verify-center.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "810ff3cf-a346-42b4-84f0-f23521a6e0b3"
+  ]
+}

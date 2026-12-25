@@ -1,0 +1,221 @@
+{
+  "id": "eaea88cd-c887-4f35-ab3b-8500430321a0",
+  "createdAt": "2026-12-24T06:32:38.511Z",
+  "inputSummary": {
+    "displayUrl": "https://weixin-login-center.com/",
+    "registrableDomain": "weixin-login-center.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "suspicious",
+    "evidenceSufficiency": "partial",
+    "gaps": [
+      "未提供域名 WHOIS/注册信息（注册人、注册时间、注册商），无法判断是否为近期注册的仿冒域",
+      "未采集页面网络请求与资源加载情况，无法确认二维码图片/脚本是否由后端动态生成或来自第三方域",
+      "二维码在截图中为占位图，未确认其是否指向真实的微信登录会话或仅为静态占位",
+      "未做任何提交/交互测试（页面无表单），无法确认是否存在后续 JS 动态注入的凭据收集或跳转",
+      "知识库未收录该域，域名归属与是否与腾讯存在任何授权关系均未核验"
+    ],
+    "summary": "该页面标题、正文与页脚均自称「微信网页版」，视觉上模仿微信网页版扫码登录页，但实际访问域名为 weixin-login-center.com，与微信官方网页版登录入口（腾讯自有域）不一致，域名由品牌词 weixin 与 login-center 拼接而成，符合品牌仿冒型域名的常见命名方式。当前证据中未发现表单、未发现第三方域脚本、无跳转链，二维码为占位图，因此尚未观察到实际的凭据收集或外传行为。综合判断为「身份声明与技术事实不符的可疑页面」，建议暂勿访问、不要扫描其二维码，并从官方渠道核实。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面标题为「微信网页版 - 扫码登录」，可见正文与页脚自称「微信网页版」（含「© 微信网页版」），视觉核验同样识别其身份声明为微信网页版并模仿微信网页版登录页。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "用户实际访问的 URL 为 https://weixin-login-center.com/，跳转链仅此一跳，未发生跨域跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面以「微信网页版」官方身份自居，但承载该声明的域名 weixin-login-center.com 并非腾讯自有域，域名由品牌词 weixin 与 login-center 拼接，属于典型的品牌仿冒型命名；身份声明与实际域名归属之间存在不一致。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-url",
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "可能是第三方开发者制作的微信网页版辅助/镜像页面，但页面使用「© 微信网页版」等官方口吻表述，与第三方身份不符",
+          "可能是尚未完成部署的模板页或占位页，域名被先行注册"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "页面未发现表单，DOM 脚本列表中未发现第三方域脚本，截图中二维码为占位图，未见输入框；因此当前未观察到直接的账号密码收集或第三方脚本注入行为。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "无表单不代表无风险：扫码登录类页面本身不需要表单，若二维码为真实登录二维码，扫码授权即可完成身份让渡"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "知识库中该主域未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。此为资料未覆盖，不构成风险或安全结论。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "结合 f1–f3：一个自称微信官方网页版、却部署在非腾讯自有域上的扫码登录页，若其二维码为真实微信登录二维码，则扫码授权可能使页面运营方获得该微信账号的网页版会话权限；但当前二维码为占位图，该风险尚未被证实。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-vision",
+          "ev-text",
+          "ev-url"
+        ],
+        "alternativeExplanations": [
+          "二维码可能仅为静态占位图，页面尚未具备实际登录功能",
+          "页面可能处于搭建/测试阶段，尚未投入实际使用"
+        ]
+      }
+    ],
+    "unknowns": [
+      "weixin-login-center.com 的注册人、注册时间与注册商未知",
+      "二维码是否由后端动态生成、指向何处未知",
+      "页面是否存在未在静态采集中体现的 JS 动态加载内容或后续跳转未知",
+      "该站点与腾讯/微信是否存在任何授权或关联关系未知",
+      "页面是否已被用于实际钓鱼、是否有受害者未知"
+    ],
+    "recommendedAction": "建议暂勿访问该站点，不要使用手机微信扫描页面上的任何二维码；如需使用微信网页版，请从微信官方客户端或腾讯官方入口进入。可进一步核查该域名的 WHOIS 注册信息与页面资源加载记录，以确认其归属与用途。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:32:28.904Z",
+      "source": "user-input",
+      "locator": "https://weixin-login-center.com/",
+      "excerpt": "https://weixin-login-center.com/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:32:28.904Z",
+      "source": "url-static:rules",
+      "locator": "weixin-login-center.com",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:32:28.904Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://weixin-login-center.com/",
+      "excerpt": "https://weixin-login-center.com/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:27.503Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "微信网页版 - 扫码登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:27.503Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "微信\n网页版\n二维码占位\n扫码登录微信网页版\n\n请使用手机微信扫描二维码登录。\n\n网页版功能：文件传输 · 聊天记录同步 · 公众号管理。\n\n请勿向陌生人发送登录二维码。\n\n© 微信网页版"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:32:27.503Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:32:27.503Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "weixin-login-center.com",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:28.904Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：微信网页版（顶部“微信 网页版”，页面标题“扫码登录微信网页版”，页脚“© 微信网页版”）。\n2) 模仿对象：微信网页版（WeChat Web）登录页。\n3) 索要行为：要求用户用手机微信扫描二维码登录（图中二维码为占位图，未见输入框或表单）。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:32:27.549Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "d139fc17-d366-4c63-9a04-48535cb9c601"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:32:28.904Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "weixin-login-center.com",
+      "excerpt": "主域归属核验：域名 weixin-login-center.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "d139fc17-d366-4c63-9a04-48535cb9c601"
+  ]
+}

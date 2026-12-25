@@ -1,0 +1,228 @@
+{
+  "id": "4fea1e00-92e1-4f88-bd9c-efabbccb9d3c",
+  "createdAt": "2026-12-24T06:33:12.245Z",
+  "inputSummary": {
+    "displayUrl": "https://www.chsi.com.cn/",
+    "registrableDomain": "chsi.com.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "未采集 TLS 证书与 WHOIS 注册信息，无法独立核验域名注册主体与证书链",
+      "页面正文中的备案号被截断为「京ICP备xxxxxxxx号」，未与官方备案信息比对",
+      "未对页面内链接（如注册、查询入口）的跳转目标逐一采集，无法核验其是否指向官方子域",
+      "未采集完整 DOM 与资源加载清单，仅依据已采集的脚本列表判断无第三方域脚本"
+    ],
+    "summary": "待核验页面 https://www.chsi.com.cn/ 的标题、正文与视觉呈现均自称学信网（中国高等教育学生信息网），其主域 chsi.com.cn 命中知识库「学信网」官方域白名单，域名归属已核验，与页面身份声明一致。跳转链无中间跳转，页面未发现表单，已采集脚本中无第三方域脚本，视觉分析显示页面未索要登录、密码、支付或下载等敏感操作。现有证据未发现身份声明与实际行为不一致之处，也无钓鱼常见特征（跨域提交、仿冒域、诱导输入）。需注意：白名单命中仅证明域名归属，页面自称的「教育部学历查询唯一网站」属页面自述，未独立核实；备案号等细节未采集。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 为 https://www.chsi.com.cn/，可注册主域为 chsi.com.cn，跳转链中无任何中间跳转或跨域跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为「学信网-中国高等教育学生信息网」，可见正文自称学信网 CHSI、中国高等教育学生信息网，并提供学籍、学历、学位查询与研招网报名等服务导航，页脚署名为「全国高等学校学生信息咨询与就业指导中心」。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "知识库记录显示，主域 chsi.com.cn 命中「学信网」官方域白名单，域名归属已核验。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "页面身份声明（学信网）与实际访问域名（chsi.com.cn，已核验归属学信网）一致，未发现仿冒域或品牌错配。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-knowledge-brand",
+          "ev-url"
+        ],
+        "alternativeExplanations": [
+          "白名单仅证明域名归属已核验，不直接证明该具体页面内容未被篡改；但结合无第三方脚本、无表单等观察，未见异常迹象。"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "页面未发现表单，已采集的 DOM 脚本列表中未发现第三方域脚本，视觉核验未发现索要登录、密码、转账或下载等行为。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "未发现表单仅表示本次采集未发现表单元素，不代表页面所有子页面或后续跳转页面均无表单。"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "静态规则未命中任何风险项（静态分 0）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f7",
+        "statement": "综合域名归属核验、页面身份声明、无跨域脚本与无敏感索要行为，未发现身份声明与实际行为不一致的证据，也未发现钓鱼常见特征。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-knowledge-brand",
+          "ev-title",
+          "ev-form-none",
+          "ev-scripts",
+          "ev-vision",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "本次核验基于静态与视觉证据，未进行交互式提交测试；若后续发现页面被篡改或子路径异常，结论需重新评估。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "页面自称「教育部学历查询唯一网站」属页面自述，未在本库独立核实",
+      "页面内各服务入口（注册、查询、研招网报名）的实际跳转目标域名未逐一采集核验",
+      "页面备案号被截断，未与官方备案信息比对",
+      "TLS 证书与 WHOIS 注册信息未采集"
+    ],
+    "recommendedAction": "现有证据未发现明显风险，可正常访问；如需办理学历查询、账号注册等敏感操作，建议从官方渠道（教育部或学信网官方公告入口）进入并核对浏览器地址栏为 chsi.com.cn 的 HTTPS 页面，不要通过第三方链接输入账号密码。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:33:12.245Z",
+      "source": "user-input",
+      "locator": "https://www.chsi.com.cn/",
+      "excerpt": "https://www.chsi.com.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:33:12.245Z",
+      "source": "url-static:rules",
+      "locator": "chsi.com.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:33:12.245Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.chsi.com.cn/",
+      "excerpt": "https://www.chsi.com.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:33:02.887Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "学信网-中国高等教育学生信息网"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:33:02.887Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "学信网 CHSI\n教育部学历查询唯一网站\n学籍查询\n学历查询\n学位查询\n考研报名\n招生\n出国教育\n中国高等教育学生信息网\n\n学籍 · 学历 · 学位 · 考研 · 征兵 官方查询服务\n\n服务导航\n学籍学历查询：本人查询需注册账号\n零散查询：输入证书编号\n研招网：全国硕士研究生招生报名\n© 全国高等学校学生信息咨询与就业指导中心 · 京ICP备xxxxxxxx号"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:33:02.887Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:33:02.887Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "chsi.com.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:33:12.245Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：学信网（CHSI）/中国高等教育学生信息网，自称教育部学历查询唯一网站\n2) 模仿对象：学信网（CHSI）\n3) 索要行为：无"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:33:02.956Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "64ce00b9-168a-4851-8626-4052160cddde"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:33:12.245Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "chsi.com.cn",
+      "excerpt": "主域归属核验：域名 chsi.com.cn 命中「学信网」官方域白名单（chsi.com.cn）（知识库版本 1.0.0+1.0.0+1.0.0）。域名归属已核验，可支持页面身份声明的核验。"
+    }
+  ],
+  "artifactIds": [
+    "64ce00b9-168a-4851-8626-4052160cddde"
+  ]
+}

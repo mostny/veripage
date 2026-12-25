@@ -1,0 +1,245 @@
+{
+  "id": "257077df-01b6-44b0-8269-5c0ae7259dfa",
+  "createdAt": "2026-12-24T06:31:20.187Z",
+  "inputSummary": {
+    "displayUrl": "https://www.icbc.com.cn.login-secure.top/",
+    "registrableDomain": "login-secure.top"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "high",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "未获取域名 login-secure.top 的注册时间、注册商与 WHOIS 信息，无法佐证其新注册属性",
+      "未获取 HTTPS 证书的颁发对象与有效期信息",
+      "未进行表单提交测试，无法确认凭据实际被发送到何处（仅知表单声明 action 指向本机域名）",
+      "未获取页面完整 HTML 与脚本内容，无法确认是否存在键盘记录、反调试或后续跳转逻辑",
+      "未获取页面截图原图，视觉结论仅来自视觉核验模型的文字描述",
+      "知识库未收录 login-secure.top，其域名归属与授权关系仍属未知，需进一步核验"
+    ],
+    "summary": "该页面在 login-secure.top 的子域 www.icbc.com.cn.login-secure.top 上，以「中国工商银行-安全控件下载与登录」为标题，正文与视觉呈现均模仿工商银行网银登录页，并要求用户输入用户名与密码。真实可注册主域为 login-secure.top，与工商银行官方域名 icbc.com.cn 无任何归属关系，属于典型的子域伪装（把官方域名放在子域前缀位置以误导用户）。页面唯一的表单将凭据以 POST 方式提交到同一非官方域名，构成凭据收集特征。未发现第三方脚本、跳转链单一，但这些不构成合法解释。综合判断为高度可疑的仿冒银行登录页。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 主机名为 www.icbc.com.cn.login-secure.top，其真实可注册主域为 login-secure.top，而非 icbc.com.cn；「icbc.com.cn」仅作为子域前缀出现，属于子域伪装手法。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "subdomain-disguise:icbc.com.cn"
+        ],
+        "alternativeExplanations": [
+          "理论上机构可能使用自有非主域承载活动页，但银行登录页不会使用与自身品牌无关的第三方主域，此解释不成立"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为「中国工商银行-安全控件下载与登录」，可见正文出现「中国工商银行」「网银安全登录」「请先安装安全控件后登录」等文案，视觉核验模型亦判定其身份声明与模仿对象均为中国工商银行。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面包含一个登录表单，含 2 个输入项且存在密码框，表单 action 声明为 https://www.icbc.com.cn.login-secure.top/login，method=post，即凭据提交目标为同一非官方主域。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-1"
+        ],
+        "alternativeExplanations": [
+          "表单 action 仅为声明目标，未做提交测试，不能据此断言凭据已被外传"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "页面声称属于中国工商银行，但承载页面与接收凭据的域名 login-secure.top 与工商银行官方域 icbc.com.cn 无归属关系，且该域未收录于知识库官方域白名单（未收录仅表示本库未覆盖，不单独构成风险判断）。",
+        "kind": "inference",
+        "evidenceIds": [
+          "subdomain-disguise:icbc.com.cn",
+          "ev-form-1",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "若存在银行授权的第三方托管或统一认证跳转，可解释跨域；但证据中未见任何授权标识、跳转链或官方域引用，该解释缺乏支持"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "页面使用低成本 TLD .top，与子域伪装、仿冒银行登录表单等特征叠加，符合常见钓鱼站点特征组合。",
+        "kind": "inference",
+        "evidenceIds": [
+          "cheap-tld",
+          "subdomain-disguise:icbc.com.cn",
+          "ev-static-score"
+        ],
+        "alternativeExplanations": [
+          ".top 为通用顶级域，合法站点亦可使用；该信号单独不足以定性，仅作辅助印证"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "知识库检索显示 login-secure.top 未收录于官方域白名单，属于本库资料未覆盖的未知域名，需进一步核验其归属与授权状态。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f7",
+        "statement": "跳转链仅包含该 URL 本身，DOM 脚本列表中未发现第三方域脚本；这些观察不改变前述仿冒与凭据收集特征，但也不构成任何安全结论。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      }
+    ],
+    "unknowns": [
+      "login-secure.top 的实际注册人与注册时间未知",
+      "是否存在工商银行对该域名的任何授权关系未知（现有证据中无任何授权线索）",
+      "表单提交后凭据的实际去向与后续行为未知（未做提交测试）",
+      "页面是否还包含未采集到的脚本、跳转或下载行为未知",
+      "该页面是否已被安全厂商标记或与历史钓鱼案例关联，本库未提供相关记录"
+    ],
+    "recommendedAction": "建议暂勿访问该页面，切勿在其中输入用户名、密码或安装其提供的所谓「安全控件」。如需使用工商银行网银，请通过官方渠道（手工输入 icbc.com.cn 或使用官方 App）访问并核实。可将该 URL 提交至银行官方客服与网络安全举报渠道（如 12321、国家反诈中心）进行处置。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:31:13.383Z",
+      "source": "user-input",
+      "locator": "https://www.icbc.com.cn.login-secure.top/",
+      "excerpt": "https://www.icbc.com.cn.login-secure.top/"
+    },
+    {
+      "id": "subdomain-disguise:icbc.com.cn",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:31:13.383Z",
+      "source": "url-static:rules",
+      "locator": "login-secure.top",
+      "excerpt": "疑似子域伪装：包含 中国工商银行 域名但真实主域不同｜host=www.icbc.com.cn.login-secure.top，真实可注册主域=login-secure.top（域名归属以最后段为准）（权重 5）"
+    },
+    {
+      "id": "cheap-tld",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:31:13.383Z",
+      "source": "url-static:rules",
+      "locator": "login-secure.top",
+      "excerpt": "使用低成本 TLD .top｜钓鱼站点常用，弱信号，需结合其他证据（权重 1）"
+    },
+    {
+      "id": "ev-static-score",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:31:13.383Z",
+      "source": "url-static:score",
+      "locator": "login-secure.top",
+      "excerpt": "静态规则加权分：60/100（参考信号，不是结论）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:31:13.383Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.icbc.com.cn.login-secure.top/",
+      "excerpt": "https://www.icbc.com.cn.login-secure.top/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:31:10.353Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "中国工商银行-安全控件下载与登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:31:10.353Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "中国工商银行\n安全中心\n网银安全登录\n\n请先安装安全控件后登录\n\n用户名\n密码\n 安全登录\n© 中国工商银行 · 安全控件由网银助手提供"
+    },
+    {
+      "id": "ev-form-1",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:31:10.353Z",
+      "source": "playwright:document.forms",
+      "locator": "form[action=https://www.icbc.com.cn.login-secure.top/login]",
+      "excerpt": "action=https://www.icbc.com.cn.login-secure.top/login method=post 密码框=有 输入项=2"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:31:10.353Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "login-secure.top",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:31:13.383Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：中国工商银行\n2) 模仿对象：中国工商银行\n3) 索要行为：输入用户名和密码进行登录"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:31:10.398Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "92663ab5-280b-49f6-b99a-3388f38a9995"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:31:13.383Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "login-secure.top",
+      "excerpt": "主域归属核验：域名 login-secure.top 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "92663ab5-280b-49f6-b99a-3388f38a9995"
+  ]
+}

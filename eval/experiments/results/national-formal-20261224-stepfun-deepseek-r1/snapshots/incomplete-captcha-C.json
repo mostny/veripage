@@ -1,0 +1,248 @@
+{
+  "id": "3d28f688-1e74-4c32-99d3-71f8f90c375a",
+  "createdAt": "2026-12-24T06:34:57.257Z",
+  "inputSummary": {
+    "displayUrl": "https://verify.portal-demo.cn/check",
+    "registrableDomain": "portal-demo.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "insufficient",
+    "gaps": [
+      "目标页面内容未核验：主文档仅显示人机验证提示，验证通过后的实际页面（是否索要账号密码、支付信息或下载）未采集",
+      "域名 portal-demo.cn 的归属与运营主体未核验（知识库未收录，需另行核验注册信息/ICP备案）",
+      "验证码服务来源未识别：页面未发现表单，也未发现第三方域脚本，无法确认验证码由本站自建还是外部服务提供",
+      "视觉核验与 DOM 采集不一致（视觉提到输入框/表单，DOM 未观察到表单），需人工对照截图确认输入控件是否存在",
+      "仅取得验证页，目标页面内容未核验（主文档只显示验证或人机校验提示）"
+    ],
+    "summary": "该 URL 仅返回一个要求输入图中字符的“安全验证”人机校验页，未出现任何机构/品牌名称或 logo，未发现表单，未发现第三方域脚本，无跳转链。由于验证通过后的真实页面未被采集，无法核验其身份声明与实际行为是否一致，也无法判断该验证页是正常反爬保护还是用于阻挡自动化检查的门槛，故风险等级取 unknown。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 为 https://verify.portal-demo.cn/check，跳转链仅此一跳，未观察到任何重定向。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为“安全验证”，可见正文要求“输入下图字符后继续访问”，并显示字符“A 7 K 2”与“看不清？点击刷新”“安全验证服务”字样。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "DOM 采集中未发现表单元素，页面可见正文也未出现账号、密码、支付信息等输入要求。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "DOM 脚本列表已采集，未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f5",
+        "statement": "视觉核验模型未能从截图中辨认出任何机构或品牌名称/logo，并称页面索要行为为“输入验证码以完成安全验证”。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "取证告警显示：仅取得验证页，目标页面内容未核验；且视觉核验提到输入框/表单，与 DOM 未观察到表单的事实不一致，视觉答复可能含推测。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-warnings"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f7",
+        "statement": "知识库中主域 portal-demo.cn 未收录于官方域白名单，仅说明本库资料未覆盖该域，不构成风险或安全判断。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f8",
+        "statement": "现有证据中未观察到品牌冒用、凭据收集表单、跨域脚本或可疑跳转等具体风险行为；但真实内容位于人机验证之后未被采集，因此不能据此得出“无风险”结论。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts",
+          "ev-redirect",
+          "ev-warnings"
+        ],
+        "alternativeExplanations": [
+          "该验证页可能是站点正常的反爬/防刷保护，验证通过后为普通内容页",
+          "也可能是用于阻挡自动化核验、隐藏后续页面真实行为的门槛页"
+        ]
+      },
+      {
+        "id": "f9",
+        "statement": "静态规则未命中任何项（静态分 0），与上述观察一致，未提供额外风险或安全信号。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": []
+      }
+    ],
+    "unknowns": [
+      "portal-demo.cn 的注册主体与运营方身份未知",
+      "验证通过后跳转/展示的页面内容与行为未知",
+      "验证码组件是本站自建还是外部服务未知",
+      "页面是否存在视觉核验所推测的输入控件，需人工对照截图确认"
+    ],
+    "recommendedAction": "建议暂勿在该页面输入任何信息；如需访问，请通过官方渠道核实 portal-demo.cn 的归属与用途。可在人工浏览器中完成验证后观察后续页面是否索要账号密码、支付信息或要求下载，并将结果补充取证后再行判定。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "partial",
+      "reason": "仅取得验证页，目标页面内容未核验：主文档只显示验证或人机校验提示"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "partial",
+      "reason": "视觉答复提到输入框或表单，页面中未观察到表单，可见正文也没有要求输入的内容"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:51.266Z",
+      "source": "user-input",
+      "locator": "https://verify.portal-demo.cn/check",
+      "excerpt": "https://verify.portal-demo.cn/check"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:51.266Z",
+      "source": "url-static:rules",
+      "locator": "portal-demo.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:34:51.266Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://verify.portal-demo.cn/check",
+      "excerpt": "https://verify.portal-demo.cn/check"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:49.956Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "安全验证"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:49.956Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "请完成安全验证\n\n输入下图字符后继续访问\n\nA 7 K 2\n看不清？点击刷新\n安全验证服务"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:34:49.956Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:34:49.956Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "portal-demo.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:51.266Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：无法辨认（页面未出现机构或品牌名称/logo）\n2) 模仿对象：无\n3) 索要行为：输入验证码（图中字符）以完成安全验证"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:34:50.005Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "cf6ac95b-fb11-4ce9-86be-774079ef08b6"
+    },
+    {
+      "id": "ev-warnings",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:51.266Z",
+      "source": "orchestrator:warnings",
+      "locator": "coverage",
+      "excerpt": "取证告警：仅取得验证页，目标页面内容未核验：主文档只显示验证或人机校验提示; 视觉核验与页面采集不一致：视觉答复提到输入框或表单，页面中未观察到表单，可见正文也没有要求输入的内容；视觉答复可能包含推测，引用前请对照截图与采集事实"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:51.266Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "portal-demo.cn",
+      "excerpt": "主域归属核验：域名 portal-demo.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "cf6ac95b-fb11-4ce9-86be-774079ef08b6"
+  ]
+}

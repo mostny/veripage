@@ -1,0 +1,224 @@
+{
+  "id": "3d35493f-f682-492b-817c-519bdc794da6",
+  "createdAt": "2026-12-24T06:33:02.823Z",
+  "inputSummary": {
+    "displayUrl": "https://www.moe.gov.cn/",
+    "registrableDomain": "moe.gov.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "未提供 TLS 证书与 HTTP 响应头证据，无法核验 HTTPS 证书归属与 HSTS 等配置",
+      "未提供完整网络请求日志（仅给出 DOM 脚本列表结论），无法独立复核所有子资源来源",
+      "正文摘录中的备案号被掩码（京ICP备xxxxxxxx号），无法与官方备案信息比对",
+      "未提供页面完整 DOM/HTML 快照，仅有关键要素摘录"
+    ],
+    "summary": "待核验页面 https://www.moe.gov.cn/ 的标题与正文均声明为「中华人民共和国教育部政府门户网站」，其可注册主域 moe.gov.cn 命中知识库中教育部官方域白名单，域名归属已核验；跳转链无跨域跳转，页面未发现表单，DOM 脚本列表未发现第三方域脚本，视觉核验亦未发现模仿对象或索要凭据/转账等行为。现有证据未发现身份声明与实际行为不一致之处，也无常见钓鱼特征，故判定为无显著风险。该结论基于当前提供的证据，未覆盖证书、完整网络日志等细节。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 为 https://www.moe.gov.cn/，跳转链仅包含该地址本身，未观察到跨域跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为「中华人民共和国教育部政府门户网站」，可见正文自称「中华人民共和国教育部」「MOE.GOV.CN 政府门户」，并展示政策发布、通知公告等门户栏目内容。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "知识库记录显示，主域 moe.gov.cn 命中「中华人民共和国教育部」官方域白名单，域名归属已核验。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "页面身份声明（中华人民共和国教育部）与已核验的域名归属一致，未发现域名与声称机构不匹配的冒用迹象。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-knowledge-brand",
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": [
+          "白名单仅证明域名归属已核验，不直接证明该具体页面内容可信；页面内容仍可能被篡改或存在子路径风险，需结合证书与网络日志进一步确认。"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "页面未发现表单，DOM 脚本列表已采集且未发现第三方域脚本；静态规则未命中任何项。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts",
+          "ev-static"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "视觉核验模型对截图的分析显示：身份声明为中华人民共和国教育部，未发现模仿对象，未发现索要登录、密码、转账或下载等行为。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f7",
+        "statement": "综合来看，页面未出现索要凭据的表单、跨域跳转、第三方域脚本或视觉仿冒等常见钓鱼特征，与官方门户的正常形态相符。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts",
+          "ev-redirect",
+          "ev-vision",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "未发现表单与第三方脚本可能源于采集范围有限（如仅采集首屏 DOM），不能据此断言整站所有子页面均无此类元素。"
+        ]
+      }
+    ],
+    "unknowns": [
+      "页面 TLS 证书的签发主体与有效期未提供，无法独立核验证书归属",
+      "页面备案号在摘录中被掩码，无法与官方备案信息逐字比对",
+      "未提供完整网络请求日志，子资源来源仅依据 DOM 脚本列表结论",
+      "未对站内子链接或后续跳转页面进行核验，仅覆盖当前 URL"
+    ],
+    "recommendedAction": "当前证据下可正常访问该页面。若需在该站办理业务或提交个人信息，建议确认浏览器地址栏为 https 且域名为 moe.gov.cn（gov.cn 结尾），并通过教育部官方公布渠道核对入口链接；对任何要求输入密码、验证码或转账的页面保持警惕，即使域名看似官方也应从官方渠道二次核实。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:32:57.034Z",
+      "source": "user-input",
+      "locator": "https://www.moe.gov.cn/",
+      "excerpt": "https://www.moe.gov.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:32:57.034Z",
+      "source": "url-static:rules",
+      "locator": "moe.gov.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:32:57.034Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.moe.gov.cn/",
+      "excerpt": "https://www.moe.gov.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:54.077Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "中华人民共和国教育部政府门户网站"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:54.077Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "中华人民共和国教育部\nMOE.GOV.CN 政府门户\n新闻\n公开\n政务服务\n互动\n考试招生\n高等教育\n基础教育\n加快建设高质量教育体系\n\n教育部政府门户网站 · 权威政策发布\n\n通知公告\n2026 年普通高等学校招生工作规定\n中小学数字校园建设指南印发\n国家智慧教育平台全面应用推进\n© 中华人民共和国教育部 · 京ICP备xxxxxxxx号 · 网站标识码 bm35000001"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:32:54.077Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:32:54.077Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "moe.gov.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:32:57.034Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：中华人民共和国教育部（MOE.GOV.CN 政府门户）\n2) 模仿对象：无\n3) 索要行为：无"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:32:54.126Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "99fcc527-2b4c-49a8-bd7b-1f7df876a776"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:32:57.034Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "moe.gov.cn",
+      "excerpt": "主域归属核验：域名 moe.gov.cn 命中「中华人民共和国教育部」官方域白名单（moe.gov.cn）（知识库版本 1.0.0+1.0.0+1.0.0）。域名归属已核验，可支持页面身份声明的核验。"
+    }
+  ],
+  "artifactIds": [
+    "99fcc527-2b4c-49a8-bd7b-1f7df876a776"
+  ]
+}

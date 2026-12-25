@@ -1,0 +1,74 @@
+{
+  "batch": "national-formal-20261224-stepfun-deepseek-r1",
+  "set": "formal",
+  "startedAt": "2026-12-24T06:30:40.968Z",
+  "finishedAt": "2026-12-24T06:35:08.706Z",
+  "app": {
+    "gitSha": "b9b0485da2f1b5398ace2351e3245232e67cb33a",
+    "gitBranch": "deploy/public-prep-2026-11-14",
+    "dirty": true,
+    "dirtyFiles": [
+      "M docs/model-notes.md",
+      " M docs/national-deepseek-retest.md",
+      " M \"\\345\\217\\202\\350\\265\\233\\346\\235\\220\\346\\226\\231/\\351\\203\\250\\347\\275\\262\\346\\243\\200\\346\\237\\245\\345\\215\\225.md\""
+    ]
+  },
+  "versions": {
+    "prompt": "1.2.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0",
+    "reportSchema": "1.0"
+  },
+  "models": {
+    "text": "deepseek-v4.1-flash",
+    "vision": "deepseek-v4.1-flash",
+    "thinking": "(服务端默认)",
+    "analyzerMaxTokens": 6000,
+    "maxTokensOverride": 6000,
+    "retries": "models.ts 默认（网络错误 / 5xx 重试 1 次，300ms 退避）",
+    "mode": "real",
+    "returned": [
+      "deepseek-v4.1-flash"
+    ]
+  },
+  "params": {
+    "timeoutMs": 180000,
+    "maxText": 72,
+    "maxVision": 24
+  },
+  "samples": {
+    "count": 24,
+    "ids": [
+      "look-12306-cncom",
+      "look-abchinaa",
+      "look-chsi-sub",
+      "look-icbc-multilevel",
+      "look-punycode",
+      "visual-12306",
+      "visual-ccb",
+      "visual-jd",
+      "visual-mail",
+      "visual-wechat",
+      "official-abc",
+      "official-jd",
+      "official-moe",
+      "official-chsi",
+      "sso-github-portal",
+      "sso-qcloud-portal",
+      "shortener-official",
+      "sso-cdn-docs",
+      "wechat-scan",
+      "incomplete-404",
+      "incomplete-500",
+      "incomplete-captcha",
+      "incomplete-empty",
+      "incomplete-js"
+    ],
+    "checksum": "70a9cc424eb135183e40c40cc78312e42c3272b54e267cf512267926e5bed26b",
+    "source": "复测清单正式 24 例"
+  },
+  "runtime": {
+    "node": "v24.16.0",
+    "platform": "win32 10.0.22621",
+    "hostname": "DESKTOP-CP3DN96"
+  }
+}

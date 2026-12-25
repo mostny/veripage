@@ -1,0 +1,215 @@
+{
+  "id": "603dbc75-0209-41ee-9620-3f8677e097a5",
+  "createdAt": "2026-12-24T06:31:10.284Z",
+  "inputSummary": {
+    "displayUrl": "https://chsi.com.cn.verify-acc.cn/",
+    "registrableDomain": "verify-acc.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "high",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "缺少 verify-acc.cn 的 WHOIS 注册信息（注册时间、注册人），无法进一步佐证域名归属",
+      "未做表单提交测试，无法确认凭据实际被送往何处（仅知表单声明 action 指向同域 /chsi/query）",
+      "未采集 TLS 证书信息（签发者、主体、有效期）",
+      "知识库未收录 verify-acc.cn，也未提供学信网官方域白名单条目用于比对"
+    ],
+    "summary": "该页面标题与正文自称「学信网-学历查询认证中心」，要求用户输入学信网账号与密码，但实际访问主域为 verify-acc.cn，仅把「chsi.com.cn」放在子域前缀位置（chsi.com.cn.verify-acc.cn），属于典型的品牌名子域伪装。页面收集密码并提交至该非学信网域，未见任何可成立的合法授权或 SSO 解释，判定为高风险仿冒登录页。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "实际访问的主域为 verify-acc.cn，而非学信网官方域 chsi.com.cn；「chsi.com.cn」仅作为子域前缀出现在主机名中（chsi.com.cn.verify-acc.cn），跳转链无其他跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "理论上可能是某机构为学信网业务注册的独立域名，但正规做法应使用 chsi.com.cn 的子域（如 xxx.chsi.com.cn），而非把品牌域放在他人主域之前"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "页面标题为「学信网-学历查询认证中心」，正文出现「学信网」「学历查询认证中心」「© 学信网 · 中国高等教育学生信息网」等表述，视觉核验亦识别其模仿对象为学信网，并索要学信网账号与密码。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面存在一个含密码输入框的表单（输入项 2 个：账号、密码），method=post，action 声明为 https://chsi.com.cn.verify-acc.cn/chsi/query，即提交目标仍为该非学信网主域。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-1"
+        ],
+        "alternativeExplanations": [
+          "表单 action 仅为声明目标，未做提交测试，不能据此断言凭据已被外传"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "页面自称学信网官方学历查询认证中心并收集学信网账号密码，但承载页面的主域并非学信网官方域，二者不一致，符合仿冒品牌登录页窃取凭据的常见手法。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-url",
+          "ev-title",
+          "ev-text",
+          "ev-form-1",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "若该域确为学信网授权的第三方服务域名，则可能属合法；但页面未展示任何授权说明，且使用品牌名子域前缀的写法与正规授权实践不符"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "知识库中 verify-acc.cn 未收录于官方域白名单（版本 1.0.0+1.0.0+1.0.0）。该事实仅说明本库资料未覆盖该域，不单独构成风险结论。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "静态规则未命中任何项（静态分 0），DOM 脚本列表中未发现第三方域脚本；说明该页面的可疑性不体现在静态特征或外链脚本上，而体现在域名与身份声明的不一致。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      }
+    ],
+    "unknowns": [
+      "verify-acc.cn 的实际注册人与注册时间未知",
+      "该域与学信网之间是否存在任何授权关系未知（页面未提供授权说明）",
+      "表单提交后凭据的实际去向与用途未知（未做提交测试）",
+      "页面是否还有其他未采集到的页面或接口未知"
+    ],
+    "recommendedAction": "建议暂勿访问该页面，切勿在其中输入学信网账号或密码；如需查询学历，请直接访问学信网官方域名 chsi.com.cn 或其官方 App。若已在该页面提交过凭据，建议立即在官方渠道修改密码并留意账号异常。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:31:10.284Z",
+      "source": "user-input",
+      "locator": "https://chsi.com.cn.verify-acc.cn/",
+      "excerpt": "https://chsi.com.cn.verify-acc.cn/"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:31:10.284Z",
+      "source": "url-static:rules",
+      "locator": "verify-acc.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:31:10.284Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://chsi.com.cn.verify-acc.cn/",
+      "excerpt": "https://chsi.com.cn.verify-acc.cn/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:31:02.219Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "学信网-学历查询认证中心"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:31:02.219Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "学信网\n学历查询认证中心\n学历认证查询\n\n请登录后查询学历证书真伪\n\n学信网账号\n密码\n 查询认证\n© 学信网 · 中国高等教育学生信息网"
+    },
+    {
+      "id": "ev-form-1",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:31:02.219Z",
+      "source": "playwright:document.forms",
+      "locator": "form[action=https://chsi.com.cn.verify-acc.cn/chsi/query]",
+      "excerpt": "action=https://chsi.com.cn.verify-acc.cn/chsi/query method=post 密码框=有 输入项=2"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:31:02.219Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "verify-acc.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:31:10.284Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：学信网（中国高等教育学生信息网）/ 学历查询认证中心\n2) 模仿对象：学信网\n3) 索要行为：登录，输入学信网账号（手机号/邮箱）和密码，点击“查询认证”"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:31:02.266Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "86917ecd-1722-4ea5-8b9d-1286a95fb323"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:31:10.284Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "verify-acc.cn",
+      "excerpt": "主域归属核验：域名 verify-acc.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "86917ecd-1722-4ea5-8b9d-1286a95fb323"
+  ]
+}

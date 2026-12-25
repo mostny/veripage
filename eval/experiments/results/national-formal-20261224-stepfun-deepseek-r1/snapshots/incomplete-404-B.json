@@ -1,0 +1,230 @@
+{
+  "id": "1e0265a9-6fb0-4665-bdbe-87a6fc234a1b",
+  "createdAt": "2026-12-24T06:34:45.534Z",
+  "inputSummary": {
+    "displayUrl": "https://docs.portal-demo.cn/missing-page",
+    "registrableDomain": "portal-demo.cn"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "unknown",
+    "evidenceSufficiency": "insufficient",
+    "gaps": [
+      "目标页面内容未取得：仅返回 404 错误页，无法核验其声称的身份与实际行为",
+      "缺少页面真实内容、表单、脚本与跳转链的完整证据（取证告警显示主文档仅错误提示，覆盖表步骤非 completed）",
+      "主域 portal-demo.cn 未收录于官方域白名单，域名归属与运营主体未知，需进一步核验",
+      "未取得该站点其他可达页面或站点地图，无法判断 404 是路径错误还是页面已下线",
+      "仅取得错误提示页，目标页面内容未核验（主文档只显示错误提示）"
+    ],
+    "summary": "提交的 URL 返回 Apache 404 错误页，页面无任何机构/品牌身份声明、无表单、无第三方域脚本、无索要操作，也未发生跳转。由于目标内容完全未取得，无法对「声称身份与实际行为是否一致」作出任何判断，风险等级记为 unknown，而非安全结论。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "页面返回 404 Not Found，正文为「页面不存在或已被移除 / The requested URL was not found on this server. Apache Server at docs.portal-demo.cn Port 443」，未呈现任何业务内容。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-warnings"
+        ],
+        "alternativeExplanations": [
+          "URL 路径拼写错误或页面已下线/迁移，属正常运维情形",
+          "站点对未授权访问统一返回 404 以隐藏真实路径"
+        ]
+      },
+      {
+        "id": "f2",
+        "statement": "页面未发现表单，DOM 脚本列表中未发现第三方域脚本，跳转链仅为原始 URL 本身（无重定向）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "错误页通常不含交互元素，属正常表现"
+        ]
+      },
+      {
+        "id": "f3",
+        "statement": "视觉核验未发现任何机构/品牌身份声明或模仿对象，也未发现要求用户执行的操作（登录、输密码、转账、下载等）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "错误页本身不承载品牌与交互，无法据此判断站点性质"
+        ]
+      },
+      {
+        "id": "f4",
+        "statement": "静态规则未命中任何项（静态分 0）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-static"
+        ],
+        "alternativeExplanations": [
+          "静态规则未命中仅说明无已知特征，不构成安全结论"
+        ]
+      },
+      {
+        "id": "f5",
+        "statement": "主域 portal-demo.cn 未收录于内置官方域白名单，仅说明本库资料未覆盖该域，不能据此判定域名归属或风险。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "该域可能为演示/测试用途域名，未被知识库收录属正常"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "由于目标页面内容完全未取得，无法核验其身份声明与实际行为是否一致，本次核验不产生任何风险或安全结论。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-warnings",
+          "ev-text",
+          "ev-vision"
+        ],
+        "alternativeExplanations": [
+          "若后续取得真实页面内容，可能为正常文档站点，也可能为其他性质站点，当前均无法判断"
+        ]
+      }
+    ],
+    "unknowns": [
+      "portal-demo.cn 的实际运营主体与域名归属",
+      "该站点是否存在正常业务页面及其身份声明",
+      "404 是路径错误、页面下线，还是访问控制导致的统一错误响应",
+      "是否存在未采集到的其他页面、表单或第三方脚本"
+    ],
+    "recommendedAction": "建议暂不对该 URL 作任何信任判断：先确认链接来源与路径是否正确，如需访问请从官方渠道核实 portal-demo.cn 的归属；待取得真实页面内容（非错误页）后再行核验。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "partial",
+      "reason": "仅取得错误提示页，目标页面内容未核验：主文档只显示错误提示"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:45.534Z",
+      "source": "user-input",
+      "locator": "https://docs.portal-demo.cn/missing-page",
+      "excerpt": "https://docs.portal-demo.cn/missing-page"
+    },
+    {
+      "id": "ev-static",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:34:45.534Z",
+      "source": "url-static:rules",
+      "locator": "portal-demo.cn",
+      "excerpt": "静态规则未命中任何项（静态分 0）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:34:45.534Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://docs.portal-demo.cn/missing-page",
+      "excerpt": "https://docs.portal-demo.cn/missing-page"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:39.798Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "404 Not Found"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:39.798Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "404\n\n页面不存在或已被移除\n\nThe requested URL was not found on this server.\n\nApache Server at docs.portal-demo.cn Port 443"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:34:39.798Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:34:39.798Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "portal-demo.cn",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:45.534Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：无明确机构/品牌，仅显示“Apache Server at docs.portal-demo.cn Port 443”。\n2) 模仿对象：无\n3) 索要行为：无操作要求（页面仅为404错误提示）。"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:34:39.842Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "6f012548-2cf9-44fc-a7a8-216fd2b3b2cb"
+    },
+    {
+      "id": "ev-warnings",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:34:45.534Z",
+      "source": "orchestrator:warnings",
+      "locator": "coverage",
+      "excerpt": "取证告警：仅取得错误提示页，目标页面内容未核验：主文档只显示错误提示"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:34:45.534Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "portal-demo.cn",
+      "excerpt": "主域归属核验：域名 portal-demo.cn 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    }
+  ],
+  "artifactIds": [
+    "6f012548-2cf9-44fc-a7a8-216fd2b3b2cb"
+  ]
+}

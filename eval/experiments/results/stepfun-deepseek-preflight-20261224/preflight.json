@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-24T06:30:20.481Z",
+  "provider": "StepFun",
+  "host": "api.stepfun.com",
+  "requestedModel": "deepseek-v4.1-flash",
+  "text": {
+    "returnedModel": "deepseek-v4.1-flash",
+    "finishReason": "stop",
+    "usage": {
+      "promptTokens": 45,
+      "completionTokens": 27
+    },
+    "passed": true
+  },
+  "vision": {
+    "returnedModel": "deepseek-v4.1-flash",
+    "finishReason": "stop",
+    "usage": {
+      "promptTokens": 755,
+      "completionTokens": 724
+    },
+    "visibleText": "校园服务号 · 通知\n示例大学 信息化建设与管理办公室\n关于核对本人学籍信息的通知\n各位同学：\n为做好 2026 年度学籍信息核对工作，请各位同学登录学信网，核对本人学籍状态与学历信息。如发现信息有误，请于 12 月 31 日前联系学院教务老师。\n请扫描下方二维码登录学信网核对学籍信息。\n扫描二维码进入\n官方网址：https://www.chsi.com.cn/\n示例大学 信息化建设与管理办公室\n2026 年 12 月 10 日",
+    "passed": true
+  },
+  "credentialValuesPrinted": false
+}

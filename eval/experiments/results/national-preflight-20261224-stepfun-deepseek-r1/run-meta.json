@@ -1,0 +1,47 @@
+{
+  "batch": "national-preflight-20261224-stepfun-deepseek-r1",
+  "set": "custom",
+  "startedAt": "2026-12-24T06:30:23.621Z",
+  "finishedAt": "2026-12-24T06:30:33.761Z",
+  "app": {
+    "gitSha": "b9b0485da2f1b5398ace2351e3245232e67cb33a",
+    "gitBranch": "deploy/public-prep-2026-11-14",
+    "dirty": false,
+    "dirtyFiles": []
+  },
+  "versions": {
+    "prompt": "1.2.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0",
+    "reportSchema": "1.0"
+  },
+  "models": {
+    "text": "deepseek-v4.1-flash",
+    "vision": "deepseek-v4.1-flash",
+    "thinking": "(服务端默认)",
+    "analyzerMaxTokens": 6000,
+    "maxTokensOverride": 6000,
+    "retries": "models.ts 默认（网络错误 / 5xx 重试 1 次，300ms 退避）",
+    "mode": "real",
+    "returned": [
+      "deepseek-v4.1-flash"
+    ]
+  },
+  "params": {
+    "timeoutMs": 180000,
+    "maxText": 3,
+    "maxVision": 1
+  },
+  "samples": {
+    "count": 1,
+    "ids": [
+      "official-abc"
+    ],
+    "checksum": "9d50652f3af955879d1b6972eac7b03ab6f42b98a13581612f081c5e86f4ced2",
+    "source": "--samples 指定"
+  },
+  "runtime": {
+    "node": "v24.16.0",
+    "platform": "win32 10.0.22621",
+    "hostname": "DESKTOP-CP3DN96"
+  }
+}

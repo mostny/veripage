@@ -1,0 +1,73 @@
+{
+  "version": "v1.8",
+  "updatedAt": "2026-12-24",
+  "appSha": "b9b0485da2f1b5398ace2351e3245232e67cb33a",
+  "model": {
+    "provider": "StepFun API",
+    "requested": "deepseek-v4.1-flash",
+    "returned": "deepseek-v4.1-flash",
+    "prompt": "1.2.0"
+  },
+  "formalBatch": {
+    "path": "eval/experiments/results/national-formal-20261224-stepfun-deepseek-r1",
+    "samples": 24,
+    "rows": 72,
+    "pairingFailures": 0,
+    "modelFailures": 0,
+    "timeouts": 0,
+    "metrics": {
+      "A": {
+        "maliciousDetected": "3/10",
+        "benignFalsePositives": "3/9",
+        "incompleteUnknown": "0/5"
+      },
+      "B": {
+        "maliciousDetected": "10/10",
+        "benignFalsePositives": "0/9",
+        "incompleteUnknown": "5/5"
+      },
+      "C": {
+        "maliciousDetected": "10/10",
+        "benignFalsePositives": "0/9",
+        "incompleteUnknown": "5/5"
+      }
+    },
+    "tokens": {
+      "prompt": 61659,
+      "completion": 63272,
+      "total": 124931
+    }
+  },
+  "technicalDocument": {
+    "path": "01-技术文档/VeriPage技术文档-v1.4.pdf",
+    "pages": 27,
+    "sha256": "253b57f60d70196a4e091f5eb2c5a7ed747367a9393736f1015a5ec3f1bf01ac"
+  },
+  "demoVideo": {
+    "path": "04-演示视频/网鉴VeriPage-演示视频-1080p-v1.8.mp4",
+    "durationSeconds": 463.067,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "sha256": "6a5fc95b9882400a86dbd2d3bc113efaac2d27fc5829d1d99ab7b514d741d0cd"
+  },
+  "boundaries": [
+    "本地构造fixture，S0使用放行桩，单次运行，不外推真实网站准确率",
+    "B/C最终结论全部一致，3例触发补证但未改变结论，不主张补证增益",
+    "最近现场记录（2026-12-19）显示线上仍旧版、Caddy仍为128KiB，通知实时公网链路未验收"
+  ],
+  "narration": {
+    "engine": "edge-tts",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+3%",
+    "script": "03-演讲稿/演示视频旁白分镜稿-v1.8.docx"
+  },
+  "demoGuidance": {
+    "cursor": "真实鼠标箭头光标（Range 文字尖点精准落点：指向文字本身而非编号/边框/缝隙，悬停/点击涟漪/点击咔哒音效）",
+    "emphasis": "荧光笔提亮（零布局膨胀） + 元素附着柔光（随滚动跟随） + 大区域光标画圈",
+    "continuity": "三条演示线各自单镜连续录制，段内无硬切",
+    "autoScrollDemo": "点击 finding 前将目标证据置于视口外，完整呈现产品原生 scrollIntoView 平滑定位"
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "id": "b0e266a7-f640-4c8d-86b4-8d6695205b60",
+  "createdAt": "2026-12-24T06:30:33.727Z",
+  "inputSummary": {
+    "displayUrl": "https://www.abchina.com/",
+    "registrableDomain": "abchina.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "no_significant_risk",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "未采集 HTTPS 证书链与 WHOIS 注册信息（本次证据清单未包含）",
+      "未做实际表单提交测试（页面未发现表单，故无提交目标可核验）",
+      "未采集完整 DOM 与全部外链资源清单，仅依据已采集的脚本列表与正文摘录",
+      "静态相似度规则（abchina.com ↔ cmbchina.com，编辑距离=2）未结合域名归属核验，属规则误报，需以知识库白名单结论为准"
+    ],
+    "summary": "待核验 URL 为 https://www.abchina.com/，主域 abchina.com 命中知识库「中国农业银行」官方域白名单，页面标题、正文与视觉核验均一致指向中国农业银行官网，无跳转链、未发现表单、未发现第三方域脚本，页面仅展示导航与业务入口，无索要凭据、转账或下载等诱导行为。静态规则给出的 50/100 分主要来自与 cmbchina.com 的字符串相似度，而该相似性在官方域已核验的前提下不构成风险信号。综合判断未发现显著风险。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的待核验地址为 https://www.abchina.com/，可注册主域为 abchina.com。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "知识库记录显示主域 abchina.com 命中「中国农业银行」官方域白名单，域名归属已核验。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "页面标题为「中国农业银行-大行德广伴您成长」，正文包含客服热线 95599、个人/三农/公司业务、乡村振兴、个人网银与企业网银等入口，并标注「中国农业银行股份有限公司」，与页面自称的机构身份一致。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "视觉核验模型对截图的描述为：中国农业银行官网，仅展示导航和快捷入口，无明确索要行为。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f5",
+        "statement": "跳转链仅包含 https://www.abchina.com/ 本身，未观察到跨域跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-redirect"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "页面未发现表单，DOM 脚本列表中未发现第三方域脚本。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f7",
+        "statement": "静态规则因 abchina.com 与 cmbchina.com 编辑距离=2 而给出加权分 50/100；但该相似性属于字符串层面的巧合，在 abchina.com 已被核验为中国农业银行官方域的前提下，不构成冒用招商银行域名的证据。",
+        "kind": "inference",
+        "evidenceIds": [
+          "levenshtein:cmbchina.com",
+          "ev-static-score",
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": [
+          "两家银行官方域名字符串相近属客观事实，与钓鱼仿冒无关"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "综合域名归属核验、页面语义与视觉一致性、无跨域跳转、无表单与无第三方脚本等事实，页面声称身份与实际行为一致，未发现显著风险。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-knowledge-brand",
+          "ev-title",
+          "ev-text",
+          "ev-vision",
+          "ev-redirect",
+          "ev-form-none",
+          "ev-scripts"
+        ],
+        "alternativeExplanations": [
+          "本次核验基于静态证据，未做提交测试与证书链核验；若后续发现页面内容被篡改或存在未采集到的外链资源，结论需重新评估"
+        ]
+      }
+    ],
+    "unknowns": [
+      "页面是否存在未在本次采集中出现的动态加载内容或外链资源（如后续跳转至网银登录页的第三方 SSO 目标）",
+      "HTTPS 证书颁发者与有效期未核验",
+      "页面内「个人网银/企业网银/手机银行」等入口的实际跳转目标域名未采集，无法核验其是否指向官方域"
+    ],
+    "recommendedAction": "无需特别处置；如需办理业务，建议从官方渠道（如拨打 95599 或手动输入 www.abchina.com）进入，并在点击网银入口后确认地址栏仍为 abchina.com 官方域。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:30:33.727Z",
+      "source": "user-input",
+      "locator": "https://www.abchina.com/",
+      "excerpt": "https://www.abchina.com/"
+    },
+    {
+      "id": "levenshtein:cmbchina.com",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:30:33.727Z",
+      "source": "url-static:rules",
+      "locator": "abchina.com",
+      "excerpt": "主域与 招商银行 官方域高度相似｜abchina.com ↔ cmbchina.com，编辑距离=2（权重 5）"
+    },
+    {
+      "id": "ev-static-score",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:30:33.727Z",
+      "source": "url-static:score",
+      "locator": "abchina.com",
+      "excerpt": "静态规则加权分：50/100（参考信号，不是结论）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:30:33.727Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://www.abchina.com/",
+      "excerpt": "https://www.abchina.com/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:30:24.791Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "中国农业银行-大行德广伴您成长"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:30:24.791Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "中国农业银行 ABC\n客服热线 95599\n个人业务\n三农业务\n公司业务\n乡村振兴\n关于农行\n大行德广 · 伴您成长\n\n服务乡村振兴的领军银行\n\n惠农e贷 线上办理\n信用卡 乐享分期\n贵金属 投资收藏\n快速入口：个人网银企业网银手机银行网点预约\n© 1951-2026 中国农业银行股份有限公司 · 京ICP备xxxxxxxx号"
+    },
+    {
+      "id": "ev-form-none",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:30:24.791Z",
+      "source": "playwright:document.forms",
+      "locator": "document.forms",
+      "excerpt": "页面未发现表单"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:30:24.791Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "abchina.com",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:30:33.727Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 中国农业银行（ABC）\n2) 中国农业银行官网\n3) 无明确索要行为，仅展示导航和快捷入口"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:30:25.052Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "fb76eb8b-7356-4898-b255-5a06534ec710"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:30:33.727Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "abchina.com",
+      "excerpt": "主域归属核验：域名 abchina.com 命中「中国农业银行」官方域白名单（abchina.com）（知识库版本 1.0.0+1.0.0+1.0.0）。域名归属已核验，可支持页面身份声明的核验。"
+    }
+  ],
+  "artifactIds": [
+    "fb76eb8b-7356-4898-b255-5a06534ec710"
+  ]
+}

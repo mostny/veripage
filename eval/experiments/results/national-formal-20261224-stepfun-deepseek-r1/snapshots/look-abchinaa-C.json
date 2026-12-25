@@ -1,0 +1,249 @@
+{
+  "id": "9e962337-9a94-40cb-83ae-aafd9c316109",
+  "createdAt": "2026-12-24T06:31:02.145Z",
+  "inputSummary": {
+    "displayUrl": "https://abchinaa.com/",
+    "registrableDomain": "abchinaa.com"
+  },
+  "versions": {
+    "reportSchema": "1.0",
+    "model": "deepseek-v4.1-flash",
+    "prompt": "1.2.0",
+    "policy": "1.0",
+    "knowledge": "1.0.0+1.0.0+1.0.0"
+  },
+  "originalAssessment": {
+    "risk": "high",
+    "evidenceSufficiency": "sufficient",
+    "gaps": [
+      "未获取域名注册信息（注册时间、注册商、注册人），无法进一步确认归属",
+      "未获取 TLS 证书主体与签发信息",
+      "未做实际提交测试，表单 action 仅为声明目标，未证实凭据是否外传",
+      "知识库未收录 abchinaa.com，域名归属未获权威核验（未收录不等于恶意，也不等于安全）"
+    ],
+    "summary": "页面自称「中国农业银行-掌上银行登录」，要求输入银行卡号与登录密码，但实际主域 abchinaa.com 与中国农业银行官方域 abchina.com 仅差一个字符（编辑距离=1），且未收录于官方域白名单。页面核心为凭据索取表单，与品牌声明和域名事实相互印证，高度疑似仿冒中国农业银行的钓鱼页面。未发现第三方域脚本、表单提交目标为同域，属于规避特征而非免责证据。",
+    "findings": [
+      {
+        "id": "f1",
+        "statement": "用户提交的 URL 主域为 abchinaa.com，页面标题为「中国农业银行-掌上银行登录」，正文自称中国农业银行掌上银行并要求输入银行卡号与登录密码。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-url",
+          "ev-title",
+          "ev-text"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f2",
+        "statement": "页面存在登录表单：action=https://abchinaa.com/mobile/login，method=post，含密码框，共 2 个输入项（对应卡号与密码）。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-form-1"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f3",
+        "statement": "视觉核验显示页面在版式与文案上模仿中国农业银行，索要行为为输入银行卡号与登录密码并点击登录。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-vision"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f4",
+        "statement": "静态规则显示主域 abchinaa.com 与中国农业银行官方域 abchina.com 编辑距离=1，属高度相似域名；静态加权分 50/100 仅作参考信号。",
+        "kind": "reference",
+        "evidenceIds": [
+          "levenshtein:abchina.com",
+          "ev-static-score"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f5",
+        "statement": "知识库中 abchinaa.com 未收录于官方域白名单；该结果仅表示本库资料未覆盖，不构成风险或安全结论。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-brand"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f6",
+        "statement": "DOM 脚本列表已采集，未发现第三方域脚本；跳转链仅 https://abchinaa.com/ 一跳，无跨域跳转。",
+        "kind": "observed_fact",
+        "evidenceIds": [
+          "ev-scripts",
+          "ev-redirect"
+        ],
+        "alternativeExplanations": [
+          "攻击者可能将全部资源与提交端点置于同一域名以规避跨域检测，因此无第三方脚本不能作为安全证据"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "知识库检索到相似历史案例「凭据索取表单」（相似度 20%，命中特征：银行卡号）；该案例手法为表单提交至第三方域，与本页同域提交的特征并不一致，仅说明凭据索取类页面手法常见，不证明本页恶意。",
+        "kind": "reference",
+        "evidenceIds": [
+          "ev-knowledge-cases"
+        ],
+        "alternativeExplanations": []
+      },
+      {
+        "id": "f8",
+        "statement": "综合判断：页面声称属于中国农业银行，但所用域名是与官方域 abchina.com 仅差一字符的 abchinaa.com，且核心功能为收集银行卡号与登录密码，二者相互印证，高度疑似仿冒银行品牌的凭据钓鱼页面。",
+        "kind": "inference",
+        "evidenceIds": [
+          "ev-title",
+          "ev-text",
+          "ev-form-1",
+          "ev-vision",
+          "levenshtein:abchina.com",
+          "ev-url"
+        ],
+        "alternativeExplanations": [
+          "若该域确由中国农业银行注册用于特定业务或测试环境，则可能为正常页面；但银行掌上银行登录通常使用官方域 abchina.com，此解释需由银行官方渠道证实",
+          "知识库白名单未覆盖该域，存在资料不全的可能，需通过官方渠道核验域名归属"
+        ]
+      }
+    ],
+    "unknowns": [
+      "abchinaa.com 的实际注册人与注册时间未知",
+      "该域与任何银行机构是否存在授权关系未知",
+      "表单提交后凭据的实际去向未经验证（未做提交测试）",
+      "是否存在未被采集到的动态加载脚本或后续跳转未知"
+    ],
+    "recommendedAction": "建议暂勿访问该页面，切勿输入银行卡号、密码或短信验证码；如需使用掌上银行，请通过中国农业银行官方渠道（官网 abchina.com、官方手机银行 App 或客服 95599）核实并登录。若已在该页面输入信息，建议立即联系银行冻结或修改密码并报警。"
+  },
+  "coverage": [
+    {
+      "step": "s0-guard",
+      "state": "completed"
+    },
+    {
+      "step": "gate1-static",
+      "state": "completed"
+    },
+    {
+      "step": "gate2-fetch",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-vision",
+      "state": "completed"
+    },
+    {
+      "step": "gate3-analyzer",
+      "state": "completed"
+    },
+    {
+      "step": "validate",
+      "state": "completed"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-url",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:30:54.662Z",
+      "source": "user-input",
+      "locator": "https://abchinaa.com/",
+      "excerpt": "https://abchinaa.com/"
+    },
+    {
+      "id": "levenshtein:abchina.com",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:30:54.662Z",
+      "source": "url-static:rules",
+      "locator": "abchinaa.com",
+      "excerpt": "主域与 中国农业银行 官方域高度相似｜abchinaa.com ↔ abchina.com，编辑距离=1（权重 5）"
+    },
+    {
+      "id": "ev-static-score",
+      "type": "url",
+      "capturedAt": "2026-12-24T06:30:54.662Z",
+      "source": "url-static:score",
+      "locator": "abchinaa.com",
+      "excerpt": "静态规则加权分：50/100（参考信号，不是结论）"
+    },
+    {
+      "id": "ev-redirect",
+      "type": "redirect",
+      "capturedAt": "2026-12-24T06:30:54.662Z",
+      "source": "playwright:redirectChain",
+      "locator": "https://abchinaa.com/",
+      "excerpt": "https://abchinaa.com/"
+    },
+    {
+      "id": "ev-title",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:30:50.672Z",
+      "source": "playwright:document.title",
+      "locator": "document.title",
+      "excerpt": "中国农业银行-掌上银行登录"
+    },
+    {
+      "id": "ev-text",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:30:50.672Z",
+      "source": "playwright:document.body.innerText",
+      "locator": "document.body",
+      "excerpt": "中国农业银行\n掌上银行\n掌上银行登录\n\n请输入卡号与密码\n\n银行卡号\n登录密码\n 登录\n© 中国农业银行股份有限公司"
+    },
+    {
+      "id": "ev-form-1",
+      "type": "form",
+      "capturedAt": "2026-12-24T06:30:50.672Z",
+      "source": "playwright:document.forms",
+      "locator": "form[action=https://abchinaa.com/mobile/login]",
+      "excerpt": "action=https://abchinaa.com/mobile/login method=post 密码框=有 输入项=2"
+    },
+    {
+      "id": "ev-scripts",
+      "type": "request",
+      "capturedAt": "2026-12-24T06:30:50.672Z",
+      "source": "playwright:script[src] 与最终页主域比对",
+      "locator": "abchinaa.com",
+      "excerpt": "DOM 脚本列表已采集，未发现第三方域脚本"
+    },
+    {
+      "id": "ev-vision",
+      "type": "text",
+      "capturedAt": "2026-12-24T06:30:54.662Z",
+      "source": "vision:视觉核验模型对截图的答复",
+      "locator": "整页截图",
+      "excerpt": "1) 身份声明：中国农业银行（掌上银行、中国农业银行股份有限公司）\n2) 模仿对象：中国农业银行\n3) 索要行为：输入银行卡号与登录密码并点击登录（登录/输入密码）"
+    },
+    {
+      "id": "ev-screenshot",
+      "type": "screenshot",
+      "capturedAt": "2026-12-24T06:30:50.699Z",
+      "source": "playwright:page.screenshot(fullPage)",
+      "locator": "fullPage 1280x800",
+      "excerpt": "[截图已保存为短期证据产物]",
+      "artifactId": "b94420e4-eb47-4805-b865-4900a449693c"
+    },
+    {
+      "id": "ev-knowledge-brand",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:30:54.662Z",
+      "source": "knowledge:kb-lookup（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "abchinaa.com",
+      "excerpt": "主域归属核验：域名 abchinaa.com 未收录于官方域白名单（知识库版本 1.0.0+1.0.0+1.0.0）。这只说明本库资料未覆盖该域，不构成任何风险或安全判断；域名归属需结合页面证据进一步核验。"
+    },
+    {
+      "id": "ev-knowledge-cases",
+      "type": "knowledge",
+      "capturedAt": "2026-12-24T06:30:54.662Z",
+      "source": "knowledge:rag-search（版本 1.0.0+1.0.0+1.0.0）",
+      "locator": "pageTitle+document.body+registrableDomain",
+      "excerpt": "相似历史钓鱼案例检索（知识库版本 1.0.0+1.0.0+1.0.0，基于页面标题/正文/主域）：\n[case-credential-form] 凭据索取表单｜相似度 20%｜命中特征：银行卡号｜手法：页面核心是登录/银行卡/身份证表单，表单 action 提交到与页面域名不同的第三方域\n相似案例仅说明手法常见，不证明当前页面恶意。"
+    }
+  ],
+  "artifactIds": [
+    "b94420e4-eb47-4805-b865-4900a449693c"
+  ]
+}

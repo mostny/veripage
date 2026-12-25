@@ -1,0 +1,48 @@
+{
+  "group": "C",
+  "label": "C 完整工作流",
+  "note": "从同一首次请求开始，按参赛版运行补证、纠偏和报告收尾",
+  "analyzerTurns": 2,
+  "supplementEnabled": true,
+  "firstTurnReplayed": 0,
+  "batch": "national-preflight-20261224-stepfun-deepseek-r1",
+  "startedAt": "2026-12-24T06:30:23.621Z",
+  "finishedAt": "2026-12-24T06:30:33.731Z",
+  "datasetSize": 1,
+  "completed": 1,
+  "byStatus": {
+    "ok": 1
+  },
+  "paired": {
+    "ok": 1,
+    "reference": "与 C 组首次请求比对",
+    "failed": 0
+  },
+  "budgetStopped": false,
+  "budget": {
+    "text": 3,
+    "vision": 1
+  },
+  "verdicts": [
+    {
+      "sampleId": "official-abc",
+      "detected": false,
+      "falsePositive": false,
+      "missed": false,
+      "undecidable": false,
+      "correct": true
+    }
+  ],
+  "latencyMs": {
+    "sharedCollection": [
+      1294
+    ],
+    "sharedVision": [
+      3707
+    ],
+    "analysis": [
+      9964
+    ]
+  },
+  "errors": []
+}

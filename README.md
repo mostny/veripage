@@ -7,7 +7,7 @@
 
 当前版本（国赛提交版）包含**站内评测登录与 API 鉴权**，以及**本机案例、案例包导入导出与个人复核**；线上评测站与仓库同源，当前云主机状态、测试账号领取方式和边界见 [公网评测部署说明](docs/public-deployment.md)。仅供受邀评测，不开放注册。
 
-**受邀评测入口**：[https://43.136.20.106/login](https://43.136.20.106/login) —— 直接 IP HTTPS，无需域名。登录、访问控制、真实链接检测及文本接口已通过本轮验证；测试边界与待交付材料见 [部署状态](docs/public-deployment.md)。
+**受邀评测入口（可选在线演示）**：[https://43.136.20.106/login](https://43.136.20.106/login) —— 直接 IP HTTPS，仅供受邀测试账号登录体验，不开放注册。公网环境当前部署版本与反向代理限额对齐状态见 [公网评测部署说明](docs/public-deployment.md) 与 [部署检查单](参赛材料/部署检查单.md)；三条核心检测线的完整实测过程与结果以随附演示视频（v1.8）和本地完整部署为准。
 
 ## 一句话定位
 
@@ -81,7 +81,9 @@ pnpm dev               # http://localhost:3000
 
 ### 模型端点与环境变量
 
-当前部署使用 **DeepSeek**（`https://api.deepseek.com`，文本与视觉均为 `deepseek-flash`），显式配置非思考模式以配合 120 秒总预算；已通过真实文本 JSON 和中文截图识别冒烟。环境变量保留历史命名 `VERIPAGE_AGNES_*`，不表示当前供应商仍为 Agnes。更换兼容端点前需核对其视觉能力、请求参数、模型权益和计费，不自动切换供应商：
+当前部署使用 **DeepSeek**（`https://api.deepseek.com`，文本与视觉均为 `deepseek-flash`），显式配置非思考模式以配合 120 秒总预算；已通过真实文本 JSON 和中文截图识别冒烟。环境变量保留历史命名 `VERIPAGE_AGNES_*`，不表示当前供应商仍为 Agnes。更换兼容端点前需核对其视觉能力、请求参数、模型权益和计费，不自动切换供应商。
+
+国赛正式评测与《VeriPage 技术文档 v1.4》对齐的模型基线：通过 OpenAI 兼容端点环境变量（`VERIPAGE_AGNES_BASE_URL` + `VERIPAGE_AGNES_API_KEY`）指向 StepFun API，并将 `VERIPAGE_TEXT_MODEL` / `VERIPAGE_VISION_MODEL` 设为 `deepseek-v4.1-flash`（`prompt 1.2.0`），无需修改源码；正式 24×3 评测结果见下方参赛材料表。下表中的 `deepseek-flash` / `api.deepseek.com` 为早期服务器部署默认值示例：
 
 | 变量 | 说明 |
 |---|---|
@@ -254,16 +256,20 @@ docs/         大题框架 / 模型端点实测 / 技术文档
 
 ## 参赛材料
 
-完整提交材料随仓库一并归档（[参赛材料/](参赛材料/)）：
+完整提交材料随仓库归档（目录：[参赛材料/](参赛材料/)），以下均为最终定稿版本，可直接点击预览或下载：
+
+- **代码与文档基线说明**：应用源码基线提交为 `b9b0485`（当前 `main` 分支已包含该基线全部代码；其后的提交仅整理 README、评测数据与参赛材料，不改应用源码逻辑）。技术文档与演示视频中的实测模型均为 StepFun API 承载的 `deepseek-v4.1-flash`。
 
 | 材料 | 文件 |
 | --- | --- |
-| 技术文档（v1.2，22 页） | [VeriPage技术文档-v1.2.pdf](参赛材料/VeriPage技术文档-v1.2.pdf) |
-| 答辩演示 | [VeriPage答辩.pptx](参赛材料/VeriPage答辩.pptx) |
-| 演示视频（6 分 19 秒，1080p，普通话配音 + 字幕，19 MB） | 网盘下载：<!--VIDEOLINK-->（文件过大，随提交材料单独提供） |
-| 视频旁白分镜稿（含答辩 Q&A 预案） | [演示视频旁白分镜稿.md](参赛材料/演示视频旁白分镜稿.md) |
+| 技术文档 PDF（v1.4，27 页，含项目概述/需求分析/架构/AI 方案/核心实现/测试部署/创新点/总结展望） | [VeriPage技术文档-v1.4.pdf](参赛材料/VeriPage技术文档-v1.4.pdf) |
+| 演示视频 MP4（v1.8 定稿，7 分 43 秒，1920×1080 30fps，普通话配音 + 内嵌字幕；含登录页输入账号密码并登录进入首页演示） | [网鉴VeriPage-演示视频-1080p-v1.8.mp4](参赛材料/网鉴VeriPage-演示视频-1080p-v1.8.mp4) |
+| 演示视频外挂字幕（SRT） | [网鉴VeriPage-演示视频-1080p-v1.8.srt](参赛材料/网鉴VeriPage-演示视频-1080p-v1.8.srt) |
+| 视频旁白分镜稿（v1.8） | [Word 版](参赛材料/演示视频旁白分镜稿-v1.8.docx) · [Markdown 版](参赛材料/演示视频旁白分镜稿-v1.8.md) |
+| 提交材料校验清单（时长、页数、SHA-256、代码基线） | [提交材料-v1.8-清单.json](参赛材料/提交材料-v1.8-清单.json) |
 | 在线演示部署检查单 | [部署检查单.md](参赛材料/部署检查单.md) |
+| 国赛正式 24×3 实验结果（StepFun `deepseek-v4.1-flash`） | [national-formal-20261224-stepfun-deepseek-r1/table.md](eval/experiments/results/national-formal-20261224-stepfun-deepseek-r1/table.md) |
 | 国赛准备：DeepSeek 复测清单 | [national-deepseek-retest.md](docs/national-deepseek-retest.md) |
 | 国赛准备：证据不足降级判定表 | [national-evidence-fallback.md](docs/national-evidence-fallback.md) |
 | 国赛准备：评审案例脚本（三个必选 + 一个通知截图备选） | [national-review-case-scripts.md](docs/national-review-case-scripts.md) |
-| 创新蓝图：校园通知截图核验（设计、判定规则、对照评测） | [innovation-blueprint.md](docs/innovation-blueprint.md) |
+| 创新蓝图：校园通知截图核验（设计、判定规则、对照评测） | [docs/innovation-blueprint.md](docs/innovation-blueprint.md) |
